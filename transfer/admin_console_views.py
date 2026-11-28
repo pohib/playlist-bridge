@@ -100,7 +100,7 @@ def console_dashboard(request):
         "can_view_users": request.user.has_perm("auth.view_user"),
         "can_view_library": request.user.has_perm("transfer.view_libraryprofile"),
         "can_view_jobs": request.user.has_perm("transfer.view_transferjob"),
-        "can_view_audit": request.user.has_perm("transfer.view_adminevent"),
+        "can_view_audit": request.user.has_perm("transfer.view_adminauditevent"),
     }
     if not any(permissions.values()):
         raise PermissionDenied
@@ -931,7 +931,7 @@ def console_library_detail(request, profile_id):
 
 
 @_staff
-@permission_required("transfer.view_adminevent", raise_exception=True)
+@permission_required("transfer.view_adminauditevent", raise_exception=True)
 @require_GET
 def console_audit(request):
     query = (request.GET.get("q") or "").strip()[:100]
@@ -1414,7 +1414,7 @@ _PERMISSION_LABELS = {
         "Просмотр заданий переноса",
         "Просмотр очереди переносов, их статусов и диагностических сведений.",
     ),
-    "transfer.view_adminevent": (
+    "transfer.view_adminauditevent": (
         "Просмотр журнала действий",
         "Просмотр записей об административных действиях без права изменять журнал.",
     ),
@@ -1430,7 +1430,7 @@ _PERMISSION_MODEL_LABELS = {
     "librarytransfer": "переносы библиотек",
     "librarytransferitem": "элементы переноса",
     "transferjob": "задания переноса",
-    "adminevent": "записи журнала действий",
+    "adminauditevent": "записи журнала действий",
     "usersecurityevent": "события безопасности",
     "useripban": "блокировки IP-адресов",
     "usereqpreset": "пользовательские пресеты эквалайзера",
