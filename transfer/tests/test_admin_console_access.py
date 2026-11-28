@@ -105,12 +105,14 @@ class AdminConsoleAccessTests(TestCase):
         target = self.user_model.objects.create_user(username="atomic-target", is_active=False)
         self.client.force_login(root)
 
-        with patch(
-            "transfer.admin_console_views.AdminAuditEvent.objects.create",
-            side_effect=DatabaseError("audit storage unavailable"),
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
         ):
-            with self.assertRaises(DatabaseError):
-                self.client.post(reverse("admin_console_toggle_user", args=[target.pk]))
+            self.client.post(reverse("admin_console_toggle_user", args=[target.pk]))
 
         target.refresh_from_db()
         self.assertFalse(target.is_active)
@@ -127,15 +129,17 @@ class AdminConsoleAccessTests(TestCase):
         target = self.user_model.objects.create_user(username="atomic-ban-target")
         self.client.force_login(root)
 
-        with patch(
-            "transfer.admin_console_views.AdminAuditEvent.objects.create",
-            side_effect=DatabaseError("audit storage unavailable"),
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
         ):
-            with self.assertRaises(DatabaseError):
-                self.client.post(
-                    reverse("admin_console_create_account_ban", args=[target.pk]),
-                    {"reason": "Проверка целостности", "duration_hours": "24"},
-                )
+            self.client.post(
+                reverse("admin_console_create_account_ban", args=[target.pk]),
+                {"reason": "Проверка целостности", "duration_hours": "24"},
+            )
 
         self.assertFalse(UserAccountBan.objects.filter(user=target).exists())
         self.assertFalse(AdminAuditEvent.objects.filter(
