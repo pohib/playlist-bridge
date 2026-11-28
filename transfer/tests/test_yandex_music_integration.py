@@ -7,6 +7,7 @@ from transfer.models import LibraryPlaylist, LibraryProfile
 from transfer.services.common import TransferError
 from transfer.services.library_import_yandex_music import (
     import_yandex_music_playlist,
+    import_yandex_music_track,
     save_yandex_music_playlist,
     yandex_playlist_reference,
     yandex_track_reference,
@@ -67,6 +68,28 @@ class YandexMusicImportTests(TestCase):
                 "https://music.yandex.ru/users/demo/playlists/1",
             )
         self.assertEqual(self.profile.playlists.count(), before)
+
+    def test_imports_single_track_into_an_existing_playlist(self):
+        playlist = LibraryPlaylist.objects.create(
+            profile=self.profile,
+            title="Existing",
+            provider=LibraryPlaylist.Provider.MANUAL,
+        )
+        client = Mock()
+        client.get_track.return_value = {
+            "id": "10", "album_id": "20", "title": "Track",
+            "artists": ["Artist"], "duration_ms": 100000,
+            "url": "https://music.yandex.ru/album/20/track/10",
+        }
+        result = import_yandex_music_track(
+            self.profile, client,
+            "https://music.yandex.ru/album/20/track/10",
+            playlist=playlist,
+        )
+        self.assertEqual(result.pk, playlist.pk)
+        saved = playlist.tracks.get()
+        self.assertEqual(saved.source_provider, LibraryPlaylist.Provider.YANDEX_MUSIC)
+        self.assertEqual(saved.external_id, "10:20")
 
     def test_import_uses_validated_owner_and_playlist_id(self):
         client = Mock()

@@ -64,7 +64,7 @@ def append_provider_track(
         not title or not artist or len(title) > 180
         or len(artist) > 180 or len(album) > 180
         or len(external_id) > 200
-        or provider not in {"vk", "spotify", "soundcloud"}
+        or provider not in {"vk", "spotify", "soundcloud", "yandex_music"}
     ):
         raise LibraryManagementError("Не удалось проверить данные композиции.")
     if duration_ms is not None:
