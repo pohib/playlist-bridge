@@ -219,7 +219,11 @@ class AdminConsoleAccessTests(TestCase):
         self.staff_viewer.user_permissions.add(permission)
         self.client.force_login(self.staff_viewer)
 
-        response = self.client.get(reverse("admin_console"))
+        with patch(
+            "django.templatetags.static.staticfiles_storage.url",
+            side_effect=lambda path: f"/static/{path}",
+        ):
+            response = self.client.get(reverse("admin_console"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("admin_console_audit"), count=2)
