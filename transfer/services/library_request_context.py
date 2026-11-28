@@ -63,6 +63,9 @@ def get_spotify_access(request):
 
 def get_yandex_music_client(fingerprint):
     """Build a Yandex Music client, refreshing its OAuth token when necessary."""
+    reauthorization_error = None
+    access_token = None
+
     with transaction.atomic():
         credential = (
             OAuthCredential.objects.select_for_update()
@@ -92,24 +95,29 @@ def get_yandex_music_client(fingerprint):
             refresh_token = payload.get("refresh_token")
             if not refresh_token:
                 credential.delete()
-                raise ReauthorizationRequired(
+                reauthorization_error = ReauthorizationRequired(
                     "Срок действия авторизации Яндекс Музыки истёк. Подключи аккаунт повторно."
                 )
-            try:
-                renewed = refresh_yandex_music_token(refresh_token)
-            except ReauthorizationRequired:
-                credential.delete()
-                raise
+            else:
+                try:
+                    renewed = refresh_yandex_music_token(refresh_token)
+                except ReauthorizationRequired as exc:
+                    credential.delete()
+                    reauthorization_error = exc
+                else:
+                    payload.update(renewed)
+                    payload["obtained_at"] = time.time()
+                    credential.encrypted_payload = encrypt_payload(payload)
+                    credential.save(update_fields=["encrypted_payload", "updated_at"])
 
-            payload.update(renewed)
-            payload["obtained_at"] = time.time()
-            credential.encrypted_payload = encrypt_payload(payload)
-            credential.save(update_fields=["encrypted_payload", "updated_at"])
+        if reauthorization_error is None:
+            access_token = payload["access_token"]
 
-        access_token = payload["access_token"]
+    # Raise only after leaving atomic(), otherwise the deletion is rolled back.
+    if reauthorization_error is not None:
+        raise reauthorization_error
 
     return YandexMusicClient(access_token)
-
 
 def get_yandex_music_access(request):
     """Return the current account's Yandex Music API client."""
