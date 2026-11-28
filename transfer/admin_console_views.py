@@ -872,6 +872,36 @@ def console_jobs(request):
     for job in page.object_list:
         job.source_host = urlsplit(job.source_url).hostname or "—"
         job.admin_error = _safe_admin_error(job.error)
+        job.is_stale = bool(
+            job.status == TransferJob.Status.RUNNING
+            and (
+                (job.heartbeat_at and job.heartbeat_at < stale_cutoff)
+                or (
+                    job.heartbeat_at is None
+                    and job.started_at
+                    and job.started_at < stale_cutoff
+                )
+            )
+        )
+        if job.status == TransferJob.Status.QUEUED:
+            if job.dispatch_attempted_at is None:
+                job.dispatch_state = "Ещё не отправлялась"
+                job.dispatch_state_detail = "Нет зарегистрированной попытки публикации в Celery."
+            elif job.dispatch_attempted_at <= dispatch_retry_cutoff:
+                job.dispatch_state = "Можно повторить dispatch"
+                job.dispatch_state_detail = "Прошло не менее 120 секунд после последней попытки."
+            else:
+                job.dispatch_state = "Ожидает подтверждения worker"
+                job.dispatch_state_detail = "Попытка публикации была менее 120 секунд назад."
+        elif job.status == TransferJob.Status.RUNNING:
+            job.dispatch_state = "Выполняется"
+            job.dispatch_state_detail = "Heartbeat просрочен." if job.is_stale else "Heartbeat актуален."
+        elif job.status == TransferJob.Status.SUCCEEDED:
+            job.dispatch_state = "Завершена"
+            job.dispatch_state_detail = "Задача завершилась успешно."
+        else:
+            job.dispatch_state = "Завершилась с ошибкой"
+            job.dispatch_state_detail = "Изучите безопасно отфильтрованное сообщение об ошибке."
     return render(request, "transfer/admin_console/jobs.html", {
         "page": page, "status": status, "query": query,
         "statuses": TransferJob.Status.choices,
@@ -888,12 +918,37 @@ def console_job_detail(request, job_id):
     profile = LibraryProfile.objects.filter(
         session_fingerprint=job.session_fingerprint
     ).select_related("user").first()
+    now = timezone.now()
     activity_at = job.heartbeat_at or job.started_at
+    stale_cutoff = now - timedelta(minutes=5)
     stale = bool(
         job.status == TransferJob.Status.RUNNING
         and activity_at
-        and activity_at < timezone.now() - timedelta(minutes=5)
+        and activity_at < stale_cutoff
     )
+    dispatch_retry_cutoff = now - timedelta(seconds=120)
+    if job.status == TransferJob.Status.QUEUED:
+        if job.dispatch_attempted_at is None:
+            dispatch_state = "Ожидает первой отправки"
+            dispatch_state_detail = "Публикация задачи в Celery ещё не регистрировалась. Проверьте периодический dispatcher и брокер."
+        elif job.dispatch_attempted_at <= dispatch_retry_cutoff:
+            dispatch_state = "Ожидает повторной отправки"
+            dispatch_state_detail = "Последняя попытка старше 120 секунд. Dispatcher должен повторно подобрать задачу."
+        else:
+            dispatch_state = "Ожидает запуска worker"
+            dispatch_state_detail = "Попытка публикации недавняя. Проверьте worker, если ожидание затянулось."
+    elif job.status == TransferJob.Status.RUNNING:
+        dispatch_state = "Worker выполняет задачу"
+        dispatch_state_detail = (
+            "Heartbeat не обновлялся более пяти минут. Проверьте worker и логи."
+            if stale else "Heartbeat обновляется в пределах контрольного интервала."
+        )
+    elif job.status == TransferJob.Status.SUCCEEDED:
+        dispatch_state = "Задача завершена"
+        dispatch_state_detail = "Перенос отмечен как успешно завершённый."
+    else:
+        dispatch_state = "Задача завершилась с ошибкой"
+        dispatch_state_detail = "Изучите сообщение об ошибке и связанные события интеграций."
     integration_events = []
     integration_event_count = 0
     if request.user.is_superuser:
@@ -908,6 +963,9 @@ def console_job_detail(request, job_id):
         "source_host": urlsplit(job.source_url).hostname or "—",
         "display_error": _safe_admin_error(job.error),
         "stale": stale,
+        "dispatch_state": dispatch_state,
+        "dispatch_state_detail": dispatch_state_detail,
+        "activity_at": activity_at,
         "integration_events": integration_events,
         "integration_event_count": integration_event_count,
         "can_view_integration_events": request.user.is_superuser,

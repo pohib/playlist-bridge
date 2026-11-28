@@ -130,6 +130,79 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual([job.pk for job in response.context["page"].object_list], [stale_job.pk])
         self.assertEqual(response.context["attention"], "stale")
 
+    def test_jobs_attention_filters_cover_dispatch_and_recent_failures(self):
+        now = timezone.now()
+        eligible = TransferJob.objects.create(
+            session_fingerprint="dispatch-eligible-fingerprint",
+            source_url="https://vk.com/music/playlist/dispatch-eligible",
+            status=TransferJob.Status.QUEUED,
+            dispatch_attempted_at=now - timedelta(minutes=3),
+            dispatch_attempts=1,
+        )
+        TransferJob.objects.create(
+            session_fingerprint="dispatch-cooldown-fingerprint",
+            source_url="https://vk.com/music/playlist/dispatch-cooldown",
+            status=TransferJob.Status.QUEUED,
+            dispatch_attempted_at=now - timedelta(seconds=30),
+            dispatch_attempts=1,
+        )
+        recent_failure = TransferJob.objects.create(
+            session_fingerprint="recent-failure-fingerprint",
+            source_url="https://vk.com/music/playlist/recent-failure",
+            status=TransferJob.Status.FAILED,
+            finished_at=now - timedelta(hours=2),
+        )
+        TransferJob.objects.create(
+            session_fingerprint="old-failure-fingerprint",
+            source_url="https://vk.com/music/playlist/old-failure",
+            status=TransferJob.Status.FAILED,
+            finished_at=now - timedelta(hours=30),
+        )
+        self.grant("view_transferjob", TransferJob)
+        self.client.force_login(self.staff)
+
+        dispatch_response = self.client.get(
+            reverse("admin_console_jobs"), {"attention": "awaiting_dispatch"}
+        )
+        failure_response = self.client.get(
+            reverse("admin_console_jobs"), {"attention": "failed_24h"}
+        )
+
+        self.assertEqual(
+            [job.pk for job in dispatch_response.context["page"].object_list],
+            [eligible.pk],
+        )
+        self.assertEqual(
+            [job.pk for job in failure_response.context["page"].object_list],
+            [recent_failure.pk],
+        )
+
+    def test_invalid_attention_filter_is_ignored(self):
+        self.grant("view_transferjob", TransferJob)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_jobs"), {"attention": "execute-arbitrary"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["attention"], "")
+        self.assertEqual(response.context["page"].paginator.count, 1)
+
+    def test_job_detail_explains_dispatch_state_without_exposing_private_payloads(self):
+        self.grant("view_transferjob", TransferJob)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_job_detail", args=[self.job.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ожидает первой отправки")
+        self.assertContains(response, "периодический dispatcher")
+        self.assertNotContains(response, "private-session-fingerprint")
+        self.assertNotContains(response, "must-not-be-rendered")
+
     def test_job_error_redacts_credentials_in_list_and_detail(self):
         self.job.status = TransferJob.Status.FAILED
         self.job.error = (
