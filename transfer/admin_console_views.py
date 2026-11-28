@@ -1473,7 +1473,7 @@ def _safe_role_permissions():
     return Permission.objects.filter(
         content_type__app_label__in=("auth", "transfer"),
         content_type__model__in=(
-            "user", "libraryprofile", "libraryplaylist", "transferjob", "adminevent"
+            "user", "libraryprofile", "libraryplaylist", "transferjob", "adminauditevent"
         ),
         codename__startswith="view_",
     ).select_related("content_type").order_by(
