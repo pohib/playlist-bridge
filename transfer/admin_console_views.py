@@ -59,6 +59,22 @@ def _safe_parse_admin_date(value):
         return None
 
 
+def _redact_audit_metadata(value):
+    """Hide direct network identifiers from staff roles without superuser access."""
+    sensitive_keys = {"ip_address", "user_agent", "remote_addr", "forwarded_for"}
+    if isinstance(value, dict):
+        return {
+            key: (
+                "[скрыто]" if str(key).casefold() in sensitive_keys
+                else _redact_audit_metadata(item)
+            ),
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_audit_metadata(item) for item in value]
+    return value
+
+
 def _safe_admin_error(error):
     """Redact common credential formats before showing provider errors to staff."""
     if not error:
@@ -252,10 +268,13 @@ def console_integrations(request):
         events = events.filter(category=category)
     else:
         category = ""
-    if date_from:
-        events = events.filter(created_at__date__gte=date_from)
-    if date_to:
-        events = events.filter(created_at__date__lte=date_to)
+    if date_from and date_to and date_from > date_to:
+        events = events.none()
+    else:
+        if date_from:
+            events = events.filter(created_at__date__gte=date_from)
+        if date_to:
+            events = events.filter(created_at__date__lte=date_to)
     if query:
         events = events.filter(Q(message__icontains=query) | Q(operation__icontains=query))
 
@@ -282,8 +301,8 @@ def console_integrations(request):
         "category": category,
         "providers": ProviderIntegrationEvent.Provider.choices,
         "categories": ProviderIntegrationEvent.Category.choices,
-        "date_from": date_from_raw,
-        "date_to": date_to_raw,
+        "date_from": date_from.isoformat() if date_from else "",
+        "date_to": date_to.isoformat() if date_to else "",
         "query": query,
         "retention_days": settings.INTEGRATION_EVENT_RETENTION_DAYS,
     })
@@ -919,14 +938,21 @@ def console_audit(request):
         )
     if action:
         events = events.filter(action=action)
-    if date_from:
-        events = events.filter(created_at__date__gte=date_from)
-    if date_to:
-        events = events.filter(created_at__date__lte=date_to)
+    if date_from and date_to and date_from > date_to:
+        events = events.none()
+    else:
+        if date_from:
+            events = events.filter(created_at__date__gte=date_from)
+        if date_to:
+            events = events.filter(created_at__date__lte=date_to)
     page = Paginator(events, 50).get_page(request.GET.get("page"))
     action_labels = {
         "user.activated": "Пользователь активирован",
         "user.deactivated": "Пользователь отключён",
+        "user.account_banned": "Доступ пользователя ограничен",
+        "user.account_ban_revoked": "Ограничение доступа снято",
+        "security.ip_banned": "IP-адрес заблокирован",
+        "security.ip_ban_revoked": "Блокировка IP-адреса снята",
         "role.created": "Роль создана",
         "role.updated": "Роль изменена",
         "user.groups_updated": "Группы пользователя изменены",
@@ -939,10 +965,14 @@ def console_audit(request):
     }
     for event in page.object_list:
         event.action_label = action_labels.get(event.action, "Системное действие")
+        event.display_metadata = (
+            event.metadata if request.user.is_superuser
+            else _redact_audit_metadata(event.metadata)
+        )
     return render(request, "transfer/admin_console/audit.html", {
         "page": page, "query": query, "action": action,
-        "date_from": request.GET.get("date_from", ""),
-        "date_to": request.GET.get("date_to", ""),
+        "date_from": date_from.isoformat() if date_from else "",
+        "date_to": date_to.isoformat() if date_to else "",
         "actions": AdminAuditEvent.objects.order_by().values_list("action", flat=True).distinct(),
     })
 
@@ -1176,16 +1206,19 @@ def console_events(request):
                 event["title"], event["actor"], event["target"], event["detail"]
             )).casefold()
         ]
-    if date_from:
-        events = [
-            event for event in events
-            if timezone.localtime(event["occurred_at"]).date() >= date_from
-        ]
-    if date_to:
-        events = [
-            event for event in events
-            if timezone.localtime(event["occurred_at"]).date() <= date_to
-        ]
+    if date_from and date_to and date_from > date_to:
+        events = []
+    else:
+        if date_from:
+            events = [
+                event for event in events
+                if timezone.localtime(event["occurred_at"]).date() >= date_from
+            ]
+        if date_to:
+            events = [
+                event for event in events
+                if timezone.localtime(event["occurred_at"]).date() <= date_to
+            ]
     events.sort(key=lambda event: event["occurred_at"], reverse=True)
     page = Paginator(events, 50).get_page(request.GET.get("page"))
     AdminAuditEvent.objects.create(
@@ -1203,8 +1236,8 @@ def console_events(request):
         "category": category,
         "severity": severity,
         "state": state,
-        "date_from": date_from_raw,
-        "date_to": date_to_raw,
+        "date_from": date_from.isoformat() if date_from else "",
+        "date_to": date_to.isoformat() if date_to else "",
     })
 
 

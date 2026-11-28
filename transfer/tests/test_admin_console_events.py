@@ -188,3 +188,23 @@ class AdminConsoleEventCenterTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["page"].paginator.count, 0)
+
+    def test_event_center_rejects_reversed_date_range(self):
+        AdminAuditEvent.objects.create(actor=self.superuser, action="test.event")
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_events"), {
+            "date_from": "2026-11-29", "date_to": "2026-11-01",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 0)
+        self.assertEqual(response.context["date_from"], "2026-11-29")
+        self.assertEqual(response.context["date_to"], "2026-11-01")
+
+    def test_event_center_clears_invalid_date_filters(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_events"), {
+            "date_from": "2026-99-99", "date_to": "not-a-date",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["date_from"], "")
+        self.assertEqual(response.context["date_to"], "")

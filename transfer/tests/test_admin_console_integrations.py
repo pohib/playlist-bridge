@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from transfer.models import ProviderIntegrationEvent, TransferJob
+from transfer.models import AdminAuditEvent, ProviderIntegrationEvent, TransferJob
 from transfer.services.integration_event_recorder import (
     classify_integration_error,
     record_transfer_failure,
@@ -140,3 +140,37 @@ class AdminConsoleIntegrationEventTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["page"].paginator.count, 0)
+
+    def test_integration_filter_rejects_reversed_date_range(self):
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.SPOTIFY,
+            operation="run_transfer",
+            category=ProviderIntegrationEvent.Category.AUTH,
+            message="Must not be returned",
+        )
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_integrations"), {
+            "date_from": "2026-11-29", "date_to": "2026-11-01",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 0)
+        self.assertEqual(response.context["date_from"], "2026-11-29")
+        self.assertEqual(response.context["date_to"], "2026-11-01")
+
+    def test_audit_filter_rejects_reversed_date_range_and_clears_invalid_dates(self):
+        AdminAuditEvent.objects.create(actor=self.superuser, action="test.audit")
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_audit"), {
+            "date_from": "2026-11-29", "date_to": "2026-11-01",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 0)
+        self.assertEqual(response.context["date_from"], "2026-11-29")
+        self.assertEqual(response.context["date_to"], "2026-11-01")
+
+        invalid = self.client.get(reverse("admin_console_audit"), {
+            "date_from": "2026-99-99", "date_to": "invalid",
+        })
+        self.assertEqual(invalid.status_code, 200)
+        self.assertEqual(invalid.context["date_from"], "")
+        self.assertEqual(invalid.context["date_to"], "")

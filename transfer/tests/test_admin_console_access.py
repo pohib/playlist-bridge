@@ -7,7 +7,7 @@ from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
 
-from transfer.models import TransferJob
+from transfer.models import AdminAuditEvent, TransferJob
 
 
 class AdminConsoleAccessTests(TestCase):
@@ -174,7 +174,6 @@ class AdminConsoleAccessTests(TestCase):
         })
         self.assertEqual(response.status_code, 403)
 
-
     def test_staff_dashboard_does_not_expose_superuser_operational_analytics(self):
         self.client.force_login(self.staff_viewer)
         with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
@@ -194,3 +193,42 @@ class AdminConsoleAccessTests(TestCase):
         ):
             response = self.client.get(reverse("admin_console"))
         self.assertIn("no-store", response["Cache-Control"])
+
+    def test_audit_log_redacts_network_identifiers_from_staff_roles(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="security.ip_banned",
+            target_type="transfer.UserIPBan",
+            target_id="42",
+            metadata={
+                "ip_address": "203.0.113.77",
+                "reason": "manual review",
+                "nested": {"user_agent": "private browser"},
+            },
+        )
+
+        self.client.force_login(self.staff_viewer)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"))
+        self.assertEqual(response.status_code, 200)
+        staff_event = renderer.call_args.args[2]["page"].object_list[0]
+        self.assertEqual(staff_event.display_metadata["ip_address"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["nested"]["user_agent"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["reason"], "manual review")
+        self.assertEqual(staff_event.action_label, "IP-адрес заблокирован")
+
+        root = self.user_model.objects.create_superuser(
+            username="audit-root", email="audit-root@example.test", password="test-password"
+        )
+        self.client.force_login(root)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"))
+        self.assertEqual(response.status_code, 200)
+        root_event = renderer.call_args.args[2]["page"].object_list[0]
+        self.assertEqual(root_event.display_metadata["ip_address"], "203.0.113.77")
+        self.assertEqual(root_event.display_metadata["nested"]["user_agent"], "private browser")
