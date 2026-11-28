@@ -1,10 +1,22 @@
 """Request-scoped library profile and provider credential helpers."""
 
-from django.conf import settings
+import time
 
+from django.conf import settings
+from django.db import transaction
+
+from ..domain_models.credentials import OAuthCredential
 from ..models import LibraryProfile
-from .credential_service import delete_credential, get_access_token, get_session_fingerprint, load_payload
-from .common import ReauthorizationRequired
+from .common import ReauthorizationRequired, TransferError
+from .credential_service import (
+    delete_credential,
+    decrypt_payload,
+    encrypt_payload,
+    get_access_token,
+    get_session_fingerprint,
+    load_payload,
+)
+from .yandex_music_auth import refresh_yandex_music_token
 from .soundcloud_client import SoundCloudClient
 from .spotify_client import SpotifyClient
 from .yandex_music_client import YandexMusicClient
@@ -52,18 +64,47 @@ def get_spotify_access(request):
 
 
 def get_yandex_music_client(fingerprint):
-    """Build a Yandex Music client from a valid encrypted OAuth credential."""
-    import time
-
-    credential, payload = load_payload(fingerprint, "yandex_music")
-    expires_in = int(payload.get("expires_in", 0) or 0)
-    obtained_at = float(payload.get("obtained_at", credential.created_at.timestamp()))
-    if expires_in and time.time() >= obtained_at + expires_in - 60:
-        delete_credential(fingerprint, "yandex_music")
-        raise ReauthorizationRequired(
-            "Срок действия авторизации Яндекс Музыки истёк. Подключи аккаунт повторно."
+    """Build a Yandex Music client, refreshing its OAuth token when necessary."""
+    with transaction.atomic():
+        credential = (
+            OAuthCredential.objects.select_for_update()
+            .filter(session_fingerprint=fingerprint, provider="yandex_music")
+            .first()
         )
-    return YandexMusicClient(payload["access_token"])
+        if credential is None:
+            raise TransferError("Сначала подключи Яндекс Музыку.")
+
+        payload = decrypt_payload(credential.encrypted_payload)
+        try:
+            expires_in = int(payload.get("expires_in", 0) or 0)
+            obtained_at = float(
+                payload.get("obtained_at", credential.created_at.timestamp())
+            )
+        except (TypeError, ValueError, OverflowError):
+            expires_in = 0
+            obtained_at = 0
+
+        if expires_in and time.time() >= obtained_at + expires_in - 300:
+            refresh_token = payload.get("refresh_token")
+            if not refresh_token:
+                credential.delete()
+                raise ReauthorizationRequired(
+                    "Срок действия авторизации Яндекс Музыки истёк. Подключи аккаунт повторно."
+                )
+            try:
+                renewed = refresh_yandex_music_token(refresh_token)
+            except ReauthorizationRequired:
+                credential.delete()
+                raise
+
+            payload.update(renewed)
+            payload["obtained_at"] = time.time()
+            credential.encrypted_payload = encrypt_payload(payload)
+            credential.save(update_fields=["encrypted_payload", "updated_at"])
+
+        access_token = payload["access_token"]
+
+    return YandexMusicClient(access_token)
 
 
 def get_yandex_music_access(request):

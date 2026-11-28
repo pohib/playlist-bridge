@@ -1,6 +1,5 @@
 """Yandex Music connection and library import endpoints."""
 import time
-
 from uuid import UUID
 
 from django.contrib import messages

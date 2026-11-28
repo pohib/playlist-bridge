@@ -1,13 +1,13 @@
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, patch
 
 from django.test import SimpleTestCase
 
+from transfer.services.common import TransferError
 from transfer.services.yandex_music_auth import (
     poll_yandex_device_token,
     request_yandex_device_code,
 )
-from transfer.services.common import TransferError
 
 
 class YandexMusicDeviceAuthTests(SimpleTestCase):
