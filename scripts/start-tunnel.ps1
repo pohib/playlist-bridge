@@ -22,6 +22,34 @@ function Read-SharedLog {
     }
 }
 
+function New-ProjectTempPath {
+    param(
+        [Parameter(Mandatory = $true)][string]$Prefix,
+        [Parameter(Mandatory = $true)][string]$Extension
+    )
+
+    $candidates = @($env:TEMP, $env:TMP, [System.IO.Path]::GetTempPath(), $repoRoot)
+    $checked = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+
+    foreach ($candidate in $candidates) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+        try {
+            $directory = [System.IO.Path]::GetFullPath($candidate)
+            if (-not $checked.Add($directory) -or -not (Test-Path -LiteralPath $directory -PathType Container)) { continue }
+
+            $path = Join-Path $directory ($Prefix + [guid]::NewGuid().ToString("N") + $Extension)
+            $stream = [System.IO.File]::Open($path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+            $stream.Dispose()
+            return $path
+        }
+        catch {
+            # A broken TEMP/TMP value must not prevent startup; try the next directory.
+        }
+    }
+
+    throw "Could not find a writable temporary directory. Checked TEMP, TMP, the .NET temp path, and the project directory."
+}
+
 function Stop-ProjectQuickTunnels {
     Write-Host "Searching for existing Quick Tunnels targeting this project..."
     $targets = @(
@@ -61,7 +89,7 @@ function Test-HttpEndpoint {
     $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
     if (-not $curl) { throw "curl.exe was not found." }
 
-    $bodyPath = Join-Path $env:TEMP ("vktospotify-http-" + [guid]::NewGuid().ToString("N") + ".tmp")
+    $bodyPath = New-ProjectTempPath -Prefix "playlist-bridge-http-" -Extension ".tmp"
     try {
         $curlArgs = @("--silent", "--show-error", "--max-time", "10", "--output", $bodyPath, "--write-out", "%{http_code}", "--stderr", "NUL")
         if ($ForwardedProtoHttps) {
@@ -81,7 +109,14 @@ function Test-HttpEndpoint {
         return $true
     }
     finally {
-        Remove-Item -LiteralPath $bodyPath -Force -ErrorAction SilentlyContinue
+        try {
+            if (Test-Path -LiteralPath $bodyPath -PathType Leaf) {
+                [System.IO.File]::Delete($bodyPath)
+            }
+        }
+        catch {
+            Write-Verbose "Could not remove temporary health-check file '$bodyPath': $($_.Exception.Message)"
+        }
     }
 }
 
@@ -144,7 +179,7 @@ try {
     Write-Host "Local Django health check passed." -ForegroundColor Green
 
     Write-Host "[3/5] Starting one Cloudflare Quick Tunnel..."
-    $tunnelLogPath = Join-Path $env:TEMP ("vktospotify-cloudflared-" + [guid]::NewGuid().ToString("N") + ".log")
+    $tunnelLogPath = New-ProjectTempPath -Prefix "playlist-bridge-cloudflared-" -Extension ".log"
     $tunnelArguments = 'tunnel --no-autoupdate --loglevel info --logfile "{0}" --url http://127.0.0.1:8000' -f $tunnelLogPath
     $tunnel = Start-Process -FilePath $cloudflared.Source -ArgumentList $tunnelArguments -PassThru -WindowStyle Hidden
 
