@@ -125,6 +125,23 @@ class AdminConsoleAccessTests(TestCase):
         self.client.force_login(self.staff_viewer)
         self.assertEqual(self.client.get(reverse("admin_console_groups")).status_code, 403)
 
+    def test_audit_view_permission_is_available_for_safe_roles(self):
+        content_type = ContentType.objects.get_for_model(Group)
+        self.staff_viewer.user_permissions.add(
+            Permission.objects.get(content_type=content_type, codename="view_group"),
+        )
+        self.client.force_login(self.staff_viewer)
+
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_groups"))
+
+        self.assertEqual(response.status_code, 200)
+        safe_permissions = renderer.call_args.args[2]["safe_permissions"]
+        audit_permission = next(
+            item for item in safe_permissions if item.codename == "view_adminauditevent"
+        )
+        self.assertEqual(audit_permission.content_type.model, "adminauditevent")
+
     def test_group_creation_only_accepts_allowlisted_read_permissions(self):
         content_type = ContentType.objects.get_for_model(Group)
         self.staff_viewer.user_permissions.add(
