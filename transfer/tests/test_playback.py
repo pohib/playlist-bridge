@@ -480,8 +480,15 @@ class VKTrackStreamValidationTests(TestCase):
             }],
         })
 
-        with self.assertRaisesRegex(TransferError, "небезопасный адрес"):
-            self.client.get_track_stream("10_101", "mp3")
+        with self.assertLogs("transfer.services.vk_client", level="WARNING") as captured:
+            with self.assertRaisesRegex(TransferError, "небезопасный адрес"):
+                self.client.get_track_stream("10_101", "mp3")
+
+        diagnostic = "\\n".join(captured.output)
+        self.assertIn("host=cdn.attacker.example", diagnostic)
+        self.assertIn("format=mp3", diagnostic)
+        self.assertNotIn("audio.mp3", diagnostic)
+        self.assertNotIn("?", diagnostic)
 
     def test_non_https_cdn_url_is_rejected(self):
         self.client.post = Mock(return_value={
