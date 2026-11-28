@@ -1,5 +1,7 @@
 """VK anonymous public-audio API client implementation."""
 
+import logging
+
 import requests
 
 from .common import (
@@ -8,6 +10,9 @@ from .common import (
     parse_vk_track_reference,
 )
 from .vk_anonymous_token import VKAnonymousTokenProvider
+
+
+logger = logging.getLogger(__name__)
 
 
 class VKClient:
@@ -209,6 +214,17 @@ class VKClient:
         except ValueError:
             port = -1
         if parsed.scheme != "https" or not trusted or port not in (None, 443) or parsed.username or parsed.password:
+            # Log only the parsed authority metadata. Never log the full CDN URL:
+            # its query string may contain short-lived signed access credentials.
+            logger.warning(
+                "VK audio CDN URL rejected (format=%s, host=%s, scheme=%s, port=%s, trusted_host=%s, credentials_present=%s)",
+                stream_format,
+                (host[:253] if host else "<missing>"),
+                parsed.scheme or "<missing>",
+                port,
+                trusted,
+                bool(parsed.username or parsed.password),
+            )
             raise TransferError("VK вернул небезопасный адрес аудиопотока.")
         return {"url": url, "format": stream_format}
 
