@@ -35,6 +35,7 @@ urlpatterns = [
     path("control/groups/", admin_console_views.console_groups, name="admin_console_groups"),
     path("control/groups/create/", admin_console_views.console_create_group, name="admin_console_create_group"),
     path("control/groups/<int:group_id>/update/", admin_console_views.console_update_group, name="admin_console_update_group"),
+    path("control/groups/<int:group_id>/delete/", admin_console_views.console_delete_group, name="admin_console_delete_group"),
     path("control/users/<int:user_id>/", admin_console_views.console_user_detail, name="admin_console_user_detail"),
     path("control/users/<int:user_id>/toggle/", admin_console_views.console_toggle_user, name="admin_console_toggle_user"),
     path("control/users/<int:user_id>/bans/create/", admin_console_views.console_create_account_ban, name="admin_console_create_account_ban"),
