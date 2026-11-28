@@ -105,6 +105,31 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Ожидают отправки")
 
 
+    def test_jobs_attention_filter_limits_results_to_selected_diagnostic_state(self):
+        now = timezone.now()
+        stale_job = TransferJob.objects.create(
+            session_fingerprint="stale-job-fingerprint",
+            source_url="https://vk.com/music/playlist/stale",
+            status=TransferJob.Status.RUNNING,
+            started_at=now - timedelta(minutes=20),
+            heartbeat_at=now - timedelta(minutes=10),
+        )
+        TransferJob.objects.create(
+            session_fingerprint="active-job-fingerprint",
+            source_url="https://vk.com/music/playlist/active",
+            status=TransferJob.Status.RUNNING,
+            started_at=now - timedelta(minutes=2),
+            heartbeat_at=now - timedelta(minutes=1),
+        )
+        self.grant("view_transferjob", TransferJob)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("admin_console_jobs"), {"attention": "stale"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([job.pk for job in response.context["page"].object_list], [stale_job.pk])
+        self.assertEqual(response.context["attention"], "stale")
+
     def test_job_error_redacts_credentials_in_list_and_detail(self):
         self.job.status = TransferJob.Status.FAILED
         self.job.error = (

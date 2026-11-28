@@ -844,6 +844,30 @@ def console_jobs(request):
         status = ""
     if query:
         jobs = jobs.filter(Q(source_url__icontains=query) | Q(error__icontains=query))
+
+    attention = (request.GET.get("attention") or "").strip()
+    if attention == "stale":
+        jobs = jobs.filter(
+            status=TransferJob.Status.RUNNING,
+        ).filter(
+            Q(heartbeat_at__lt=stale_cutoff)
+            | Q(heartbeat_at__isnull=True, started_at__lt=stale_cutoff)
+        )
+    elif attention == "awaiting_dispatch":
+        jobs = jobs.filter(
+            status=TransferJob.Status.QUEUED,
+        ).filter(
+            Q(dispatch_attempted_at__isnull=True)
+            | Q(dispatch_attempted_at__lte=dispatch_retry_cutoff)
+        )
+    elif attention == "failed_24h":
+        jobs = jobs.filter(
+            status=TransferJob.Status.FAILED,
+            finished_at__gte=now - timedelta(hours=24),
+        )
+    else:
+        attention = ""
+
     page = Paginator(jobs, 25).get_page(request.GET.get("page"))
     for job in page.object_list:
         job.source_host = urlsplit(job.source_url).hostname or "—"
@@ -851,6 +875,7 @@ def console_jobs(request):
     return render(request, "transfer/admin_console/jobs.html", {
         "page": page, "status": status, "query": query,
         "statuses": TransferJob.Status.choices,
+        "attention": attention,
         "job_summary": job_summary,
     })
 
