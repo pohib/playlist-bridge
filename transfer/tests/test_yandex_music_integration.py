@@ -1,0 +1,108 @@
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from django.test import SimpleTestCase, TestCase
+
+from transfer.models import LibraryPlaylist, LibraryProfile
+from transfer.services.common import TransferError
+from transfer.services.library_import_yandex_music import (
+    import_yandex_music_playlist,
+    save_yandex_music_playlist,
+    yandex_playlist_reference,
+    yandex_track_reference,
+)
+from transfer.services.library_transfer_matching import match_yandex_music_tracks
+from transfer.services.library_transfer_search import normalize_yandex_music_search_results
+
+
+class YandexMusicReferenceTests(SimpleTestCase):
+    def test_accepts_playlist_and_track_links(self):
+        self.assertEqual(
+            yandex_playlist_reference("https://music.yandex.ru/users/demo/playlists/123"),
+            ("demo", "123", "https://music.yandex.ru/users/demo/playlists/123"),
+        )
+        self.assertEqual(
+            yandex_track_reference("https://music.yandex.ru/album/456/track/789"),
+            ("789", "456", "https://music.yandex.ru/album/456/track/789"),
+        )
+
+    def test_rejects_untrusted_hosts_and_malformed_paths(self):
+        for value in (
+            "https://music.yandex.ru.attacker.example/users/demo/playlists/1",
+            "http://music.yandex.ru/users/demo/playlists/1",
+            "https://music.yandex.ru:8443/users/demo/playlists/1",
+            "https://music.yandex.ru/users/demo/playlists/not-a-number",
+            "https://music.yandex.ru/album/1/track/2?next=https://attacker.example",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                yandex_playlist_reference(value)
+
+
+class YandexMusicImportTests(TestCase):
+    def setUp(self):
+        self.profile = LibraryProfile.objects.create(session_fingerprint="y" * 64)
+
+    def test_saves_playlist_tracks_with_provider_metadata_and_order(self):
+        playlist, count = save_yandex_music_playlist(
+            self.profile, {"title": "Yandex list"},
+            [
+                {"id": "10", "album_id": "20", "title": "First", "artists": ["Artist"], "duration_ms": 120000,
+                 "url": "https://music.yandex.ru/album/20/track/10"},
+                {"id": "11", "album_id": "21", "title": "Second", "artists": ["Artist"], "duration_ms": 90000},
+            ],
+            "https://music.yandex.ru/users/demo/playlists/123",
+        )
+        saved = list(playlist.tracks.all())
+        self.assertEqual(count, 2)
+        self.assertEqual(playlist.provider, LibraryPlaylist.Provider.YANDEX_MUSIC)
+        self.assertEqual([item.position for item in saved], [0, 1])
+        self.assertEqual(saved[0].external_id, "10:20")
+        self.assertEqual(saved[0].source_provider, LibraryPlaylist.Provider.YANDEX_MUSIC)
+
+    def test_empty_playlist_rolls_back(self):
+        before = self.profile.playlists.count()
+        with self.assertRaises(TransferError):
+            save_yandex_music_playlist(
+                self.profile, {"title": "Empty"}, [],
+                "https://music.yandex.ru/users/demo/playlists/1",
+            )
+        self.assertEqual(self.profile.playlists.count(), before)
+
+    def test_import_uses_validated_owner_and_playlist_id(self):
+        client = Mock()
+        client.get_playlist.return_value = SimpleNamespace(title="Imported")
+        client.playlist_tracks.return_value = [{
+            "id": "1", "album_id": "2", "title": "Track", "artists": ["Artist"],
+        }]
+        playlist, count = import_yandex_music_playlist(
+            self.profile, client, "https://music.yandex.ru/users/demo/playlists/3"
+        )
+        client.get_playlist.assert_called_once_with("demo", "3")
+        self.assertEqual(count, 1)
+        self.assertEqual(playlist.title, "Imported")
+
+
+class YandexMusicTransferTests(SimpleTestCase):
+    def test_normalizes_candidates_with_album_identifier(self):
+        safe_url = lambda value, provider: value if provider == "yandex_music" else ""
+        candidates = normalize_yandex_music_search_results([{
+            "id": "10", "album_id": "20", "title": "Track", "artists": ["Artist"],
+            "duration_ms": 123000, "url": "https://music.yandex.ru/album/20/track/10",
+        }], safe_url)
+        self.assertEqual(candidates[0]["id"], "10")
+        self.assertEqual(candidates[0]["album_id"], "20")
+
+    @patch("transfer.services.library_transfer_matching.score_candidate", return_value=0.99)
+    def test_matches_yandex_track_and_preserves_album_id(self, _score):
+        track = SimpleNamespace(pk=1, title="Track", artist="Artist", duration_ms=123000)
+        client = Mock()
+        client.search_tracks.return_value = [{
+            "id": "10", "album_id": "20", "title": "Track", "artists": ["Artist"],
+            "duration_ms": 123000, "url": "https://music.yandex.ru/album/20/track/10",
+        }]
+        matched, unmatched = match_yandex_music_tracks(
+            [track], client=client, safe_candidate_url=lambda value, provider: value,
+        )
+        self.assertEqual(matched[1]["id"], "10")
+        self.assertEqual(matched[1]["album_id"], "20")
+        self.assertEqual(unmatched, [])

@@ -12,6 +12,7 @@ def apply_review_candidate_to_provider(
     candidate_id,
     spotify_access,
     soundcloud_access,
+    yandex_music_access=None,
     safe_candidate_url,
 ):
     """Apply one validated candidate remotely and return target playlist metadata."""
@@ -68,6 +69,21 @@ def apply_review_candidate_to_provider(
             )
         else:
             client.update_playlist_tracks(token, playlist_id, ordered_ids)
+        return playlist_id, target_url
+
+    if review.target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
+        client = yandex_music_access()
+        album_id = str(candidate.get("album_id") or "")
+        if not candidate_id.isdigit() or not album_id.isdigit():
+            raise TransferError("Яндекс Музыка не вернула корректный ID композиции и альбома.")
+        playlist_id, target_url = review.provider_playlist_id, review.target_url
+        if not playlist_id:
+            created = client.create_playlist(review.source_playlist.title)
+            playlist_id, target_url = str(created["id"]), created["url"]
+        insert_position = review.items.filter(
+            status=LibraryTransferItem.Status.MATCHED, position__lt=item.position,
+        ).count()
+        client.add_track(playlist_id, candidate_id, album_id, insert_position)
         return playlist_id, target_url
 
     raise TransferError("Неизвестный целевой музыкальный сервис.")

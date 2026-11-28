@@ -58,3 +58,24 @@ def normalize_soundcloud_search_results(results, safe_candidate_url):
             "url": safe_candidate_url(result.get("permalink_url"), "soundcloud"),
         })
     return candidates[:10]
+
+
+def normalize_yandex_music_search_results(results, safe_candidate_url):
+    """Normalize Yandex Music results into the manual-review candidate contract."""
+    candidates = []
+    for result in results or []:
+        if not isinstance(result, dict):
+            continue
+        track_id = str(result.get("id") or "")
+        album_id = str(result.get("album_id") or "")
+        if not track_id.isdigit() or not album_id.isdigit():
+            continue
+        candidates.append({
+            "id": track_id,
+            "album_id": album_id,
+            "title": str(result.get("title") or "")[:180],
+            "artist": ", ".join(result.get("artists") or [])[:180],
+            "duration_ms": _duration_ms(result.get("duration_ms")),
+            "url": safe_candidate_url(result.get("url", ""), "yandex_music"),
+        })
+    return candidates[:10]

@@ -6,6 +6,7 @@ from ..models import LibraryProfile
 from .credential_service import get_access_token, get_session_fingerprint
 from .soundcloud_client import SoundCloudClient
 from .spotify_client import SpotifyClient
+from .yandex_music_client import YandexMusicClient
 
 
 def get_request_profile(request):
@@ -47,3 +48,16 @@ def get_spotify_access(request):
     )
     token, _ = get_access_token(get_session_fingerprint(request), "spotify", client)
     return client, token
+
+
+def get_yandex_music_client(fingerprint):
+    """Build a Yandex Music client from the encrypted per-account token."""
+    from .credential_service import load_payload
+
+    _credential, payload = load_payload(fingerprint, "yandex_music")
+    return YandexMusicClient(payload["access_token"])
+
+
+def get_yandex_music_access(request):
+    """Return the current account's Yandex Music API client."""
+    return get_yandex_music_client(get_session_fingerprint(request))

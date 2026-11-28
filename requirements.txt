@@ -9,3 +9,4 @@ requests>=2.34.2,<3
 whitenoise>=6.12.0,<7
 concurrent-log-handler>=0.9,<1
 ytmusicapi>=1.12.3,<2
+yandex-music>=3.2.2,<4

@@ -1,0 +1,159 @@
+"""Small synchronous adapter for the unofficial Yandex Music API client."""
+from urllib.parse import quote
+
+from .common import TransferError
+
+
+class YandexMusicClient:
+    """Yandex Music API adapter. The caller owns and securely stores the token."""
+
+    def __init__(self, token):
+        if not isinstance(token, str) or not token.strip():
+            raise TransferError("Укажи действующий токен Яндекс Музыки.")
+        try:
+            from yandex_music import Client
+
+            self.client = Client(token.strip(), language="ru").init()
+            self.account_uid = self._account_uid()
+            if not self.account_uid:
+                raise ValueError("Account identifier is missing")
+        except Exception as exc:
+            raise TransferError(
+                "Не удалось проверить токен Яндекс Музыки. Проверь токен и попробуй снова."
+            ) from exc
+
+    @staticmethod
+    def _value(obj, name, default=None):
+        if isinstance(obj, dict):
+            return obj.get(name, default)
+        return getattr(obj, name, default)
+
+    def _account_uid(self):
+        me = getattr(self.client, "me", None)
+        account = self._value(me, "account", {})
+        uid = self._value(account, "uid")
+        if uid is None:
+            status = self.client.account_status()
+            uid = self._value(self._value(status, "account", {}), "uid")
+        return str(uid) if uid is not None else ""
+
+    @staticmethod
+    def _artists(track):
+        artists = YandexMusicClient._value(track, "artists", []) or []
+        return [
+            str(YandexMusicClient._value(artist, "name", "") or "")
+            for artist in artists
+            if YandexMusicClient._value(artist, "name")
+        ]
+
+    @staticmethod
+    def _track_payload(track):
+        albums = YandexMusicClient._value(track, "albums", []) or []
+        album = albums[0] if albums else None
+        track_id = YandexMusicClient._value(track, "id")
+        album_id = YandexMusicClient._value(album, "id")
+        if track_id is None or album_id is None:
+            return None
+        cover_uri = YandexMusicClient._value(track, "cover_uri") or ""
+        if cover_uri and not str(cover_uri).startswith(("https://", "http://")):
+            cover_uri = "https://" + str(cover_uri).replace("%%", "400x400")
+        return {
+            "id": str(track_id),
+            "album_id": str(album_id),
+            "title": str(YandexMusicClient._value(track, "title", "") or "")[:180],
+            "artists": YandexMusicClient._artists(track),
+            "duration_ms": YandexMusicClient._value(track, "duration_ms"),
+            "cover": str(cover_uri)[:2048],
+            "album": str(YandexMusicClient._value(album, "title", "") or "")[:180],
+            "url": f"https://music.yandex.ru/album/{quote(str(album_id))}/track/{quote(str(track_id))}",
+        }
+
+    def search_tracks(self, query):
+        try:
+            response = self.client.search(query, type_="track")
+            tracks = self._value(self._value(response, "tracks", {}), "results", []) or []
+            return [
+                payload for track in tracks
+                if (payload := self._track_payload(track)) is not None
+            ][:10]
+        except Exception as exc:
+            raise TransferError("Не удалось выполнить поиск в Яндекс Музыке.") from exc
+
+    def get_playlist(self, owner_id, kind):
+        try:
+            playlist = self.client.users_playlists(kind, user_id=owner_id)
+            if playlist is None:
+                raise ValueError("Playlist not found")
+            return playlist
+        except Exception as exc:
+            raise TransferError(
+                "Не удалось получить плейлист Яндекс Музыки. Проверь ссылку и доступность плейлиста."
+            ) from exc
+
+    def playlist_tracks(self, playlist):
+        try:
+            entries = self._value(playlist, "tracks", []) or []
+            track_ids = []
+            for entry in entries:
+                raw = self._value(entry, "track", entry)
+                track_id = self._value(raw, "id")
+                album_id = self._value(raw, "album_id")
+                if track_id is not None and album_id is not None:
+                    track_ids.append(f"{track_id}:{album_id}")
+            full_tracks = self.client.tracks(track_ids) if track_ids else []
+            payloads = [
+                payload for track in full_tracks
+                if (payload := self._track_payload(track)) is not None
+            ]
+            if payloads:
+                return payloads
+            return [
+                payload for entry in entries
+                if (payload := self._track_payload(self._value(entry, "track", entry))) is not None
+            ]
+        except Exception as exc:
+            raise TransferError("Не удалось загрузить композиции плейлиста Яндекс Музыки.") from exc
+
+    def get_track(self, track_id, album_id):
+        try:
+            tracks = self.client.tracks([f"{track_id}:{album_id}"])
+            if not tracks:
+                raise ValueError("Track not found")
+            payload = self._track_payload(tracks[0])
+            if not payload:
+                raise ValueError("Track metadata is incomplete")
+            return payload
+        except Exception as exc:
+            raise TransferError("Не удалось получить композицию Яндекс Музыки.") from exc
+
+    def my_playlists(self):
+        try:
+            return self.client.users_playlists_list() or []
+        except Exception as exc:
+            raise TransferError("Не удалось получить список плейлистов Яндекс Музыки.") from exc
+
+    def create_playlist(self, title):
+        try:
+            playlist = self.client.users_playlists_create(
+                str(title)[:120], visibility="private", user_id=self.account_uid
+            )
+            kind = self._value(playlist, "kind")
+            if kind is None:
+                raise ValueError("Created playlist has no kind")
+            return {
+                "id": str(kind),
+                "url": f"https://music.yandex.ru/users/{quote(self.account_uid)}/playlists/{quote(str(kind))}",
+            }
+        except Exception as exc:
+            raise TransferError("Не удалось создать плейлист в Яндекс Музыке.") from exc
+
+    def add_track(self, playlist_id, track_id, album_id, position):
+        try:
+            playlist = self.client.users_playlists(playlist_id, user_id=self.account_uid)
+            revision = self._value(playlist, "revision", 1) or 1
+            self.client.users_playlists_insert_track(
+                playlist_id, track_id, album_id, at=max(0, int(position)),
+                revision=revision, user_id=self.account_uid,
+            )
+        except Exception as exc:
+            raise TransferError("Не удалось добавить композицию в плейлист Яндекс Музыки.") from exc

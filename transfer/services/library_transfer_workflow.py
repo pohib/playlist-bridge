@@ -4,7 +4,8 @@ from django.conf import settings
 
 from ..models import LibraryPlaylist
 from . import SoundCloudClient, SpotifyClient, TransferError
-from .credential_service import get_access_token
+from .credential_service import get_access_token, load_payload
+from .yandex_music_client import YandexMusicClient
 from .library_transfer_creation import create_library_transfer
 
 
@@ -19,6 +20,7 @@ def create_library_transfer_workflow(
     if target_provider not in {
         LibraryPlaylist.Provider.SPOTIFY,
         LibraryPlaylist.Provider.SOUNDCLOUD,
+        LibraryPlaylist.Provider.YANDEX_MUSIC,
     }:
         raise TransferError("Выбери поддерживаемый целевой сервис.")
 
@@ -34,14 +36,19 @@ def create_library_transfer_workflow(
             settings.SPOTIFY_CLIENT_SECRET,
             settings.SPOTIFY_REDIRECT_URI,
         )
-    else:
+    elif target_provider == LibraryPlaylist.Provider.SOUNDCLOUD:
         client = SoundCloudClient(
             settings.SOUNDCLOUD_CLIENT_ID,
             settings.SOUNDCLOUD_CLIENT_SECRET,
             settings.SOUNDCLOUD_REDIRECT_URI,
         )
+    else:
+        _credential, payload = load_payload(fingerprint, "yandex_music")
+        client = YandexMusicClient(payload["access_token"])
+        token = None
 
-    token, _ = get_access_token(fingerprint, target_provider, client)
+    if target_provider != LibraryPlaylist.Provider.YANDEX_MUSIC:
+        token, _ = get_access_token(fingerprint, target_provider, client)
     return create_library_transfer(
         playlist=playlist,
         target_provider=target_provider,

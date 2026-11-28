@@ -14,6 +14,7 @@ class SafeProviderSourceURLTests(SimpleTestCase):
             ("https://m.soundcloud.com/artist/track", "soundcloud"),
             ("https://music.youtube.com/watch?v=abc", "youtube_music"),
             ("https://music.apple.com/album/example", "apple_music"),
+            ("https://music.yandex.ru/album/1/track/2", "yandex_music"),
         )
 
         for value, provider in cases:

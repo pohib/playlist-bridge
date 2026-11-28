@@ -52,6 +52,7 @@ def select_transfer_candidate(
     candidate_id,
     spotify_access,
     soundcloud_access,
+    yandex_music_access=None,
     safe_candidate_url,
 ):
     """Apply a selected provider match and persist the review state atomically."""
@@ -78,6 +79,7 @@ def select_transfer_candidate(
         candidate_id=candidate_id,
         spotify_access=spotify_access,
         soundcloud_access=soundcloud_access,
+        yandex_music_access=yandex_music_access,
         safe_candidate_url=safe_candidate_url,
     )
     review.provider_playlist_id = playlist_id

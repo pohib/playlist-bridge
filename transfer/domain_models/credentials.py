@@ -8,6 +8,7 @@ class OAuthCredential(models.Model):
         VK = "vk", "VK"
         SPOTIFY = "spotify", "Spotify"
         SOUNDCLOUD = "soundcloud", "SoundCloud"
+        YANDEX_MUSIC = "yandex_music", "Яндекс Музыка"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     session_fingerprint = models.CharField(max_length=64, db_index=True)

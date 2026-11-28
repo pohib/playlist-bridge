@@ -85,6 +85,8 @@ def infer_provider(error, source_url=""):
         return ProviderIntegrationEvent.Provider.SOUNDCLOUD
     if "spotify" in message:
         return ProviderIntegrationEvent.Provider.SPOTIFY
+    if "yandex" in message or "яндекс" in message or "yandex" in host:
+        return ProviderIntegrationEvent.Provider.YANDEX_MUSIC
     if "vk" in message or host.endswith(("vk.com", "vk.ru")):
         return ProviderIntegrationEvent.Provider.VK
     return ProviderIntegrationEvent.Provider.TRANSFER

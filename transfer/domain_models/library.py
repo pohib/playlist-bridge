@@ -31,6 +31,7 @@ class LibraryPlaylist(models.Model):
         VK = "vk", "ВКонтакте"
         SPOTIFY = "spotify", "Spotify"
         SOUNDCLOUD = "soundcloud", "SoundCloud"
+        YANDEX_MUSIC = "yandex_music", "Яндекс Музыка"
         YOUTUBE_MUSIC = "youtube_music", "YouTube Music"
         APPLE_MUSIC = "apple_music", "Apple Music"
         MANUAL = "manual", "Локальная коллекция"

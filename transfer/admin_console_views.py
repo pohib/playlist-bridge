@@ -264,6 +264,7 @@ def console_integrations(request):
         deezer=Count("id", filter=Q(provider=ProviderIntegrationEvent.Provider.DEEZER)),
         itunes=Count("id", filter=Q(provider=ProviderIntegrationEvent.Provider.ITUNES)),
         youtube_music=Count("id", filter=Q(provider=ProviderIntegrationEvent.Provider.YOUTUBE_MUSIC)),
+        yandex_music=Count("id", filter=Q(provider=ProviderIntegrationEvent.Provider.YANDEX_MUSIC)),
     )
     page = Paginator(events, 30).get_page(request.GET.get("page"))
     return render(request, "transfer/admin_console/integrations.html", {

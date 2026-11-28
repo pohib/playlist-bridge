@@ -4,7 +4,11 @@ import logging
 
 from ..models import LibraryPlaylist
 from .common import TransferError
-from .library_transfer_matching import match_soundcloud_tracks, match_spotify_tracks
+from .library_transfer_matching import (
+    match_soundcloud_tracks,
+    match_spotify_tracks,
+    match_yandex_music_tracks,
+)
 from .library_transfer_persistence import persist_library_transfer
 
 logger = logging.getLogger(__name__)
@@ -66,6 +70,17 @@ def create_library_transfer(
         else:
             target_id = ""
             target_url = ""
+    elif target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
+        matched, unmatched = match_yandex_music_tracks(
+            tracks, client=client, safe_candidate_url=safe_candidate_url,
+        )
+        target_id = target_url = ""
+        target_ids = [matched[track.pk] for track in tracks if track.pk in matched]
+        if target_ids:
+            created = client.create_playlist(playlist.title)
+            target_id, target_url = str(created["id"]), created["url"]
+            for position, candidate in enumerate(target_ids):
+                client.add_track(target_id, candidate["id"], candidate["album_id"], position)
     else:
         raise TransferError("Неизвестный целевой музыкальный сервис.")
 

@@ -9,6 +9,7 @@ from .library_support import (
     _safe_candidate_url,
     _soundcloud_access,
     _spotify_access,
+    _yandex_music_access,
 )
 from .services.common import TransferError
 from .services.library_transfer_review import (
@@ -77,6 +78,7 @@ def search_transfer_item(request, transfer_id, item_id):
             query=(request.POST.get("query") or "").strip(),
             spotify_access=lambda: get_catalog_access("spotify"),
             soundcloud_access=lambda: get_catalog_access("soundcloud"),
+            yandex_music_access=lambda: _yandex_music_access(request),
             safe_candidate_url=_safe_candidate_url,
         )
     except TransferError as exc:
@@ -100,6 +102,7 @@ def select_transfer_candidate(request, transfer_id, item_id):
             candidate_id=(request.POST.get("candidate_id") or "").strip(),
             spotify_access=lambda: _spotify_access(request),
             soundcloud_access=lambda: _soundcloud_access(request),
+            yandex_music_access=lambda: _yandex_music_access(request),
             safe_candidate_url=_safe_candidate_url,
         )
     except TransferError as exc:

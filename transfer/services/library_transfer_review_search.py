@@ -5,6 +5,7 @@ from .common import TransferError
 from .library_transfer_search import (
     normalize_soundcloud_search_results,
     normalize_spotify_search_results,
+    normalize_yandex_music_search_results,
 )
 
 
@@ -16,6 +17,7 @@ def search_pending_transfer_item(
     query,
     spotify_access,
     soundcloud_access,
+    yandex_music_access=None,
     safe_candidate_url,
 ):
     """Search the configured provider and persist candidates for the next pending item."""
@@ -51,6 +53,10 @@ def search_pending_transfer_item(
         client, token = soundcloud_access()
         results = client.search_tracks(token, query)
         candidates = normalize_soundcloud_search_results(results, safe_candidate_url)
+    elif review.target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
+        client = yandex_music_access()
+        results = client.search_tracks(query)
+        candidates = normalize_yandex_music_search_results(results, safe_candidate_url)
     else:
         raise TransferError("Неизвестный целевой музыкальный сервис.")
 

@@ -1,0 +1,121 @@
+"""Yandex Music playlist and track import workflows."""
+import re
+from urllib.parse import urlparse
+
+from django.db import transaction
+
+from ..models import LibraryPlaylist, LibraryTrack
+from .common import TransferError
+from .library_track_management import append_provider_track
+
+_ALLOWED_HOSTS = {
+    "music.yandex.ru", "music.yandex.com", "music.yandex.kz",
+    "music.yandex.by", "music.yandex.uz",
+}
+
+
+def _validated_url(value):
+    parsed = urlparse((value or "").strip())
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Укажи корректную HTTPS-ссылку на Яндекс Музыку.") from exc
+    if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_HOSTS or port not in (None, 443) or parsed.username or parsed.password:
+        raise ValueError("Укажи корректную HTTPS-ссылку на Яндекс Музыку.")
+    return parsed
+
+
+def yandex_playlist_reference(value):
+    parsed = _validated_url(value)
+    parts = [part for part in parsed.path.split("/") if part]
+    if len(parts) != 4 or parts[0] != "users" or parts[2] != "playlists" or not parts[1] or not re.fullmatch(r"[0-9]{1,20}", parts[3]):
+        raise ValueError("Ссылка должна вести на плейлист Яндекс Музыки вида /users/пользователь/playlists/ID.")
+    return parts[1], parts[3], parsed.geturl()
+
+
+def yandex_track_reference(value):
+    parsed = _validated_url(value)
+    parts = [part for part in parsed.path.split("/") if part]
+    if len(parts) != 4 or parts[0] != "album" or parts[2] != "track" or not re.fullmatch(r"[0-9]{1,20}", parts[1]) or not re.fullmatch(r"[0-9]{1,20}", parts[3]):
+        raise ValueError("Ссылка должна вести на трек Яндекс Музыки вида /album/ID/track/ID.")
+    return parts[3], parts[1], parsed.geturl()
+
+
+def _duration(value):
+    try:
+        parsed = int(value)
+        return parsed if 0 <= parsed <= 2_147_483_647 else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _track_rows(playlist, tracks):
+    rows = []
+    for index, track in enumerate(tracks):
+        if not isinstance(track, dict) or not track.get("id") or not track.get("album_id") or not track.get("title"):
+            continue
+        artist = ", ".join(str(item) for item in (track.get("artists") or []) if item) or "Неизвестный исполнитель"
+        rows.append(LibraryTrack(
+            playlist=playlist, title=str(track["title"])[:180], artist=artist[:180],
+            album=str(track.get("album") or "")[:180], duration_ms=_duration(track.get("duration_ms")),
+            cover_url=str(track.get("cover") or "")[:2048],
+            external_id=f"{track['id']}:{track['album_id']}"[:200],
+            external_url=str(track.get("url") or "")[:2048],
+            source_provider=LibraryPlaylist.Provider.YANDEX_MUSIC, position=index,
+        ))
+    return rows
+
+
+def save_yandex_music_playlist(profile, resource, tracks, source_url):
+    title = resource.get("title") if isinstance(resource, dict) else getattr(resource, "title", None)
+    with transaction.atomic():
+        playlist = LibraryPlaylist.objects.create(
+            profile=profile, title=str(title or "Яндекс Музыка")[:120],
+            provider=LibraryPlaylist.Provider.YANDEX_MUSIC, external_url=source_url,
+            description=f"Импортировано из Яндекс Музыки · {len(tracks)} композиций",
+        )
+        rows = _track_rows(playlist, tracks)
+        if not rows:
+            raise TransferError("Яндекс Музыка не вернула доступные композиции плейлиста.")
+        LibraryTrack.objects.bulk_create(rows)
+    return playlist, len(rows)
+
+
+def import_yandex_music_playlist(profile, client, source_url):
+    owner_id, kind, normalized_url = yandex_playlist_reference(source_url)
+    resource = client.get_playlist(owner_id, kind)
+    tracks = client.playlist_tracks(resource)
+    return save_yandex_music_playlist(profile, resource, tracks, normalized_url)
+
+
+def import_yandex_music_track(profile, client, source_url, *, playlist=None):
+    track_id, album_id, normalized_url = yandex_track_reference(source_url)
+    track = client.get_track(track_id, album_id)
+    if playlist is None:
+        playlist, _count = save_yandex_music_playlist(
+            profile, {"title": f"Яндекс Музыка — {track['title']}"}, [track], normalized_url
+        )
+        return playlist
+    append_provider_track(
+        playlist, title=track["title"],
+        artist=", ".join(track.get("artists") or []) or "Неизвестный исполнитель",
+        album=track.get("album") or "", provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+        external_id=f"{track_id}:{album_id}", external_url=track.get("url") or normalized_url,
+        duration_ms=track.get("duration_ms"), cover_url=track.get("cover") or "",
+    )
+    return playlist
+
+
+def import_yandex_music_library(profile, client, *, limit=30):
+    imported = track_count = 0
+    for resource in client.my_playlists()[:limit]:
+        kind = getattr(resource, "kind", None)
+        if kind is None:
+            continue
+        tracks = client.playlist_tracks(resource)
+        owner = getattr(getattr(resource, "owner", None), "uid", client.account_uid)
+        source_url = f"https://music.yandex.ru/users/{owner}/playlists/{kind}"
+        _playlist, count = save_yandex_music_playlist(profile, resource, tracks, source_url)
+        imported += 1
+        track_count += count
+    return imported, track_count

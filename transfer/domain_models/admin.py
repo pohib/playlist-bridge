@@ -131,6 +131,7 @@ class ProviderIntegrationEvent(models.Model):
         DEEZER = "deezer", "Deezer"
         ITUNES = "itunes", "Apple Music / iTunes"
         YOUTUBE_MUSIC = "youtube_music", "YouTube Music"
+        YANDEX_MUSIC = "yandex_music", "Яндекс Музыка"
         SYSTEM = "system", "Система"
 
     class Category(models.TextChoices):

@@ -111,3 +111,46 @@ def match_soundcloud_tracks(tracks, *, client, token, safe_candidate_url):
         ]
         unmatched.append((track, candidates))
     return matched, unmatched
+
+
+def match_yandex_music_tracks(tracks, *, client, safe_candidate_url):
+    """Search Yandex Music and split confident matches from review candidates."""
+    matched = {}
+    unmatched = []
+    for track in tracks:
+        ranked = []
+        for candidate in client.search_tracks(f"{track.artist} {track.title}"):
+            normalized = {
+                "name": candidate.get("title", ""),
+                "artists": [{"name": name} for name in candidate.get("artists", [])],
+                "duration_ms": candidate.get("duration_ms", 0),
+            }
+            ranked.append((score_candidate(_source_track(track), normalized), candidate))
+        ranked.sort(key=lambda pair: pair[0], reverse=True)
+
+        def valid(candidate):
+            return str(candidate.get("id", "")).isdigit() and str(candidate.get("album_id", "")).isdigit()
+
+        if ranked and ranked[0][0] >= MATCH_THRESHOLD and valid(ranked[0][1]):
+            candidate = ranked[0][1]
+            matched[track.pk] = {
+                "id": str(candidate["id"]),
+                "album_id": str(candidate["album_id"]),
+                "url": safe_candidate_url(candidate.get("url", ""), "yandex_music"),
+            }
+            continue
+
+        candidates = [
+            {
+                "id": str(candidate.get("id") or ""),
+                "album_id": str(candidate.get("album_id") or ""),
+                "title": str(candidate.get("title") or "")[:180],
+                "artist": ", ".join(candidate.get("artists") or [])[:180],
+                "duration_ms": _duration_ms(candidate.get("duration_ms")),
+                "url": safe_candidate_url(candidate.get("url", ""), "yandex_music"),
+            }
+            for score, candidate in ranked[:MAX_REVIEW_CANDIDATES]
+            if score >= REVIEW_THRESHOLD and valid(candidate)
+        ]
+        unmatched.append((track, candidates))
+    return matched, unmatched

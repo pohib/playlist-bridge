@@ -8,6 +8,7 @@ _PROVIDER_HOSTS = {
     "soundcloud": {"soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"},
     "youtube_music": {"music.youtube.com", "www.youtube.com", "youtube.com"},
     "apple_music": {"music.apple.com"},
+    "yandex_music": {"music.yandex.ru", "music.yandex.com", "music.yandex.kz", "music.yandex.by", "music.yandex.uz"},
 }
 
 

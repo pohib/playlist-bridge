@@ -389,6 +389,8 @@
 | `provider_catalog_access.py` | Общие механизмы доступа к каталогам музыкальных провайдеров. |
 | `security_event_retention.py` | Очистка устаревших событий безопасности согласно retention policy. |
 | `soundcloud_client.py` | HTTP-клиент API SoundCloud. |
+| `yandex_music_client.py` | Адаптер неофициального API Яндекс Музыки для поиска, импорта и управления плейлистами. |
+| `library_import_yandex_music.py` | Импорт плейлистов, отдельных треков и библиотеки Яндекс Музыки. |
 | `spotify_client.py` | HTTP-клиент API Spotify. |
 | `track_matcher.py` | Нормализация и алгоритмы сопоставления названий/исполнителей треков. |
 | `transfer_dispatch.py` | Доставка ожидающих задач переноса в Celery. |
