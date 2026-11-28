@@ -220,7 +220,7 @@ class AdminConsoleAccessTests(TestCase):
         self.client.force_login(self.staff_viewer)
 
         with patch(
-            "django.templatetags.static.staticfiles_storage.url",
+            "django.contrib.staticfiles.storage.staticfiles_storage.url",
             side_effect=lambda path: f"/static/{path}",
         ):
             response = self.client.get(reverse("admin_console"))
