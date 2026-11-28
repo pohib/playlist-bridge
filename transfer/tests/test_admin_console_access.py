@@ -266,3 +266,31 @@ class AdminConsoleAccessTests(TestCase):
         root_event = renderer.call_args.args[2]["page"].object_list[0]
         self.assertEqual(root_event.display_metadata["ip_address"], "203.0.113.77")
         self.assertEqual(root_event.display_metadata["nested"]["user_agent"], "private browser")
+        self.assertIn('"ip_address": "203.0.113.77"', root_event.display_metadata_text)
+        self.assertIn('"user_agent": "private browser"', root_event.display_metadata_text)
+
+    def test_audit_action_labels_cover_security_and_event_center_operations(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        actions = {
+            "security.ip_bans_viewed": "Просмотрен реестр IP-блокировок",
+            "security.events_viewed": "Просмотрен журнал безопасности",
+            "events.center_viewed": "Открыт центр событий",
+            "events.acknowledged": "Событие отмечено как проверенное",
+        }
+        AdminAuditEvent.objects.bulk_create([
+            AdminAuditEvent(actor=self.staff_viewer, action=action)
+            for action in actions
+        ])
+        self.client.force_login(self.staff_viewer)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"))
+        self.assertEqual(response.status_code, 200)
+        labels = {
+            event.action: event.action_label
+            for event in renderer.call_args.args[2]["page"].object_list
+        }
+        self.assertEqual(labels, actions)
