@@ -1059,7 +1059,6 @@ def console_audit(request):
         "security.events_viewed": "Просмотрен журнал безопасности",
         "privilege.updated": "Изменены привилегии пользователя",
         "security.ip_bans_viewed": "Просмотрен реестр IP-блокировок",
-        "security.events_viewed": "Просмотрен журнал безопасности",
         "events.center_viewed": "Открыт центр событий",
         "events.acknowledged": "Событие отмечено как проверенное",
     }
