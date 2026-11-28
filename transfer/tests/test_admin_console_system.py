@@ -45,6 +45,8 @@ class AdminConsoleSystemTests(TestCase):
         integrations = {item["name"]: item for item in response.context["integrations"]}
         self.assertEqual(integrations["Spotify · поиск по каталогу"]["state_label"], "Реквизиты заданы")
         self.assertEqual(integrations["SoundCloud · поиск по каталогу"]["state_label"], "Не настроено")
+        self.assertEqual(integrations["Яндекс Музыка"]["state_label"], "Вход через Device Flow")
+        self.assertTrue(integrations["Яндекс Музыка"]["configured"])
         self.assertEqual(integrations["YouTube Music"]["state_label"], "Только ссылка")
         self.assertEqual(integrations["Apple Music"]["state_label"], "Только ссылка")
         self.assertNotContains(response, "spotify-client-secret")
@@ -70,3 +72,13 @@ class AdminConsoleSystemTests(TestCase):
         self.assertContains(response, "SoundCloud")
         self.assertNotContains(response, "TOKEN_ENCRYPTION_KEY")
         self.assertNotContains(response, "root@example.test")
+
+    def test_yandex_music_diagnostics_do_not_expose_oauth_token_values(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_system"))
+        self.assertEqual(response.status_code, 200)
+        yandex = next(item for item in response.context["integrations"] if item["name"] == "Яндекс Музыка")
+        self.assertIn("Device Flow", yandex["state_label"])
+        self.assertNotIn("access_token", yandex["detail"])
+        self.assertNotIn("refresh_token", yandex["detail"])
+        self.assertNotContains(response, "YANDEX_MUSIC_OAUTH_CLIENT_ID")
