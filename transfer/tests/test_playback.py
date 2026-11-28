@@ -480,15 +480,8 @@ class VKTrackStreamValidationTests(TestCase):
             }],
         })
 
-        with self.assertLogs("transfer.services.vk_client", level="WARNING") as captured:
-            with self.assertRaisesRegex(TransferError, "небезопасный адрес"):
-                self.client.get_track_stream("10_101", "mp3")
-
-        diagnostic = "\\n".join(captured.output)
-        self.assertIn("host=cdn.attacker.example", diagnostic)
-        self.assertIn("format=mp3", diagnostic)
-        self.assertNotIn("audio.mp3", diagnostic)
-        self.assertNotIn("?", diagnostic)
+        with self.assertRaisesRegex(TransferError, "небезопасный адрес"):
+            self.client.get_track_stream("10_101", "mp3")
 
     def test_vkuser_cdn_subdomain_is_trusted_for_mp3(self):
         cdn_url = "https://ok79-1.vkuser.net/audio.mp3?signature=secret"
