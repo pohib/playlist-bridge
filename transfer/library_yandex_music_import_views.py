@@ -7,11 +7,6 @@ from .library_support import _profile, _yandex_music_access
 from .models import LibraryPlaylist
 from .services.common import TransferError
 from .services.credential_service import delete_credential, get_session_fingerprint, store_credential
-from .services.library_import_yandex_music import (
-    import_yandex_music_library as import_yandex_music_library_service,
-    import_yandex_music_playlist as import_yandex_music_playlist_service,
-    import_yandex_music_track as import_yandex_music_track_service,
-)
 
 
 @require_POST
@@ -44,8 +39,10 @@ def disconnect_yandex_music(request):
 
 @require_POST
 def import_yandex_music_playlist(request):
+    from .services.library_import_yandex_music import import_yandex_music_playlist as import_playlist
+
     try:
-        playlist, count = import_yandex_music_playlist_service(
+        playlist, count = import_playlist(
             _profile(request), _yandex_music_access(request),
             (request.POST.get("source_url") or "").strip(),
         )
@@ -58,11 +55,13 @@ def import_yandex_music_playlist(request):
 
 @require_POST
 def import_yandex_music_track(request):
+    from .services.library_import_yandex_music import import_yandex_music_track as import_track
+
     profile = _profile(request)
     try:
         playlist_id = (request.POST.get("playlist_id") or "").strip()
         playlist = get_object_or_404(LibraryPlaylist, pk=playlist_id, profile=profile) if playlist_id else None
-        playlist = import_yandex_music_track_service(
+        playlist = import_track(
             profile, _yandex_music_access(request),
             (request.POST.get("source_url") or "").strip(), playlist=playlist,
         )
@@ -75,8 +74,10 @@ def import_yandex_music_track(request):
 
 @require_POST
 def import_yandex_music_library(request):
+    from .services.library_import_yandex_music import import_yandex_music_library as import_library
+
     try:
-        imported, track_count = import_yandex_music_library_service(
+        imported, track_count = import_library(
             _profile(request), _yandex_music_access(request),
         )
     except TransferError as exc:
