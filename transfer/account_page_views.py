@@ -25,6 +25,7 @@ def connections(request):
         "library_spotify_connected": "spotify" in connected,
         "library_soundcloud_connected": "soundcloud" in connected,
         "library_yandex_music_connected": "yandex_music" in connected,
+        "yandex_music_device_auth": request.session.get("yandex_music_device_auth"),
         "spotify_configured": bool(settings.SPOTIFY_CLIENT_ID and settings.SPOTIFY_CLIENT_SECRET),
         "soundcloud_configured": bool(settings.SOUNDCLOUD_CLIENT_ID and settings.SOUNDCLOUD_CLIENT_SECRET),
         "oauth_success": request.session.pop("oauth_success", ""),

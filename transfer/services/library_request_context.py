@@ -3,7 +3,8 @@
 from django.conf import settings
 
 from ..models import LibraryProfile
-from .credential_service import get_access_token, get_session_fingerprint
+from .credential_service import delete_credential, get_access_token, get_session_fingerprint, load_payload
+from .common import ReauthorizationRequired
 from .soundcloud_client import SoundCloudClient
 from .spotify_client import SpotifyClient
 from .yandex_music_client import YandexMusicClient
@@ -51,10 +52,17 @@ def get_spotify_access(request):
 
 
 def get_yandex_music_client(fingerprint):
-    """Build a Yandex Music client from the encrypted per-account token."""
-    from .credential_service import load_payload
+    """Build a Yandex Music client from a valid encrypted OAuth credential."""
+    import time
 
-    _credential, payload = load_payload(fingerprint, "yandex_music")
+    credential, payload = load_payload(fingerprint, "yandex_music")
+    expires_in = int(payload.get("expires_in", 0) or 0)
+    obtained_at = float(payload.get("obtained_at", credential.created_at.timestamp()))
+    if expires_in and time.time() >= obtained_at + expires_in - 60:
+        delete_credential(fingerprint, "yandex_music")
+        raise ReauthorizationRequired(
+            "Срок действия авторизации Яндекс Музыки истёк. Подключи аккаунт повторно."
+        )
     return YandexMusicClient(payload["access_token"])
 
 

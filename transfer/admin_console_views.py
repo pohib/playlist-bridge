@@ -67,7 +67,7 @@ def _redact_audit_metadata(value):
             key: (
                 "[скрыто]" if str(key).casefold() in sensitive_keys
                 else _redact_audit_metadata(item)
-            ),
+            )
             for key, item in value.items()
         }
     if isinstance(value, list):

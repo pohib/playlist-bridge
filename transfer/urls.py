@@ -91,6 +91,7 @@ urlpatterns = [
     path("library/upload/soundcloud/", library_provider_upload_views.upload_track_to_soundcloud, name="library_upload_soundcloud_track"),
     path("library/import/soundcloud/library/", library_soundcloud_import_views.import_soundcloud_library, name="library_import_soundcloud_library"),
     path("yandex-music/connect/", library_yandex_music_import_views.connect_yandex_music, name="yandex_music_connect"),
+    path("yandex-music/poll/", library_yandex_music_import_views.poll_yandex_music_connection, name="yandex_music_poll"),
     path("yandex-music/disconnect/", library_yandex_music_import_views.disconnect_yandex_music, name="yandex_music_disconnect"),
     path("library/import/yandex-music/playlist/", library_yandex_music_import_views.import_yandex_music_playlist, name="library_import_yandex_music_playlist"),
     path("library/import/yandex-music/track/", library_yandex_music_import_views.import_yandex_music_track, name="library_import_yandex_music_track"),

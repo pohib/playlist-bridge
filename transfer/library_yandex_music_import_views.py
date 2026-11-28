@@ -1,4 +1,6 @@
 """Yandex Music connection and library import endpoints."""
+import time
+
 from uuid import UUID
 
 from django.contrib import messages
@@ -9,26 +11,85 @@ from .library_support import _profile, _yandex_music_access
 from .models import LibraryPlaylist
 from .services.common import TransferError
 from .services.credential_service import delete_credential, get_session_fingerprint, store_credential
+from .services.yandex_music_auth import poll_yandex_device_token, request_yandex_device_code
 
 
 @require_POST
 def connect_yandex_music(request):
-    token = (request.POST.get("token") or "").strip()
-    if not token or len(token) > 4096:
-        messages.error(request, "Введи корректный токен Яндекс Музыки.")
-        return redirect("connections")
-    fingerprint = get_session_fingerprint(request)
+    """Start Yandex OAuth Device Flow without asking the user to paste a token."""
     try:
+        code = request_yandex_device_code()
+    except TransferError as exc:
+        messages.error(request, str(exc))
+        return redirect("connections")
+
+    request.session["yandex_music_device_auth"] = {
+        "device_code": code["device_code"],
+        "user_code": code["user_code"],
+        "verification_url": code["verification_url"],
+        "expires_at": time.time() + code["expires_in"],
+        "interval": code["interval"],
+        "next_poll_at": 0,
+    }
+    request.session.modified = True
+    messages.info(request, "Открой страницу Яндекса, подтверди вход и вернись сюда для проверки.")
+    return redirect("connections")
+
+
+@require_POST
+def poll_yandex_music_connection(request):
+    """Poll one Device Flow attempt; the device code never leaves the server."""
+    auth = request.session.get("yandex_music_device_auth")
+    if not isinstance(auth, dict) or not auth.get("device_code"):
+        messages.error(request, "Активный вход в Яндекс Музыку не найден. Начни подключение заново.")
+        return redirect("connections")
+
+    now = time.time()
+    if now >= float(auth.get("expires_at", 0)):
+        request.session.pop("yandex_music_device_auth", None)
+        messages.error(request, "Срок действия кода входа истёк. Начни подключение заново.")
+        return redirect("connections")
+    if now < float(auth.get("next_poll_at", 0)):
+        messages.info(request, "Подожди несколько секунд перед следующей проверкой входа.")
+        return redirect("connections")
+
+    try:
+        token = poll_yandex_device_token(auth["device_code"])
+        if token is None:
+            auth["next_poll_at"] = now + max(2, int(auth.get("interval", 5)))
+            request.session["yandex_music_device_auth"] = auth
+            request.session.modified = True
+            messages.info(request, "Подтверждение пока не получено. Заверши вход на странице Яндекса и проверь ещё раз.")
+            return redirect("connections")
+
+        access_token = token.get("access_token")
+        if not isinstance(access_token, str) or not access_token:
+            raise TransferError("Яндекс не вернул данные авторизации. Попробуй подключить сервис ещё раз.")
+
         from .services.yandex_music_client import YandexMusicClient
-        client = YandexMusicClient(token)
+
+        client = YandexMusicClient(access_token)
         store_credential(
-            fingerprint, "yandex_music", {"access_token": token},
+            get_session_fingerprint(request),
+            "yandex_music",
+            {
+                "access_token": access_token,
+                "refresh_token": token.get("refresh_token", ""),
+                "expires_in": int(token.get("expires_in", 0) or 0),
+                "token_type": token.get("token_type", "bearer"),
+            },
             external_user_id=client.account_uid,
         )
     except TransferError as exc:
         messages.error(request, str(exc))
         return redirect("connections")
-    messages.success(request, "Яндекс Музыка подключена. Токен сохранён в зашифрованном виде.")
+    finally:
+        # Keep a pending code only while the user is still completing this login.
+        pass
+
+    request.session.pop("yandex_music_device_auth", None)
+    request.session.modified = True
+    messages.success(request, "Яндекс Музыка успешно подключена. Данные авторизации сохранены в зашифрованном виде.")
     return redirect("connections")
 
 
