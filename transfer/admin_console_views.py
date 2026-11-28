@@ -294,6 +294,8 @@ def console_integrations(request):
         yandex_music=Count("id", filter=Q(provider=ProviderIntegrationEvent.Provider.YANDEX_MUSIC)),
     )
     page = Paginator(events, 30).get_page(request.GET.get("page"))
+    for event in page.object_list:
+        event.display_message = _safe_admin_error(event.message)
     return render(request, "transfer/admin_console/integrations.html", {
         "page": page,
         "summary": summary,
