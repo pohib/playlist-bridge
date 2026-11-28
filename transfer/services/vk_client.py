@@ -21,6 +21,21 @@ class VKClient:
     BASE = "https://web.api.vk.ru/method"
     MAX_TRACKS = 5000
     AUDIO_BATCH_SIZE = 50
+    TRUSTED_AUDIO_CDN_SUFFIXES = (
+        "okcdn.ru",
+        "vkuseraudio.ru",
+        "vkuseraudio.net",
+        "vkuser.net",
+        "userapi.com",
+    )
+
+    @classmethod
+    def _is_trusted_audio_cdn_host(cls, host):
+        """Match an exact trusted CDN domain or one of its subdomains."""
+        return any(
+            host == suffix or host.endswith(f".{suffix}")
+            for suffix in cls.TRUSTED_AUDIO_CDN_SUFFIXES
+        )
 
     def __init__(self, client_id=None, version="5.289"):
         self.client_id = str(client_id or VKAnonymousTokenProvider.CLIENT_ID)
@@ -172,7 +187,6 @@ class VKClient:
             raise TransferError("VK вернул некорректные данные аудиозаписи.")
         return track
 
-
     def get_track_stream(self, audio_id, stream_format="mp3"):
         """Return a fresh, validated CDN URL for one public VK audio item."""
         import re
@@ -208,7 +222,7 @@ class VKClient:
         url = str(stream["url"])
         parsed = urlparse(url)
         host = (parsed.hostname or "").lower().rstrip(".")
-        trusted = host == "okcdn.ru" or host.endswith((".okcdn.ru", ".vkuseraudio.ru", ".vkuseraudio.net", ".userapi.com")) or host in {"vkuseraudio.ru", "vkuseraudio.net"}
+        trusted = self._is_trusted_audio_cdn_host(host)
         try:
             port = parsed.port
         except ValueError:
@@ -227,7 +241,6 @@ class VKClient:
             )
             raise TransferError("VK вернул небезопасный адрес аудиопотока.")
         return {"url": url, "format": stream_format}
-
 
     def resolve_playlist_audio_id(self, playlist_url, base_audio_id):
         """Recover the exact access-key-bearing audio ID from its public playlist."""
