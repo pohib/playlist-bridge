@@ -343,3 +343,59 @@ class AdminConsoleAccessTests(TestCase):
             for event in renderer.call_args.args[2]["page"].object_list
         }
         self.assertEqual(labels, actions)
+
+    def test_empty_safe_role_can_be_deleted_and_audited(self):
+        root = self.user_model.objects.create_superuser(
+            username="role-delete-root", email="role-delete-root@example.test", password="test-password"
+        )
+        role = Group.objects.create(name="Empty safe role")
+        self.client.force_login(root)
+
+        response = self.client.post(reverse("admin_console_delete_group", args=[role.pk]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Group.objects.filter(pk=role.pk).exists())
+        self.assertTrue(AdminAuditEvent.objects.filter(
+            actor=root,
+            action="role.deleted",
+            target_id=str(role.pk),
+            metadata__name="Empty safe role",
+        ).exists())
+
+    def test_role_with_members_cannot_be_deleted(self):
+        root = self.user_model.objects.create_superuser(
+            username="role-member-root", email="role-member-root@example.test", password="test-password"
+        )
+        role = Group.objects.create(name="Assigned safe role")
+        member = self.user_model.objects.create_user(username="role-member")
+        member.groups.add(role)
+        self.client.force_login(root)
+
+        response = self.client.post(reverse("admin_console_delete_group", args=[role.pk]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Group.objects.filter(pk=role.pk).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="role.deleted", target_id=str(role.pk)
+        ).exists())
+
+    def test_role_deletion_rolls_back_when_audit_write_fails(self):
+        root = self.user_model.objects.create_superuser(
+            username="role-audit-root", email="role-audit-root@example.test", password="test-password"
+        )
+        role = Group.objects.create(name="Audit protected role")
+        self.client.force_login(root)
+
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(reverse("admin_console_delete_group", args=[role.pk]))
+
+        self.assertTrue(Group.objects.filter(pk=role.pk).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="role.deleted", target_id=str(role.pk)
+        ).exists())
