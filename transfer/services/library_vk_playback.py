@@ -22,12 +22,17 @@ class VKPlaybackError(Exception):
 def resolve_vk_track_stream(api, playlist, external_id, stream_format):
     """Resolve playlist-local IDs and request a fresh short-lived VK stream URL."""
     audio_id = external_id
+    # Playlist audio access keys can rotate. Refresh the exact ID from the
+    # source playlist even when the stored ID already contains an old key.
+    base_audio_id = "_".join(audio_id.split("_")[:2])
     if (
-        re.fullmatch(r"-?\d+_\d+", audio_id)
-        and "/music/playlist/" in playlist.external_url
+        re.fullmatch(r"-?\d+_\d+(?:_[A-Za-z0-9]+)?", audio_id)
+        and "/music/playlist/" in (playlist.external_url or "")
     ):
         try:
-            audio_id = api.resolve_playlist_audio_id(playlist.external_url, audio_id)
+            audio_id = api.resolve_playlist_audio_id(
+                playlist.external_url, base_audio_id
+            )
         except (ValueError, TransferError) as exc:
             raise VKPlaybackError("Не удалось разрешить аудиозапись VK.") from exc
 
