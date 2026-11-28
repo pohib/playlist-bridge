@@ -194,6 +194,19 @@ class AdminConsoleAccessTests(TestCase):
             response = self.client.get(reverse("admin_console"))
         self.assertIn("no-store", response["Cache-Control"])
 
+    def test_audit_permission_displays_navigation_and_dashboard_link(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        self.client.force_login(self.staff_viewer)
+
+        response = self.client.get(reverse("admin_console"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("admin_console_audit"), count=2)
+
     def test_audit_log_redacts_network_identifiers_from_staff_roles(self):
         permission = Permission.objects.get(
             content_type=ContentType.objects.get_for_model(AdminAuditEvent),
