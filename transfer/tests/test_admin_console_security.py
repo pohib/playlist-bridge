@@ -282,3 +282,30 @@ class AdminConsoleSecurityTests(TestCase):
             })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(renderer.call_args.args[2]["page"].paginator.count, 0)
+
+    def test_security_timeline_rejects_reversed_date_range(self):
+        UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.LOGIN_SUCCEEDED,
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_security"), {
+                "date_from": "2026-11-29", "date_to": "2026-11-01",
+            })
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["page"].paginator.count, 0)
+        self.assertEqual(context["date_from"], "2026-11-29")
+        self.assertEqual(context["date_to"], "2026-11-01")
+
+    def test_invalid_security_dates_are_cleared_from_filter_form(self):
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_security"), {
+                "date_from": "2026-99-99", "date_to": "invalid",
+            })
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["date_from"], "")
+        self.assertEqual(context["date_to"], "")

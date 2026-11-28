@@ -990,10 +990,13 @@ def console_security(request):
         except (TypeError, ValueError, AttributeError):
             pass
         events = events.filter(search_filter)
-    if date_from:
-        events = events.filter(created_at__date__gte=date_from)
-    if date_to:
-        events = events.filter(created_at__date__lte=date_to)
+    if date_from and date_to and date_from > date_to:
+        events = events.none()
+    else:
+        if date_from:
+            events = events.filter(created_at__date__gte=date_from)
+        if date_to:
+            events = events.filter(created_at__date__lte=date_to)
     page = Paginator(events, 50).get_page(request.GET.get("page"))
     AdminAuditEvent.objects.create(
         actor=request.user,
@@ -1004,8 +1007,8 @@ def console_security(request):
     return render(request, "transfer/admin_console/security.html", {
         "page": page, "query": query, "event_type": event_type,
         "response_status": raw_response_status,
-        "date_from": request.GET.get("date_from", ""),
-        "date_to": request.GET.get("date_to", ""),
+        "date_from": date_from.isoformat() if date_from else "",
+        "date_to": date_to.isoformat() if date_to else "",
         "event_types": UserSecurityEvent.EventType.choices,
     })
 
