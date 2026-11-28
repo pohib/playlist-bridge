@@ -84,7 +84,13 @@ def get_yandex_music_client(fingerprint):
             expires_in = 0
             obtained_at = 0
 
-        if expires_in and time.time() >= obtained_at + expires_in - 300:
+        # Yandex recommends refreshing long-lived OAuth tokens every three months.
+        # Also refresh shortly before the provider's stated expiry.
+        refresh_deadline = obtained_at + min(
+            max(expires_in - 300, 0),
+            90 * 24 * 60 * 60,
+        )
+        if not expires_in or time.time() >= refresh_deadline:
             refresh_token = payload.get("refresh_token")
             if not refresh_token:
                 credential.delete()
