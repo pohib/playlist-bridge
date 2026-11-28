@@ -146,7 +146,7 @@ def match_yandex_music_tracks(tracks, *, client, safe_candidate_url):
                 "album_id": str(candidate.get("album_id") or ""),
                 "title": str(candidate.get("title") or "")[:180],
                 "artist": ", ".join(candidate.get("artists") or [])[:180],
-                "duration_ms": _duration_ms(candidate.get("duration_ms")),
+                "duration_ms": max(0, int(candidate.get("duration_ms") or 0)) if str(candidate.get("duration_ms") or "").isdigit() else 0,
                 "url": safe_candidate_url(candidate.get("url", ""), "yandex_music"),
             }
             for score, candidate in ranked[:MAX_REVIEW_CANDIDATES]

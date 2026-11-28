@@ -17,6 +17,7 @@ from . import (
     library_search_views,
     library_soundcloud_import_views,
     library_spotify_import_views,
+    library_yandex_music_import_views,
     library_track_management_views,
     library_transfer_create_views,
     library_transfer_review_views,
