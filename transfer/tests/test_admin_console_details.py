@@ -131,6 +131,7 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(response.context["attention"], "stale")
 
     def test_jobs_attention_filters_cover_dispatch_and_recent_failures(self):
+        self.job.delete()
         now = timezone.now()
         eligible = TransferJob.objects.create(
             session_fingerprint="dispatch-eligible-fingerprint",
