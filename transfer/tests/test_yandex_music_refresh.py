@@ -27,7 +27,7 @@ class YandexMusicTokenRefreshTests(TestCase):
         )
 
     @patch("transfer.services.library_request_context.YandexMusicClient")
-    @patch("transfer.services.library_request_context.time.time", return_value=1000)
+    @patch("transfer.services.library_request_context.time.time", return_value=3500)
     @patch("transfer.services.library_request_context.refresh_yandex_music_token")
     def test_expiring_token_is_refreshed_and_rotated_pair_is_saved(
         self, refresh, _clock, client_class
@@ -47,7 +47,7 @@ class YandexMusicTokenRefreshTests(TestCase):
         self.assertEqual(payload["access_token"], "new-access")
         self.assertEqual(payload["refresh_token"], "rotated-refresh")
         self.assertEqual(payload["expires_in"], 7200)
-        self.assertEqual(payload["obtained_at"], 1000)
+        self.assertEqual(payload["obtained_at"], 3500)
 
     @patch("transfer.services.library_request_context.YandexMusicClient")
     @patch("transfer.services.library_request_context.time.time", return_value=1000)
