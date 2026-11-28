@@ -180,3 +180,11 @@ class AdminConsoleEventCenterTests(TestCase):
             "event_type": "security", "event_id": str(event.pk),
         })
         self.assertFalse(AdminAuditEvent.objects.filter(action="events.acknowledged").exists())
+
+    def test_malformed_date_filters_do_not_break_event_center(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_events"), {
+            "date_from": "2026-99-99", "date_to": "not-a-date",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 0)

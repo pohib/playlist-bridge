@@ -132,3 +132,11 @@ class AdminConsoleIntegrationEventTests(TestCase):
         )
         self.assertNotIn("bearer-secret", safe)
         self.assertNotIn("query-secret", safe)
+
+    def test_malformed_date_filters_do_not_break_integration_diagnostics(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_integrations"), {
+            "date_from": "2026-99-99", "date_to": "not-a-date",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 0)

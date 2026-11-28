@@ -51,6 +51,13 @@ _SENSITIVE_QUERY_PATTERN = re.compile(
 )
 
 
+def _safe_parse_admin_date(value):
+    """Parse untrusted date-filter input without turning malformed queries into HTTP 500s."""
+    try:
+        return parse_date(value.strip()) if isinstance(value, str) else None
+    except (TypeError, ValueError):
+        return None
+
 def _safe_admin_error(error):
     """Redact common credential formats before showing provider errors to staff."""
     if not error:
@@ -231,8 +238,8 @@ def console_integrations(request):
     date_from_raw = (request.GET.get("date_from") or "").strip()
     date_to_raw = (request.GET.get("date_to") or "").strip()
     query = (request.GET.get("q") or "").strip()[:100]
-    date_from = parse_date(date_from_raw)
-    date_to = parse_date(date_to_raw)
+    date_from = _safe_parse_admin_date(date_from_raw)
+    date_to = _safe_parse_admin_date(date_to_raw)
 
     valid_providers = {value for value, _label in ProviderIntegrationEvent.Provider.choices}
     valid_categories = {value for value, _label in ProviderIntegrationEvent.Category.choices}
@@ -487,8 +494,8 @@ def console_user_detail(request, user_id):
                     response_status=activity_status,
                 )
                 security_filters["activity_status"] = str(activity_status)
-        activity_date_from = parse_date(security_filters["activity_date_from"])
-        activity_date_to = parse_date(security_filters["activity_date_to"])
+        activity_date_from = _safe_parse_admin_date(security_filters["activity_date_from"])
+        activity_date_to = _safe_parse_admin_date(security_filters["activity_date_to"])
         if activity_date_from:
             activity_queryset = activity_queryset.filter(created_at__date__gte=activity_date_from)
         if activity_date_to:
@@ -899,8 +906,8 @@ def console_library_detail(request, profile_id):
 def console_audit(request):
     query = (request.GET.get("q") or "").strip()[:100]
     action = (request.GET.get("action") or "").strip()[:100]
-    date_from = parse_date((request.GET.get("date_from") or "").strip())
-    date_to = parse_date((request.GET.get("date_to") or "").strip())
+    date_from = _safe_parse_admin_date((request.GET.get("date_from") or "").strip())
+    date_to = _safe_parse_admin_date((request.GET.get("date_to") or "").strip())
     events = AdminAuditEvent.objects.select_related("actor")
     if query:
         events = events.filter(
@@ -957,8 +964,8 @@ def console_security(request):
             raw_response_status = ""
     else:
         raw_response_status = ""
-    date_from = parse_date((request.GET.get("date_from") or "").strip())
-    date_to = parse_date((request.GET.get("date_to") or "").strip())
+    date_from = _safe_parse_admin_date((request.GET.get("date_from") or "").strip())
+    date_to = _safe_parse_admin_date((request.GET.get("date_to") or "").strip())
     events = UserSecurityEvent.objects.select_related("user")
     valid_types = {value for value, _label in UserSecurityEvent.EventType.choices}
     if event_type in valid_types:
@@ -1135,8 +1142,8 @@ def console_events(request):
     query = (request.GET.get("q") or "").strip()[:100]
     date_from_raw = (request.GET.get("date_from") or "").strip()
     date_to_raw = (request.GET.get("date_to") or "").strip()
-    date_from = parse_date(date_from_raw)
-    date_to = parse_date(date_to_raw)
+    date_from = _safe_parse_admin_date(date_from_raw)
+    date_to = _safe_parse_admin_date(date_to_raw)
     if category in {"admin", "security", "transfer"}:
         events = [event for event in events if event["category"] == category]
     else:

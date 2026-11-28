@@ -273,3 +273,12 @@ class AdminConsoleSecurityTests(TestCase):
         with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")):
             response = self.client.get(reverse("admin_console_security"))
         self.assertIn("no-store", response["Cache-Control"])
+
+    def test_malformed_date_filters_do_not_break_security_timeline(self):
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_security"), {
+                "date_from": "2026-99-99", "date_to": "not-a-date",
+            })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(renderer.call_args.args[2]["page"].paginator.count, 0)
