@@ -173,6 +173,21 @@ class ProviderImportWorkflowTests(TestCase):
             defaults={"session_fingerprint": get_session_fingerprint(self.client)},
         )
 
+    def test_yandex_track_import_rejects_overflowing_playlist_id(self):
+        with patch("transfer.library_yandex_music_import_views._yandex_music_access") as access:
+            response = self.client.post(
+                reverse("library_import_yandex_music_track"),
+                {
+                    "source_url": "https://music.yandex.ru/album/1/track/2",
+                    "playlist_id": "47142097162427429239121397388038768626665205",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("library"))
+        access.assert_not_called()
+        self.assertFalse(self.profile.playlists.exists())
+
     def test_spotify_playlist_import_rejects_invalid_url_before_oauth(self):
         with patch("transfer.library_spotify_import_views._spotify_access") as access:
             response = self.client.post(

@@ -2,6 +2,7 @@
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
+from uuid import UUID
 
 from .library_support import _profile, _yandex_music_access
 from .models import LibraryPlaylist
@@ -60,7 +61,14 @@ def import_yandex_music_track(request):
     profile = _profile(request)
     try:
         playlist_id = (request.POST.get("playlist_id") or "").strip()
-        playlist = get_object_or_404(LibraryPlaylist, pk=playlist_id, profile=profile) if playlist_id else None
+        playlist = None
+        if playlist_id:
+            try:
+                playlist_uuid = UUID(playlist_id)
+            except (AttributeError, TypeError, ValueError, OverflowError):
+                messages.error(request, "Выбери корректный плейлист для добавления композиции.")
+                return redirect("library")
+            playlist = get_object_or_404(LibraryPlaylist, pk=playlist_uuid, profile=profile)
         playlist = import_track(
             profile, _yandex_music_access(request),
             (request.POST.get("source_url") or "").strip(), playlist=playlist,
