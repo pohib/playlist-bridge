@@ -1,5 +1,6 @@
 """Staff-only, permission-scoped Playlist Bridge control panel."""
 import ipaddress
+import json
 import logging
 import re
 from datetime import timedelta
@@ -1057,12 +1058,19 @@ def console_audit(request):
         "security.user_events_viewed": "Просмотрена история безопасности пользователя",
         "security.events_viewed": "Просмотрен журнал безопасности",
         "privilege.updated": "Изменены привилегии пользователя",
+        "security.ip_bans_viewed": "Просмотрен реестр IP-блокировок",
+        "security.events_viewed": "Просмотрен журнал безопасности",
+        "events.center_viewed": "Открыт центр событий",
+        "events.acknowledged": "Событие отмечено как проверенное",
     }
     for event in page.object_list:
         event.action_label = action_labels.get(event.action, "Системное действие")
         event.display_metadata = (
             event.metadata if request.user.is_superuser
             else _redact_audit_metadata(event.metadata)
+        )
+        event.display_metadata_text = json.dumps(
+            event.display_metadata, ensure_ascii=False, sort_keys=True, default=str
         )
     return render(request, "transfer/admin_console/audit.html", {
         "page": page, "query": query, "action": action,
