@@ -197,7 +197,7 @@ class AdminConsoleAccessTests(TestCase):
     def test_audit_log_redacts_network_identifiers_from_staff_roles(self):
         permission = Permission.objects.get(
             content_type=ContentType.objects.get_for_model(AdminAuditEvent),
-            codename="view_adminevent",
+            codename="view_adminauditevent",
         )
         self.staff_viewer.user_permissions.add(permission)
         AdminAuditEvent.objects.create(
