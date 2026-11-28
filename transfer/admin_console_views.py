@@ -58,6 +58,7 @@ def _safe_parse_admin_date(value):
     except (TypeError, ValueError):
         return None
 
+
 def _safe_admin_error(error):
     """Redact common credential formats before showing provider errors to staff."""
     if not error:
