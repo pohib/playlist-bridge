@@ -18,7 +18,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import DatabaseError, connection, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -353,8 +353,17 @@ def console_users(request):
     users = get_user_model().objects.all().order_by("-date_joined")
     if query:
         users = users.filter(Q(username__icontains=query) | Q(email__icontains=query))
-    if status in {"active", "inactive"}:
-        users = users.filter(is_active=(status == "active"))
+    active_bans = UserAccountBan.objects.filter(
+        user_id=OuterRef("pk"),
+        revoked_at__isnull=True,
+    ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+    users = users.annotate(has_active_ban=Exists(active_bans))
+    if status == "active":
+        users = users.filter(is_active=True, has_active_ban=False)
+    elif status == "inactive":
+        users = users.filter(is_active=False)
+    elif status == "banned":
+        users = users.filter(is_active=True, has_active_ban=True)
     else:
         status = ""
     if access == "staff":

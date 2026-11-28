@@ -75,6 +75,28 @@ class AdminConsoleAccessTests(TestCase):
         self.assertEqual(page.paginator.count, 2)
         self.assertTrue(all(item.is_active and not item.is_staff for item in page.object_list))
 
+    def test_user_list_can_filter_active_account_bans_separately(self):
+        content_type = ContentType.objects.get_for_model(self.user_model)
+        self.staff_viewer.user_permissions.add(
+            Permission.objects.get(content_type=content_type, codename="view_user")
+        )
+        restricted = self.user_model.objects.create_user(username="restricted-member")
+        self.user_model.objects.create_user(username="ordinary-member")
+        from transfer.models import UserAccountBan
+        UserAccountBan.objects.create(
+            user=restricted, reason="Проверка", created_by=self.staff_viewer
+        )
+        self.client.force_login(self.staff_viewer)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_users"), {"status": "banned"})
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["status"], "banned")
+        self.assertEqual(context["page"].paginator.count, 1)
+        account = context["page"].object_list[0]
+        self.assertEqual(account.pk, restricted.pk)
+        self.assertTrue(account.has_active_ban)
+
     def test_user_detail_requires_user_view_permission(self):
         self.client.force_login(self.staff_viewer)
         response = self.client.get(reverse("admin_console_user_detail", args=[self.regular_user.pk]))
