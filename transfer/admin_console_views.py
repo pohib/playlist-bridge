@@ -1599,6 +1599,7 @@ def console_groups(request):
         "safe_permissions": safe_permissions,
         "can_create_groups": request.user.has_perm("auth.add_group"),
         "can_edit_groups": request.user.has_perm("auth.change_group"),
+        "can_delete_groups": request.user.has_perm("auth.delete_group"),
     })
 
 
