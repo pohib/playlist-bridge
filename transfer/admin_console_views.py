@@ -582,6 +582,7 @@ def console_user_detail(request, user_id):
 @_staff
 @permission_required("auth.change_user", raise_exception=True)
 @require_POST
+@transaction.atomic
 def console_toggle_user(request, user_id):
     target = get_object_or_404(get_user_model(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
@@ -608,6 +609,7 @@ def console_toggle_user(request, user_id):
 @_staff
 @permission_required("auth.change_user", raise_exception=True)
 @require_POST
+@transaction.atomic
 def console_create_account_ban(request, user_id):
     target = get_object_or_404(get_user_model(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
@@ -636,6 +638,7 @@ def console_create_account_ban(request, user_id):
 @_staff
 @permission_required("auth.change_user", raise_exception=True)
 @require_POST
+@transaction.atomic
 def console_revoke_account_ban(request, user_id, ban_id):
     target = get_object_or_404(get_user_model(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
@@ -649,6 +652,7 @@ def console_revoke_account_ban(request, user_id, ban_id):
 
 @_staff
 @require_POST
+@transaction.atomic
 def console_ban_ip(request, user_id):
     if not request.user.is_superuser:
         raise PermissionDenied
@@ -681,6 +685,7 @@ def console_ban_ip(request, user_id):
 
 @_staff
 @require_POST
+@transaction.atomic
 def console_revoke_ip_ban(request, user_id, ban_id):
     if not request.user.is_superuser:
         raise PermissionDenied
@@ -743,6 +748,7 @@ def console_ip_bans(request):
 
 @_staff
 @require_POST
+@transaction.atomic
 def console_create_ip_ban(request):
     if not request.user.is_superuser:
         raise PermissionDenied
@@ -785,6 +791,7 @@ def console_create_ip_ban(request):
 
 @_staff
 @require_POST
+@transaction.atomic
 def console_revoke_ip_ban_global(request, ban_id):
     if not request.user.is_superuser:
         raise PermissionDenied
@@ -1599,6 +1606,7 @@ def console_groups(request):
 @permission_required("auth.view_group", raise_exception=True)
 @permission_required("auth.add_group", raise_exception=True)
 @require_POST
+@transaction.atomic
 def console_create_group(request):
     from django.contrib.auth.models import Group
 
