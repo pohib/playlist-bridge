@@ -1651,8 +1651,12 @@ def _is_safe_group(group):
 @permission_required("auth.view_group", raise_exception=True)
 @permission_required("auth.change_group", raise_exception=True)
 @require_POST
+@transaction.atomic
 def console_update_group(request, group_id):
-    group = get_object_or_404(Group.objects.prefetch_related("permissions__content_type"), pk=group_id)
+    group = get_object_or_404(
+        Group.objects.select_for_update().prefetch_related("permissions__content_type"),
+        pk=group_id,
+    )
     if not _is_safe_group(group):
         raise PermissionDenied("Роль содержит права, которыми нельзя управлять через эту панель.")
 
@@ -1699,6 +1703,38 @@ def console_update_group(request, group_id):
             metadata={"before": before, "after": after},
         )
     messages.success(request, f"Роль «{group.name}» обновлена.")
+    return redirect("admin_console_groups")
+
+
+@_staff
+@permission_required("auth.view_group", raise_exception=True)
+@permission_required("auth.delete_group", raise_exception=True)
+@require_POST
+@transaction.atomic
+def console_delete_group(request, group_id):
+    group = get_object_or_404(
+        Group.objects.select_for_update().annotate(members_count=Count("user", distinct=True)),
+        pk=group_id,
+    )
+    if not _is_safe_group(group):
+        raise PermissionDenied("Роль содержит расширенные права. Удаление через эту панель запрещено.")
+    if group.members_count:
+        messages.error(
+            request,
+            "Нельзя удалить роль, пока она назначена пользователям. Сначала переназначьте участников.",
+        )
+        return redirect("admin_console_groups")
+
+    group_name = group.name
+    AdminAuditEvent.objects.create(
+        actor=request.user,
+        action="role.deleted",
+        target_type=Group._meta.label,
+        target_id=str(group.pk),
+        metadata={"name": group_name, "permission_count": group.permissions.count()},
+    )
+    group.delete()
+    messages.success(request, f"Роль «{group_name}» удалена.")
     return redirect("admin_console_groups")
 
 
