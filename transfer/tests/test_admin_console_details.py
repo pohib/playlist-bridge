@@ -7,7 +7,13 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack, TransferJob
+from transfer.models import (
+    LibraryPlaylist,
+    LibraryProfile,
+    LibraryTrack,
+    ProviderIntegrationEvent,
+    TransferJob,
+)
 
 
 @override_settings(STORAGES={
@@ -19,6 +25,9 @@ class AdminConsoleDetailTests(TestCase):
         user_model = get_user_model()
         self.owner = user_model.objects.create_user(username="library-owner", password="test-password")
         self.staff = user_model.objects.create_user(username="library-auditor", password="test-password", is_staff=True)
+        self.superuser = user_model.objects.create_superuser(
+            username="library-root", email="root@example.test", password="test-password"
+        )
         self.profile = LibraryProfile.objects.create(user=self.owner, session_fingerprint="private-session-fingerprint")
         self.playlist = LibraryPlaylist.objects.create(profile=self.profile, title="Private playlist", provider=LibraryPlaylist.Provider.VK)
         LibraryTrack.objects.create(playlist=self.playlist, title="Track title", artist="Track artist", external_id="private-external-id")
@@ -136,3 +145,44 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "library-owner")
         self.assertNotContains(response, "must-not-be-rendered")
         self.assertNotContains(response, "private-session-fingerprint")
+
+
+    def test_job_detail_shows_related_integration_timeline_only_to_superuser(self):
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.SPOTIFY,
+            operation="oauth_callback",
+            category=ProviderIntegrationEvent.Category.AUTH,
+            message="Spotify failed access_token=private-event-token",
+            status_code=503,
+            duration_ms=128,
+            transfer_job=self.job,
+        )
+
+        self.grant("view_transferjob", TransferJob)
+        self.client.force_login(self.staff)
+        staff_response = self.client.get(
+            reverse("admin_console_job_detail", args=[self.job.pk])
+        )
+        self.assertEqual(staff_response.status_code, 200)
+        self.assertNotContains(staff_response, "Хронология интеграций")
+        self.assertNotContains(staff_response, "private-event-token")
+
+        self.client.force_login(self.superuser)
+        root_response = self.client.get(
+            reverse("admin_console_job_detail", args=[self.job.pk])
+        )
+        self.assertEqual(root_response.status_code, 200)
+        self.assertContains(root_response, "Хронология интеграций")
+        self.assertContains(root_response, "oauth_callback")
+        self.assertContains(root_response, "503")
+        self.assertContains(root_response, "128 мс")
+        self.assertContains(root_response, "[скрыто]")
+        self.assertNotContains(root_response, "private-event-token")
+
+    def test_job_detail_reports_empty_integration_timeline_for_superuser(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse("admin_console_job_detail", args=[self.job.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Для этой задачи пока нет событий интеграций.")
