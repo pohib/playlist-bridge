@@ -822,11 +822,23 @@ def console_job_detail(request, job_id):
         and activity_at
         and activity_at < timezone.now() - timedelta(minutes=5)
     )
+    integration_events = []
+    integration_event_count = 0
+    if request.user.is_superuser:
+        integration_events = list(
+            job.integration_events.select_related("user").order_by("-created_at")[:20]
+        )
+        for event in integration_events:
+            event.display_message = _safe_admin_error(event.message)
+        integration_event_count = job.integration_events.count()
     return render(request, "transfer/admin_console/job_detail.html", {
         "job": job, "profile": profile,
         "source_host": urlsplit(job.source_url).hostname or "—",
         "display_error": _safe_admin_error(job.error),
         "stale": stale,
+        "integration_events": integration_events,
+        "integration_event_count": integration_event_count,
+        "can_view_integration_events": request.user.is_superuser,
     })
 
 
