@@ -50,6 +50,31 @@ class YandexMusicTokenRefreshTests(TestCase):
         self.assertEqual(payload["obtained_at"], 3500)
 
     @patch("transfer.services.library_request_context.YandexMusicClient")
+    @patch(
+        "transfer.services.library_request_context.time.time",
+        return_value=90 * 24 * 60 * 60 + 101,
+    )
+    @patch("transfer.services.library_request_context.refresh_yandex_music_token")
+    def test_long_lived_token_is_refreshed_after_90_days(
+        self, refresh, _clock, client_class
+    ):
+        credential, payload = load_payload(self.fingerprint, "yandex_music")
+        payload["obtained_at"] = 100
+        payload["expires_in"] = 365 * 24 * 60 * 60
+        store_credential(self.fingerprint, "yandex_music", payload, credential.external_user_id)
+        refresh.return_value = {
+            "access_token": "renewed-access",
+            "refresh_token": "renewed-refresh",
+            "expires_in": 365 * 24 * 60 * 60,
+            "token_type": "bearer",
+        }
+
+        get_yandex_music_client(self.fingerprint)
+
+        refresh.assert_called_once_with("old-refresh")
+        client_class.assert_called_once_with("renewed-access")
+
+    @patch("transfer.services.library_request_context.YandexMusicClient")
     @patch("transfer.services.library_request_context.time.time", return_value=1000)
     @patch("transfer.services.library_request_context.refresh_yandex_music_token")
     def test_token_with_sufficient_lifetime_is_not_refreshed(
