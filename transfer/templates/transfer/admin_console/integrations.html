@@ -41,7 +41,7 @@
           <td><span class="admin-tag {% if event.severity == 'error' %}tag-danger{% elif event.severity == 'warning' %}tag-warn{% else %}tag-success{% endif %}">{{ event.get_category_display }}</span></td>
           <td>{{ event.status_code|default:"—" }}</td>
           <td>{% if event.duration_ms != None %}{{ event.duration_ms }} мс{% else %}—{% endif %}</td>
-          <td class="admin-event-message">{{ event.message }}</td>
+          <td class="admin-event-message">{{ event.display_message }}</td>
           <td>{% if event.transfer_job_id %}<a href="{% url 'admin_console_job_detail' event.transfer_job_id %}">Открыть задачу ↗</a>{% else %}—{% endif %}</td>
         </tr>
       {% empty %}
