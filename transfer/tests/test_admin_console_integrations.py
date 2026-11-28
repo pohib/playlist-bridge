@@ -62,6 +62,28 @@ class AdminConsoleIntegrationEventTests(TestCase):
         self.assertContains(response, "Spotify authorization failed")
         self.assertNotContains(response, "VK connection timed out")
 
+    def test_integration_event_view_redacts_legacy_secret_values(self):
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.VK,
+            operation="audio_stream",
+            category=ProviderIntegrationEvent.Category.AUTH,
+            message=(
+                "VK request failed: Authorization: Bearer legacy-bearer-secret "
+                "access_token=legacy-access-secret "
+                "https://api.vk.com/method?refresh_token=legacy-refresh-secret"
+            ),
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("admin_console_integrations"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "VK request failed")
+        self.assertContains(response, "[скрыто]")
+        self.assertNotContains(response, "legacy-bearer-secret")
+        self.assertNotContains(response, "legacy-access-secret")
+        self.assertNotContains(response, "legacy-refresh-secret")
+
     def test_integration_event_summary_is_global_not_filter_dependent(self):
         ProviderIntegrationEvent.objects.create(
             provider=ProviderIntegrationEvent.Provider.SPOTIFY,
