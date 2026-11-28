@@ -342,6 +342,16 @@ def console_system(request):
             ),
         },
         {
+            "name": "Яндекс Музыка",
+            "configured": True,
+            "state_label": "Вход через Device Flow",
+            "detail": (
+                "Подключение аккаунта выполняется через Device Flow. Доступ и refresh-токены "
+                "хранятся отдельно для пользовательской сессии в зашифрованном виде; "
+                "серверные секреты и значения токенов здесь не отображаются."
+            ),
+        },
+        {
             "name": "YouTube Music",
             "configured": False,
             "state_label": "Только ссылка",
