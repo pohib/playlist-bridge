@@ -1,8 +1,9 @@
 """Yandex Music connection and library import endpoints."""
+from uuid import UUID
+
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
-from uuid import UUID
 
 from .library_support import _profile, _yandex_music_access
 from .models import LibraryPlaylist
