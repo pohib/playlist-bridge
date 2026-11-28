@@ -94,7 +94,7 @@ def poll_yandex_device_token(device_code):
 
 
 YANDEX_MUSIC_OAUTH_CLIENT_ID = "23cabbbdc6cd418abb4b39c32c41195d"
-YANDEX_OAUTH_TOKEN_URL = "https://oauth.yandex.ru/token"
+YANDEX_OAUTH_TOKEN_URL = "https://oauth.yandex.ru/token"  # nosec B105 - OAuth endpoint URL, not a credential
 
 
 def refresh_yandex_music_token(refresh_token):
@@ -128,11 +128,14 @@ def refresh_yandex_music_token(refresh_token):
             "Яндекс OAuth вернул некорректный ответ при продлении авторизации."
         ) from exc
 
-    if response.status_code == 400 and isinstance(payload, dict):
-        if payload.get("error") == "invalid_grant":
-            raise ReauthorizationRequired(
-                "Яндекс отозвал или срок действия авторизации истёк. Подключи аккаунт повторно."
-            )
+    if (
+        response.status_code == 400
+        and isinstance(payload, dict)
+        and payload.get("error") == "invalid_grant"
+    ):
+        raise ReauthorizationRequired(
+            "Яндекс отозвал или срок действия авторизации истёк. Подключи аккаунт повторно."
+        )
     if response.status_code != 200 or not isinstance(payload, dict):
         raise TransferError(
             "Не удалось продлить авторизацию Яндекс Музыки. Попробуй ещё раз позже."
