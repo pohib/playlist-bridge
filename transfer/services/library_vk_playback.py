@@ -14,9 +14,10 @@ logger = logging.getLogger(__name__)
 class VKPlaybackError(Exception):
     """Expected, safe-to-return failure while resolving a VK audio stream."""
 
-    def __init__(self, message, status_code=422):
+    def __init__(self, message, status_code=422, error_code="vk_stream_unavailable"):
         super().__init__(message)
         self.status_code = status_code
+        self.error_code = error_code
 
 
 def resolve_vk_track_stream(api, playlist, external_id, stream_format):
@@ -34,7 +35,15 @@ def resolve_vk_track_stream(api, playlist, external_id, stream_format):
                 playlist.external_url, base_audio_id
             )
         except (ValueError, TransferError) as exc:
-            raise VKPlaybackError("Не удалось разрешить аудиозапись VK.") from exc
+            logger.warning(
+                "VK playlist audio ID refresh failed (audio_id=%s): %s",
+                base_audio_id,
+                exc,
+            )
+            raise VKPlaybackError(
+                "Не удалось разрешить аудиозапись VK.",
+                error_code="vk_playlist_lookup_failed",
+            ) from exc
 
     last_error = None
     for attempt in range(2):
@@ -42,6 +51,13 @@ def resolve_vk_track_stream(api, playlist, external_id, stream_format):
             return api.get_track_stream(audio_id, stream_format)
         except TransferError as exc:
             last_error = exc
+            logger.warning(
+                "VK stream resolution failed (audio_id=%s, format=%s, attempt=%s): %s",
+                base_audio_id,
+                stream_format,
+                attempt + 1,
+                exc,
+            )
             if "ограничение доступа" in str(exc).lower() or "не предоставил" in str(exc).lower():
                 break
             if attempt == 0:
