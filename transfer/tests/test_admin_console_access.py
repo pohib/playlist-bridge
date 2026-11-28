@@ -3,6 +3,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
+from django.db import DatabaseError
 from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
@@ -96,6 +97,50 @@ class AdminConsoleAccessTests(TestCase):
         account = context["page"].object_list[0]
         self.assertEqual(account.pk, restricted.pk)
         self.assertTrue(account.has_active_ban)
+
+    def test_user_activation_rolls_back_when_audit_write_fails(self):
+        root = self.user_model.objects.create_superuser(
+            username="atomic-root", email="atomic-root@example.test", password="test-password"
+        )
+        target = self.user_model.objects.create_user(username="atomic-target", is_active=False)
+        self.client.force_login(root)
+
+        with patch(
+            "transfer.admin_console_views.AdminAuditEvent.objects.create",
+            side_effect=DatabaseError("audit storage unavailable"),
+        ):
+            with self.assertRaises(DatabaseError):
+                self.client.post(reverse("admin_console_toggle_user", args=[target.pk]))
+
+        target.refresh_from_db()
+        self.assertFalse(target.is_active)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.activated", target_id=str(target.pk)
+        ).exists())
+
+    def test_account_ban_creation_rolls_back_when_audit_write_fails(self):
+        from transfer.models import UserAccountBan
+
+        root = self.user_model.objects.create_superuser(
+            username="atomic-ban-root", email="atomic-ban-root@example.test", password="test-password"
+        )
+        target = self.user_model.objects.create_user(username="atomic-ban-target")
+        self.client.force_login(root)
+
+        with patch(
+            "transfer.admin_console_views.AdminAuditEvent.objects.create",
+            side_effect=DatabaseError("audit storage unavailable"),
+        ):
+            with self.assertRaises(DatabaseError):
+                self.client.post(
+                    reverse("admin_console_create_account_ban", args=[target.pk]),
+                    {"reason": "Проверка целостности", "duration_hours": "24"},
+                )
+
+        self.assertFalse(UserAccountBan.objects.filter(user=target).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.account_banned", target_id=str(target.pk)
+        ).exists())
 
     def test_user_detail_requires_user_view_permission(self):
         self.client.force_login(self.staff_viewer)
