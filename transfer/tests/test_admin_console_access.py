@@ -329,6 +329,7 @@ class AdminConsoleAccessTests(TestCase):
             "security.events_viewed": "Просмотрен журнал безопасности",
             "events.center_viewed": "Открыт центр событий",
             "events.acknowledged": "Событие отмечено как проверенное",
+            "role.deleted": "Роль удалена",
         }
         AdminAuditEvent.objects.bulk_create([
             AdminAuditEvent(actor=self.staff_viewer, action=action)
