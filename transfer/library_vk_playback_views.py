@@ -58,7 +58,10 @@ def get_vk_track_stream(request, track_id):
                 else "VK не предоставил аудиопоток. Попробуй запустить трек позже."
             )
         )
-        response = JsonResponse({"error": message}, status=exc.status_code)
+        response = JsonResponse(
+            {"error": message, "code": exc.error_code},
+            status=exc.status_code,
+        )
         response["Cache-Control"] = "private, no-store"
         return response
     proxy_url = reverse("library_vk_track_audio", kwargs={"track_id": track.pk})
