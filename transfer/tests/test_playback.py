@@ -490,6 +490,31 @@ class VKTrackStreamValidationTests(TestCase):
         self.assertNotIn("audio.mp3", diagnostic)
         self.assertNotIn("?", diagnostic)
 
+    def test_vkuser_cdn_subdomain_is_trusted_for_mp3(self):
+        cdn_url = "https://ok79-1.vkuser.net/audio.mp3?signature=secret"
+        self.client.post = Mock(return_value={
+            "response": [{
+                "audio_streams": [{"type": "mp3", "url": cdn_url}],
+            }],
+        })
+
+        result = self.client.get_track_stream("10_101", "mp3")
+
+        self.assertEqual(result, {"url": cdn_url, "format": "mp3"})
+
+    def test_vkuser_domain_suffix_spoof_is_rejected(self):
+        self.client.post = Mock(return_value={
+            "response": [{
+                "audio_streams": [{
+                    "type": "mp3",
+                    "url": "https://vkuser.net.attacker.example/audio.mp3",
+                }],
+            }],
+        })
+
+        with self.assertRaisesRegex(TransferError, "небезопасный адрес"):
+            self.client.get_track_stream("10_101", "mp3")
+
     def test_non_https_cdn_url_is_rejected(self):
         self.client.post = Mock(return_value={
             "response": [{
