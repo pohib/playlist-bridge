@@ -5,7 +5,14 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from transfer.models import (\n    AdminAuditEvent,\n    LibraryPlaylist,\n    LibraryProfile,\n    LibraryTransfer,\n    TransferJob,\n    UserSecurityEvent,\n)
+from transfer.models import (
+    AdminAuditEvent,
+    LibraryPlaylist,
+    LibraryProfile,
+    LibraryTransfer,
+    TransferJob,
+    UserSecurityEvent,
+)
 
 
 @override_settings(STORAGES={
