@@ -8,7 +8,13 @@ from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
 
-from transfer.models import AdminAuditEvent, TransferJob
+from transfer.models import (
+    AdminAuditEvent,
+    LibraryPlaylist,
+    LibraryProfile,
+    LibraryTransfer,
+    TransferJob,
+)
 
 
 class AdminConsoleAccessTests(TestCase):
@@ -58,6 +64,63 @@ class AdminConsoleAccessTests(TestCase):
         self.assertFalse(context["can_view_users"])
         self.assertFalse(context["can_view_library"])
         self.assertFalse(context["can_view_audit"])
+
+    def test_jobs_page_includes_library_transfer_queue_for_library_viewers(self):
+        library_permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(LibraryProfile),
+            codename="view_libraryprofile",
+        )
+        self.staff_viewer.user_permissions.add(library_permission)
+        profile = LibraryProfile.objects.create(session_fingerprint="l" * 64)
+        playlist = LibraryPlaylist.objects.create(
+            profile=profile,
+            title="Admin library queue fixture",
+            provider=LibraryPlaylist.Provider.VK,
+        )
+        LibraryTransfer.objects.create(
+            profile=profile,
+            source_playlist=playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED,
+            stage="queued",
+            stage_detail="Ожидает свободного обработчика",
+            total=3,
+        )
+        self.client.force_login(self.staff_viewer)
+
+        response = self.client.get(reverse("admin_console_jobs"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Admin library queue fixture")
+        self.assertTrue(response.context["can_view_library_transfers"])
+        self.assertEqual(response.context["library_transfer_summary"]["queued"], 1)
+        self.assertEqual(len(response.context["library_transfers"]), 1)
+
+    def test_jobs_page_hides_library_transfers_without_library_permission(self):
+        profile = LibraryProfile.objects.create(session_fingerprint="m" * 64)
+        playlist = LibraryPlaylist.objects.create(
+            profile=profile,
+            title="Private library queue fixture",
+            provider=LibraryPlaylist.Provider.VK,
+        )
+        LibraryTransfer.objects.create(
+            profile=profile,
+            source_playlist=playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED,
+            stage="queued",
+            total=1,
+        )
+        self.client.force_login(self.staff_viewer)
+
+        response = self.client.get(reverse("admin_console_jobs"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Private library queue fixture")
+        self.assertFalse(response.context["can_view_library_transfers"])
+        self.assertEqual(response.context["library_transfers"], [])
 
     def test_user_list_filters_by_status_and_staff_access(self):
         content_type = ContentType.objects.get_for_model(self.user_model)

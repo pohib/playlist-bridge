@@ -31,6 +31,7 @@ from .models import (
     AdminAuditEvent,
     LibraryPlaylist,
     LibraryProfile,
+    LibraryTransfer,
     ProviderIntegrationEvent,
     TransferJob,
     UserAccountBan,
@@ -1007,11 +1008,132 @@ def console_jobs(request):
         else:
             job.dispatch_state = "Завершилась с ошибкой"
             job.dispatch_state_detail = "Изучите безопасно отфильтрованное сообщение об ошибке."
+    can_view_library_transfers = request.user.has_perm("transfer.view_libraryprofile")
+    library_transfer_summary = None
+    library_transfers = []
+    library_status = ""
+    library_attention = ""
+    library_query = (request.GET.get("library_q") or "").strip()[:100]
+    if can_view_library_transfers:
+        library_stale_filter = (
+            Q(status=LibraryTransfer.Status.QUEUED, created_at__lt=stale_cutoff)
+            | (
+                Q(status=LibraryTransfer.Status.RUNNING)
+                & (
+                    Q(heartbeat_at__lt=stale_cutoff)
+                    | Q(heartbeat_at__isnull=True, created_at__lt=stale_cutoff)
+                )
+            )
+        )
+        all_library_transfers = LibraryTransfer.objects.select_related(
+            "profile", "source_playlist"
+        )
+        library_transfer_summary = all_library_transfers.aggregate(
+            queued=Count("id", filter=Q(status=LibraryTransfer.Status.QUEUED)),
+            running=Count("id", filter=Q(status=LibraryTransfer.Status.RUNNING)),
+            review=Count("id", filter=Q(status=LibraryTransfer.Status.REVIEW)),
+            completed=Count("id", filter=Q(status=LibraryTransfer.Status.COMPLETED)),
+            failed=Count("id", filter=Q(status=LibraryTransfer.Status.FAILED)),
+            stale=Count("id", filter=library_stale_filter),
+            failed_24h=Count(
+                "id",
+                filter=Q(
+                    status=LibraryTransfer.Status.FAILED,
+                    heartbeat_at__gte=now - timedelta(hours=24),
+                ),
+            ),
+        )
+        library_transfers_query = all_library_transfers
+        valid_library_statuses = {
+            value for value, _label in LibraryTransfer.Status.choices
+        }
+        library_status = (request.GET.get("library_status") or "").strip()
+        if library_status in valid_library_statuses:
+            library_transfers_query = library_transfers_query.filter(
+                status=library_status
+            )
+        else:
+            library_status = ""
+        library_attention = (request.GET.get("library_attention") or "").strip()
+        if library_attention == "stale":
+            library_transfers_query = library_transfers_query.filter(
+                library_stale_filter
+            )
+        elif library_attention == "failed_24h":
+            library_transfers_query = library_transfers_query.filter(
+                status=LibraryTransfer.Status.FAILED,
+                heartbeat_at__gte=now - timedelta(hours=24),
+            )
+        else:
+            library_attention = ""
+        if library_query:
+            library_transfers_query = library_transfers_query.filter(
+                Q(source_playlist__title__icontains=library_query)
+                | Q(profile__display_name__icontains=library_query)
+                | Q(target_provider__icontains=library_query)
+                | Q(error__icontains=library_query)
+            )
+        library_transfers = list(library_transfers_query.order_by("-created_at")[:20])
+        for library_transfer in library_transfers:
+            library_transfer.target_label = library_transfer.get_target_provider_display()
+            library_transfer.stage_label = (
+                library_transfer.stage_detail or library_transfer.stage
+            )
+            library_transfer.admin_error = _safe_admin_error(library_transfer.error)
+            library_transfer.is_stale = bool(
+                (
+                    library_transfer.status == LibraryTransfer.Status.QUEUED
+                    and library_transfer.created_at < stale_cutoff
+                )
+                or (
+                    library_transfer.status == LibraryTransfer.Status.RUNNING
+                    and (
+                        (
+                            library_transfer.heartbeat_at
+                            and library_transfer.heartbeat_at < stale_cutoff
+                        )
+                        or (
+                            library_transfer.heartbeat_at is None
+                            and library_transfer.created_at < stale_cutoff
+                        )
+                    )
+                )
+            )
+            finished_at = library_transfer.completed_at
+            if (
+                finished_at is None
+                and library_transfer.status in {
+                    LibraryTransfer.Status.REVIEW,
+                    LibraryTransfer.Status.COMPLETED,
+                    LibraryTransfer.Status.FAILED,
+                }
+            ):
+                finished_at = library_transfer.heartbeat_at
+            elapsed_seconds = max(
+                0,
+                int(((finished_at or now) - library_transfer.created_at).total_seconds()),
+            )
+            hours, remainder = divmod(elapsed_seconds, 3600)
+            minutes, seconds = divmod(remainder, 60)
+            library_transfer.duration_display = (
+                f"{hours} ч {minutes:02d} мин"
+                if hours
+                else f"{minutes} мин {seconds:02d} сек"
+                if minutes
+                else f"{seconds} сек"
+            )
     return render(request, "transfer/admin_console/jobs.html", {
         "page": page, "status": status, "query": query,
         "statuses": TransferJob.Status.choices,
         "attention": attention,
         "job_summary": job_summary,
+        "can_view_library_transfers": can_view_library_transfers,
+        "library_transfer_summary": library_transfer_summary,
+        "library_transfers": library_transfers,
+        "library_statuses": LibraryTransfer.Status.choices,
+        "library_status": library_status,
+        "library_attention": library_attention,
+        "library_query": library_query,
     })
 
 
