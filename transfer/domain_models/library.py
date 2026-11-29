@@ -105,6 +105,7 @@ class LibraryTransfer(models.Model):
     target_url = models.URLField(max_length=2048, blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.REVIEW, db_index=True)
     stage = models.CharField(max_length=24, default="review")
+    stage_detail = models.CharField(max_length=180, blank=True)
     progress = models.PositiveSmallIntegerField(default=0)
     error = models.CharField(max_length=500, blank=True)
     heartbeat_at = models.DateTimeField(null=True, blank=True)
