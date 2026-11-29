@@ -16,27 +16,36 @@ from .library_transfer_persistence import persist_library_transfer
 logger = logging.getLogger(__name__)
 
 
-def _run_journaled_publish(*, review, callback):
-    """Persist an operation intent before any non-idempotent provider mutation."""
+def _run_journaled_publish(*, review, callback, intended_ids):
+    """Persist intent before mutation and reuse confirmed results after local failures."""
     if review is None:
         return None, callback(None)
 
     operation_key = "initial-publish"
-    if LibraryTransferOperation.objects.filter(
-        transfer=review,
-        operation_key=operation_key,
-    ).exists():
-        raise TransferError(
-            "Публикация этого переноса уже запускалась. "
-            "Повторная отправка заблокирована до сверки результата."
+    with transaction.atomic():
+        operation = LibraryTransferOperation.objects.select_for_update().filter(
+            transfer=review,
+            operation_key=operation_key,
+        ).first()
+        if operation:
+            if operation.status == LibraryTransferOperation.Status.SUCCEEDED:
+                return operation, operation.result["provider_result"]
+            raise TransferError(
+                "Публикация этого переноса уже запускалась. "
+                "Результат требует сверки; повторная отправка заблокирована."
+            )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=review,
+            operation_key=operation_key,
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.IN_PROGRESS,
+            result={
+                "provider": review.target_provider,
+                "intended_track_ids": [str(value) for value in intended_ids],
+                "stage": "intent_recorded",
+            },
         )
 
-    operation = LibraryTransferOperation.objects.create(
-        transfer=review,
-        operation_key=operation_key,
-        operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
-        status=LibraryTransferOperation.Status.IN_PROGRESS,
-    )
     try:
         result = callback(operation)
     except Exception:
@@ -51,6 +60,16 @@ def _run_journaled_publish(*, review, callback):
             exc_info=True,
         )
         raise
+
+    operation.refresh_from_db()
+    operation.result = {
+        **operation.result,
+        "provider_result": result,
+        "stage": "provider_confirmed",
+    }
+    operation.status = LibraryTransferOperation.Status.SUCCEEDED
+    operation.error_message = ""
+    operation.save(update_fields=["result", "status", "error_message", "updated_at"])
     return operation, result
 
 
@@ -106,16 +125,20 @@ def create_library_transfer(
             def publish_spotify_playlist(operation_record):
                 created_id = client.create_playlist(token, playlist.title)
                 if operation_record is not None:
-                    LibraryTransferOperation.objects.filter(pk=operation_record.pk).update(
-                        result={"target_playlist_id": str(created_id)},
-                        updated_at=timezone.now(),
-                    )
+                    operation_record.refresh_from_db()
+                    operation_record.result = {
+                        **operation_record.result,
+                        "target_playlist_id": str(created_id),
+                        "stage": "playlist_created",
+                    }
+                    operation_record.save(update_fields=["result", "updated_at"])
                 client.add_items(token, created_id, target_ids)
                 return created_id
 
             operation, target_id = _run_journaled_publish(
                 review=review,
                 callback=publish_spotify_playlist,
+                intended_ids=target_ids,
             )
         target_url = (
             f"https://open.spotify.com/playlist/{target_id}" if target_id else ""
@@ -142,6 +165,7 @@ def create_library_transfer(
                     playlist.title,
                     target_ids,
                 ),
+                intended_ids=target_ids,
             )
             target_id = str(result["id"])
             target_url = (
@@ -163,13 +187,14 @@ def create_library_transfer(
                 created = client.create_playlist(playlist.title)
                 created_id = str(created["id"])
                 if operation_record is not None:
-                    LibraryTransferOperation.objects.filter(pk=operation_record.pk).update(
-                        result={
-                            "target_playlist_id": created_id,
-                            "target_url": created["url"],
-                        },
-                        updated_at=timezone.now(),
-                    )
+                    operation_record.refresh_from_db()
+                    operation_record.result = {
+                        **operation_record.result,
+                        "target_playlist_id": created_id,
+                        "target_url": created["url"],
+                        "stage": "playlist_created",
+                    }
+                    operation_record.save(update_fields=["result", "updated_at"])
                 batch_tracks = [
                     {"id": candidate["id"], "album_id": candidate["album_id"]}
                     for candidate in target_ids
@@ -191,6 +216,9 @@ def create_library_transfer(
             operation, (target_id, target_url) = _run_journaled_publish(
                 review=review,
                 callback=publish_yandex_playlist,
+                intended_ids=[
+                    candidate["id"] for candidate in target_ids
+                ],
             )
     else:
         raise TransferError("Неизвестный целевой музыкальный сервис.")
@@ -205,16 +233,6 @@ def create_library_transfer(
         target_url=target_url,
         review=review,
     )
-    if operation is not None:
-        LibraryTransferOperation.objects.filter(pk=operation.pk).update(
-            status=LibraryTransferOperation.Status.SUCCEEDED,
-            result={
-                "target_playlist_id": str(target_id),
-                "target_url": target_url,
-            },
-            error_message="",
-            updated_at=timezone.now(),
-        )
     logger.info(
         "Library transfer created transfer_id=%s profile_id=%s total=%s matched=%s pending=%s",
         persisted_review.pk,
