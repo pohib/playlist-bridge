@@ -1267,6 +1267,11 @@ def console_library_transfer_detail(request, transfer_id):
     duration_display = _format_admin_duration(
         ((transfer.completed_at or now) - transfer.created_at).total_seconds()
     )
+    activity_age_display = (
+        _format_admin_duration((now - activity_at).total_seconds())
+        if transfer.status in {LibraryTransfer.Status.QUEUED, LibraryTransfer.Status.RUNNING}
+        else "—"
+    )
     return render(request, "transfer/admin_console/library_transfer_detail.html", {
         "transfer": transfer,
         "page": page,
@@ -1275,6 +1280,7 @@ def console_library_transfer_detail(request, transfer_id):
         "item_statuses": LibraryTransferItem.Status.choices,
         "query": query,
         "activity_at": activity_at,
+        "activity_age_display": activity_age_display,
         "stale": stale,
         "display_error": _safe_admin_error(transfer.error),
         "duration_display": duration_display,

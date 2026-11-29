@@ -30,10 +30,10 @@
     <div><dt>Источник</dt><dd>{{ transfer.source_playlist.get_provider_display }} · {{ transfer.source_playlist.title }}</dd></div>
     <div><dt>Целевой сервис</dt><dd>{{ transfer.get_target_provider_display }}</dd></div>
     <div><dt>Этап</dt><dd>{{ transfer.stage_detail|default:transfer.stage }}</dd></div>
-    <div><dt>Прогресс</dt><dd>{{ transfer.progress }}% · {{ transfer.matched }}/{{ transfer.total }}</dd></div>
+    <div><dt>Прогресс</dt><dd><div class="admin-library-transfer-progress admin-transfer-detail-progress"><progress max="100" value="{{ transfer.progress }}" aria-label="Прогресс переноса {{ transfer.progress }} процентов">{{ transfer.progress }}%</progress><span>{{ transfer.progress }}% · {{ transfer.matched }}/{{ transfer.total }}</span></div></dd></div>
     <div><dt>Длительность</dt><dd>{{ duration_display }}</dd></div>
     <div><dt>Создан</dt><dd>{{ transfer.created_at|date:"d.m.Y H:i:s" }}</dd></div>
-    <div><dt>Последняя активность</dt><dd>{{ activity_at|date:"d.m.Y H:i:s" }}</dd></div>
+    <div><dt>Последняя активность</dt><dd>{{ activity_at|date:"d.m.Y H:i:s" }}{% if activity_age_display != "—" %}<small class="admin-transfer-activity-age">Не было активности {{ activity_age_display }}</small>{% endif %}</dd></div>
     {% if transfer.completed_at %}<div><dt>Завершён</dt><dd>{{ transfer.completed_at|date:"d.m.Y H:i:s" }}</dd></div>{% endif %}
     <div><dt>Ошибка</dt><dd>{{ display_error }}</dd></div>
   </dl>

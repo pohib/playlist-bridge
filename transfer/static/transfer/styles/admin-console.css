@@ -622,3 +622,33 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Transfer detail: align progress and activity diagnostics with the queue cards. */
+.admin-transfer-detail-progress {
+  min-width: 0;
+  max-width: 320px;
+  gap: 8px;
+}
+.admin-transfer-detail-progress progress {
+  height: 8px;
+}
+.admin-transfer-detail-progress span {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.admin-transfer-activity-age {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.admin-library-transfer-detail .admin-detail-list dd {
+  line-height: 1.5;
+}
+@media (max-width: 700px) {
+  .admin-transfer-detail-progress {
+    max-width: 100%;
+  }
+}

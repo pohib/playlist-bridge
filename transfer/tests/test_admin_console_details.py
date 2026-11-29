@@ -384,11 +384,34 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Track title")
         self.assertContains(response, "Требует сопоставления")
         self.assertContains(response, "Ожидает проверки совпадений")
+        self.assertContains(response, 'aria-label="Прогресс переноса 50 процентов"')
+        self.assertContains(response, "Не было активности")
         self.assertNotContains(response, "Private candidate")
         self.assertNotContains(response, "candidate-secret-value")
         self.assertNotContains(response, "private-target-track-id")
         self.assertNotContains(response, "private-provider-playlist")
         self.assertNotContains(response, "private-session-fingerprint")
+
+    def test_library_transfer_detail_reports_age_of_running_activity(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            heartbeat_at=timezone.now() - timedelta(minutes=9),
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotEqual(response.context["activity_age_display"], "—")
+        self.assertContains(response, "Не было активности")
+        self.assertContains(response, "Нет активности 5+ мин")
 
     def test_library_transfer_detail_filters_items_by_status_and_search(self):
         transfer = LibraryTransfer.objects.create(
