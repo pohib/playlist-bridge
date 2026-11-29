@@ -1,9 +1,9 @@
 """Review and finalize track matches for cross-provider library transfers."""
 
 from django.contrib import messages
-from django.http import JsonResponse
 from django.db.models import Count
-from django.shortcuts import redirect, render
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import LibraryTransfer
@@ -91,8 +91,6 @@ def transfer_review(request, transfer_id):
 @require_GET
 def transfer_status_api(request, transfer_id):
     """Return the latest transfer state for in-place UI updates."""
-    from django.shortcuts import get_object_or_404
-
     transfer = get_object_or_404(
         LibraryTransfer.objects.filter(profile=_profile(request)),
         pk=transfer_id,
