@@ -16,6 +16,21 @@ from .library_transfer_persistence import persist_library_transfer
 logger = logging.getLogger(__name__)
 
 
+def _ensure_operation_review(*, review, playlist, target_provider, tracks):
+    if review is not None:
+        return review
+    return LibraryTransfer.objects.create(
+        profile=playlist.profile,
+        source_playlist=playlist,
+        target_provider=target_provider,
+        provider_playlist_id="",
+        status=LibraryTransfer.Status.RUNNING,
+        stage="publishing",
+        stage_detail="Подготовка публикации у внешнего сервиса",
+        total=len(tracks),
+    )
+
+
 def _run_journaled_publish(*, review, callback, intended_ids):
     """Persist intent before mutation and reuse confirmed results after local failures."""
     if review is None:
@@ -122,6 +137,12 @@ def create_library_transfer(
             if track.pk in matched and matched[track.pk].get("uri")
         ]
         if target_ids:
+            review = _ensure_operation_review(
+                review=review,
+                playlist=playlist,
+                target_provider=target_provider,
+                tracks=tracks,
+            )
 
             def publish_spotify_playlist(operation_record):
                 created_id = client.create_playlist(token, playlist.title)
@@ -159,6 +180,12 @@ def create_library_transfer(
             if track.pk in matched and matched[track.pk].get("id")
         ]
         if target_ids:
+            review = _ensure_operation_review(
+                review=review,
+                playlist=playlist,
+                target_provider=target_provider,
+                tracks=tracks,
+            )
 
             def publish_soundcloud_playlist(_operation):
                 result = client.create_playlist(token, playlist.title, target_ids)
@@ -187,6 +214,12 @@ def create_library_transfer(
         report("publishing", 80, "Совпадения найдены, готовим целевой плейлист")
         target_ids = [matched[track.pk] for track in tracks if track.pk in matched]
         if target_ids:
+            review = _ensure_operation_review(
+                review=review,
+                playlist=playlist,
+                target_provider=target_provider,
+                tracks=tracks,
+            )
 
             def publish_yandex_playlist(operation_record):
                 created = client.create_playlist(playlist.title)
