@@ -3,6 +3,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.crypto import get_random_string
 
 from transfer.credentials import get_session_fingerprint
@@ -176,3 +177,47 @@ class TransferStatusPresentationTests(TestCase):
         self.assertContains(response, "Track 1")
         self.assertContains(response, "Track 2")
         self.assertContains(response, "Track 3")
+
+    def test_running_status_uses_worker_progress_and_auto_refreshes(self):
+        self.transfer.status = LibraryTransfer.Status.RUNNING
+        self.transfer.stage = "matching"
+        self.transfer.progress = 46
+        self.transfer.heartbeat_at = timezone.now()
+        self.transfer.save(update_fields=["status", "stage", "progress", "heartbeat_at"])
+
+        response = self.client.get(
+            reverse("transfer_review", kwargs={"transfer_id": self.transfer.pk}),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["progress_percent"], 46)
+        self.assertContains(response, 'http-equiv="refresh" content="3"')
+        self.assertContains(response, "Поиск совпадений")
+        self.assertContains(response, "46%")
+
+    @patch("transfer.services.library_transfer_workflow.create_library_transfer_workflow")
+    def test_background_worker_persists_progress_and_review_state(self, workflow):
+        from transfer.tasks import run_library_transfer
+
+        self.transfer.status = LibraryTransfer.Status.QUEUED
+        self.transfer.stage = "queued"
+        self.transfer.progress = 0
+        self.transfer.save(update_fields=["status", "stage", "progress"])
+
+        def finish_workflow(**kwargs):
+            kwargs["progress_callback"]("matching", 48, "Проверено 2 из 3 треков")
+            review = kwargs["review"]
+            review.status = LibraryTransfer.Status.REVIEW
+            review.stage = "review"
+            review.progress = 100
+            review.save(update_fields=["status", "stage", "progress"])
+
+        workflow.side_effect = finish_workflow
+        with patch("transfer.library_support._safe_candidate_url", return_value=""):
+            run_library_transfer.run(str(self.transfer.pk))
+
+        self.transfer.refresh_from_db()
+        self.assertEqual(self.transfer.status, LibraryTransfer.Status.REVIEW)
+        self.assertEqual(self.transfer.stage, "review")
+        self.assertEqual(self.transfer.progress, 100)
+        self.assertEqual(workflow.call_args.kwargs["review"].pk, self.transfer.pk)
