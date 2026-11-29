@@ -1114,8 +1114,14 @@ def console_audit(request):
         "events.center_viewed": "Открыт центр событий",
         "events.acknowledged": "Событие отмечено как проверенное",
     }
+    user_model = get_user_model()
     for event in page.object_list:
         event.action_label = action_labels.get(event.action, "Системное действие")
+        event.target_url = (
+            reverse("admin_console_user_detail", args=[event.target_id])
+            if event.target_type == user_model._meta.label and event.target_id.isdigit()
+            else ""
+        )
         event.display_metadata = (
             event.metadata if request.user.is_superuser
             else _redact_audit_metadata(event.metadata)

@@ -191,6 +191,19 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(context["target_type"], "auth.Group")
         self.assertIn("auth.Group", context["target_types"])
 
+    def test_audit_log_links_user_targets_to_user_detail(self):
+        AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.activated",
+            target_type=self.user_model._meta.label,
+            target_id=str(self.target.pk), metadata={},
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"))
+        self.assertEqual(response.status_code, 200)
+        event = renderer.call_args.args[2]["page"].object_list[0]
+        self.assertEqual(event.target_url, reverse("admin_console_user_detail", args=[self.target.pk]))
+
     def test_audit_log_ignores_unknown_target_type_filter(self):
         AdminAuditEvent.objects.create(
             actor=self.superuser, action="user.activated", target_type="auth.User",
