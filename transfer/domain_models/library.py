@@ -122,6 +122,48 @@ class LibraryTransfer(models.Model):
         return f"{self.source_playlist.title} → {self.target_provider}"
 
 
+class LibraryTransferEvent(models.Model):
+    class Type(models.TextChoices):
+        QUEUED = "queued", "Поставлен в очередь"
+        STARTED = "started", "Обработка начата"
+        STAGE_CHANGED = "stage_changed", "Этап изменён"
+        REVIEW_REQUIRED = "review_required", "Требуется ручная проверка"
+        COMPLETED = "completed", "Перенос завершён"
+        FAILED = "failed", "Ошибка переноса"
+        TRACK_MATCHED = "track_matched", "Трек сопоставлен"
+        TRACK_SKIPPED = "track_skipped", "Трек пропущен"
+
+    id = models.BigAutoField(primary_key=True)
+    transfer = models.ForeignKey(
+        LibraryTransfer,
+        on_delete=models.CASCADE,
+        related_name="events",
+    )
+    event_type = models.CharField(max_length=24, choices=Type.choices)
+    from_status = models.CharField(max_length=16, blank=True)
+    to_status = models.CharField(max_length=16, blank=True)
+    stage = models.CharField(max_length=24, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        indexes = [
+            models.Index(fields=("transfer", "created_at"), name="lib_transfer_event_time_idx"),
+        ]
+
+    @property
+    def stage_display(self):
+        return {
+            "queued": "В очереди",
+            "preparing": "Подготовка",
+            "matching": "Сопоставление",
+            "uploading": "Загрузка",
+            "review": "Ручная проверка",
+            "completed": "Завершён",
+            "failed": "Ошибка",
+        }.get(self.stage, self.stage or "—")
+
+
 class LibraryTransferItem(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Требует сопоставления"
