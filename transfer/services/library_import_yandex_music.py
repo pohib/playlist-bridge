@@ -32,7 +32,7 @@ def yandex_playlist_reference(value):
     if (
         len(parts) == 2 and parts[0] == "playlists"
         and re.fullmatch(
-            r"(?:[a-z]{2}\\.)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+            r"(?:[a-z]{2}\.)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
             parts[1],
         )
     ):
