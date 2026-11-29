@@ -98,13 +98,22 @@ def create_library_transfer(
             created = client.create_playlist(playlist.title)
             target_id, target_url = str(created["id"]), created["url"]
             try:
-                client.add_tracks(
-                    target_id,
-                    [
-                        {"id": candidate["id"], "album_id": candidate["album_id"]}
-                        for candidate in target_ids
-                    ],
-                )
+                batch_tracks = [
+                    {"id": candidate["id"], "album_id": candidate["album_id"]}
+                    for candidate in target_ids
+                ]
+                if progress_callback:
+                    client.add_tracks(
+                        target_id,
+                        batch_tracks,
+                        progress_callback=lambda done, total: report(
+                            "publishing",
+                            82 + round(done * 17 / max(total, 1)),
+                            f"Добавлено {done} из {total} найденных треков",
+                        ),
+                    )
+                else:
+                    client.add_tracks(target_id, batch_tracks)
             except TransferError:
                 # The remote playlist is private and not yet persisted locally.
                 # Remove it if a later batch fails, preventing partial orphan playlists.
