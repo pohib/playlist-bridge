@@ -79,7 +79,12 @@ class SecurityActivityMiddleware:
         match = getattr(request, "resolver_match", None)
         route_name = getattr(match, "url_name", "") or ""
         user = getattr(request, "user", None)
-        if user is None or not user.is_authenticated or route_name not in AUDITED_ROUTE_NAMES:
+        is_admin_route = route_name.startswith("admin_console_") or route_name == "admin_console"
+        if (
+            user is None
+            or not user.is_authenticated
+            or (route_name not in AUDITED_ROUTE_NAMES and not is_admin_route)
+        ):
             return response
 
         kwargs = getattr(match, "kwargs", {}) or {}

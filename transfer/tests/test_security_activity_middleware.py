@@ -32,6 +32,22 @@ class SecurityActivityMiddlewareTests(TestCase):
         self.assertEqual(event.referer_host, "app.example.test")
         self.assertNotIn("must-not-be-recorded", str(event.__dict__))
 
+    def test_authenticated_admin_route_is_recorded_for_audit_correlation(self):
+        user = get_user_model().objects.create_user(
+            username="admin-activity-user", password="test-password", is_staff=True
+        )
+        request = RequestFactory().get(reverse("admin_console"))
+        request.user = user
+        request.resolver_match = resolve(request.path)
+        middleware = SecurityActivityMiddleware(lambda _request: HttpResponse("ok"))
+        response = middleware(request)
+        event = UserSecurityEvent.objects.get(
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY
+        )
+        self.assertEqual(event.route_name, "admin_console")
+        self.assertEqual(response["X-Request-ID"], str(event.request_id))
+        self.assertEqual(event.user, user)
+
     def test_unlisted_route_is_not_recorded(self):
         user = get_user_model().objects.create_user(username="activity-user-2", password="test-password")
         middleware = SecurityActivityMiddleware(lambda _request: HttpResponse("ok"))
