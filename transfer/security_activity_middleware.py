@@ -24,7 +24,7 @@ AUDITED_ROUTE_NAMES = {
     "library_import_soundcloud_library", "library_transfer_playlist",
     "transfer_review", "open_transfer_target", "open_transfer_candidate",
     "search_transfer_item", "select_transfer_candidate", "skip_transfer_item",
-    "library_open_playlist_source", "library_open_track_source",
+    "library_transfer_from_library", "library_open_playlist_source", "library_open_track_source",
     "library_create_playlist", "library_merge_playlists", "library_upload_local_track",
     "library_update_playlist", "library_add_track", "library_move_track",
     "library_update_track", "library_delete_playlist", "library_delete_track",
