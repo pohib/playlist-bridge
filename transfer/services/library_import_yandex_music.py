@@ -66,7 +66,7 @@ def _track_rows(playlist, tracks):
     return rows
 
 
-def save_yandex_music_playlist(profile, resource, tracks, source_url):
+def save_yandex_music_playlist(profile, resource, tracks, source_url, *, allow_empty=False):
     title = resource.get("title") if isinstance(resource, dict) else getattr(resource, "title", None)
     with transaction.atomic():
         playlist = LibraryPlaylist.objects.create(
@@ -75,7 +75,7 @@ def save_yandex_music_playlist(profile, resource, tracks, source_url):
             description=f"Импортировано из Яндекс Музыки · {len(tracks)} композиций",
         )
         rows = _track_rows(playlist, tracks)
-        if not rows:
+        if not rows and not allow_empty:
             raise TransferError("Яндекс Музыка не вернула доступные композиции плейлиста.")
         LibraryTrack.objects.bulk_create(rows)
     return playlist, len(rows)
@@ -134,7 +134,9 @@ def import_yandex_music_library(profile, client):
         tracks = client.playlist_tracks(resource)
         if not tracks:
             continue
-        _playlist, count = save_yandex_music_playlist(profile, resource, tracks, source_url)
+        _playlist, count = save_yandex_music_playlist(
+            profile, resource, tracks, source_url, allow_empty=True,
+        )
         imported += 1
         track_count += count
     return imported, track_count

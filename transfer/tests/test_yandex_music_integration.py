@@ -144,7 +144,7 @@ class YandexMusicImportTests(TestCase):
         client.playlist_tracks.assert_not_called()
         self.assertEqual(self.profile.playlists.count(), 1)
 
-    def test_account_library_import_skips_empty_playlists(self):
+    def test_account_library_import_keeps_empty_playlists(self):
         resource = SimpleNamespace(kind=1, owner=SimpleNamespace(uid="demo"), title="Empty")
         client = Mock()
         client.account_uid = "demo"
@@ -153,8 +153,10 @@ class YandexMusicImportTests(TestCase):
 
         imported, track_count = import_yandex_music_library(self.profile, client)
 
-        self.assertEqual((imported, track_count), (0, 0))
-        self.assertFalse(self.profile.playlists.exists())
+        self.assertEqual((imported, track_count), (1, 0))
+        playlist = self.profile.playlists.get()
+        self.assertEqual(playlist.title, "Empty")
+        self.assertEqual(playlist.tracks.count(), 0)
 
 
 
