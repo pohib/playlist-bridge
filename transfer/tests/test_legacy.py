@@ -907,7 +907,12 @@ class UnifiedLibraryTransferTests(TestCase):
         review.refresh_from_db()
         self.assertEqual(item.status, LibraryTransferItem.Status.MATCHED)
         self.assertEqual(review.status, LibraryTransfer.Status.COMPLETED)
-        client.create_playlist.assert_called_once_with("sc-token", "Unmatched", ["988"])
+        client.create_playlist.assert_called_once_with("sc-token", "Unmatched", [])
+        client.update_playlist_tracks.assert_called_once_with(
+            "sc-token",
+            "555",
+            ["988"],
+        )
         self.assertIsNone(review.target_playlist)
         self.assertFalse(source.profile.playlists.exclude(pk=source.pk).exists())
 
