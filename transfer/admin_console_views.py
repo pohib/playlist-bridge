@@ -1275,6 +1275,10 @@ def console_library_transfer_detail(request, transfer_id):
     )
     for operation in transfer_operations:
         operation.display_error = _safe_admin_error(operation.error_message)
+        operation.has_remote_checkpoint = bool(
+            operation.result.get("playlist_id")
+            or operation.result.get("target_playlist_id")
+        )
     duration_display = _format_admin_duration(
         ((transfer.completed_at or now) - transfer.created_at).total_seconds()
     )
