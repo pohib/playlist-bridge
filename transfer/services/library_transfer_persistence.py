@@ -28,6 +28,9 @@ def persist_library_transfer(
             if unmatched else LibraryTransfer.Status.COMPLETED
         ),
         "stage": "review" if unmatched else "completed",
+        "stage_detail": (
+            "Ожидает ручного сопоставления" if unmatched else "Все треки перенесены"
+        ),
         "progress": 100,
         "error": "",
         "heartbeat_at": timezone.now(),
