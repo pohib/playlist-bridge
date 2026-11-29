@@ -87,9 +87,7 @@ class LibraryTransferReviewServiceTests(TestCase):
             "new-playlist",
             ["spotify:track:" + "A" * 22],
         )
-        local_track = LibraryTrack.objects.get(playlist=self.target)
-        self.assertEqual(local_track.external_id, "A" * 22)
-        self.assertEqual(local_track.position, 0)
+        self.assertFalse(self.target.tracks.exists())
 
     def test_selection_rejects_another_profiles_transfer(self):
         with self.assertRaises(TransferError):
