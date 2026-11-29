@@ -81,7 +81,11 @@ class YandexMusicClient:
 
     def get_playlist(self, owner_id, kind):
         try:
-            playlist = self.client.users_playlists(kind, user_id=owner_id)
+            playlist = (
+                self.client.playlist(kind)
+                if owner_id is None
+                else self.client.users_playlists(kind, user_id=owner_id)
+            )
             if playlist is None:
                 raise ValueError("Playlist not found")
             return playlist
@@ -93,6 +97,13 @@ class YandexMusicClient:
     def playlist_tracks(self, playlist):
         try:
             entries = self._value(playlist, "tracks", []) or []
+            if not entries:
+                kind = self._value(playlist, "kind")
+                owner_id = self._value(playlist, "uid") or self.account_uid
+                if kind is not None:
+                    # Account playlist listings can contain summaries without tracks.
+                    full_playlist = self.client.users_playlists(kind, user_id=owner_id)
+                    entries = self._value(full_playlist, "tracks", []) or []
             track_ids = []
             for entry in entries:
                 raw = self._value(entry, "track", entry)

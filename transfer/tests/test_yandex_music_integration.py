@@ -28,12 +28,22 @@ class YandexMusicReferenceTests(SimpleTestCase):
             ("789", "456", "https://music.yandex.ru/album/456/track/789"),
         )
 
+    def test_accepts_shared_uuid_playlist_links_and_discards_tracking_query(self):
+        playlist_uuid = "a142c2de-cd79-3a99-b3f1-9e3fd6e03a5a"
+        self.assertEqual(
+            yandex_playlist_reference(
+                f"https://music.yandex.ru/playlists/{playlist_uuid}?utm_source=web&utm_medium=copy_link"
+            ),
+            (None, playlist_uuid, f"https://music.yandex.ru/playlists/{playlist_uuid}"),
+        )
+
     def test_rejects_untrusted_hosts_and_malformed_paths(self):
         for value in (
             "https://music.yandex.ru.attacker.example/users/demo/playlists/1",
             "http://music.yandex.ru/users/demo/playlists/1",
             "https://music.yandex.ru:8443/users/demo/playlists/1",
             "https://music.yandex.ru/users/demo/playlists/not-a-number",
+            "https://music.yandex.ru/playlists/not-a-uuid",
             "https://music.yandex.ru/album/1/track/2?next=https://attacker.example",
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
@@ -92,6 +102,21 @@ class YandexMusicImportTests(TestCase):
         self.assertEqual(saved.source_provider, LibraryPlaylist.Provider.YANDEX_MUSIC)
         self.assertEqual(saved.external_id, "10:20")
 
+    def test_imports_shared_uuid_playlist(self):
+        playlist_uuid = "a142c2de-cd79-3a99-b3f1-9e3fd6e03a5a"
+        client = Mock()
+        client.get_playlist.return_value = SimpleNamespace(title="Shared")
+        client.playlist_tracks.return_value = [{
+            "id": "1", "album_id": "2", "title": "Track", "artists": ["Artist"],
+        }]
+        playlist, count = import_yandex_music_playlist(
+            self.profile, client,
+            f"https://music.yandex.ru/playlists/{playlist_uuid}?utm_source=web&utm_medium=copy_link",
+        )
+        client.get_playlist.assert_called_once_with(None, playlist_uuid)
+        self.assertEqual(count, 1)
+        self.assertEqual(playlist.external_url, f"https://music.yandex.ru/playlists/{playlist_uuid}")
+
     def test_import_uses_validated_owner_and_playlist_id(self):
         client = Mock()
         client.get_playlist.return_value = SimpleNamespace(title="Imported")
@@ -143,6 +168,21 @@ class YandexMusicImportTests(TestCase):
         self.assertEqual((imported, track_count), (0, 0))
         client.playlist_tracks.assert_not_called()
         self.assertEqual(self.profile.playlists.count(), 1)
+
+    def test_account_library_import_uses_playlist_uid_when_owner_is_not_nested(self):
+        resource = {"kind": 7, "uid": 987654, "title": "My playlist"}
+        client = Mock()
+        client.account_uid = "123456"
+        client.my_playlists.return_value = [resource]
+        client.playlist_tracks.return_value = [{
+            "id": "1", "album_id": "2", "title": "Track", "artists": ["Artist"],
+        }]
+        imported, track_count = import_yandex_music_library(self.profile, client)
+        self.assertEqual((imported, track_count), (1, 1))
+        self.assertEqual(
+            self.profile.playlists.get().external_url,
+            "https://music.yandex.ru/users/987654/playlists/7",
+        )
 
     def test_account_library_import_keeps_empty_playlists(self):
         resource = SimpleNamespace(kind=1, owner=SimpleNamespace(uid="demo"), title="Empty")

@@ -28,9 +28,24 @@ def _validated_url(value):
 def yandex_playlist_reference(value):
     parsed = _validated_url(value)
     parts = [part for part in parsed.path.split("/") if part]
-    if len(parts) != 4 or parts[0] != "users" or parts[2] != "playlists" or not parts[1] or not re.fullmatch(r"[0-9]{1,20}", parts[3]):
-        raise ValueError("Ссылка должна вести на плейлист Яндекс Музыки вида /users/пользователь/playlists/ID.")
-    return parts[1], parts[3], parsed.geturl()
+    normalized_url = parsed._replace(query="", fragment="").geturl()
+    if (
+        len(parts) == 2 and parts[0] == "playlists"
+        and re.fullmatch(
+            r"(?:[a-z]{2}\\.)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+            parts[1],
+        )
+    ):
+        return None, parts[1], normalized_url
+    if (
+        len(parts) == 4 and parts[0] == "users" and parts[2] == "playlists"
+        and parts[1] and re.fullmatch(r"[0-9]{1,20}", parts[3])
+    ):
+        return parts[1], parts[3], normalized_url
+    raise ValueError(
+        "Не удалось распознать ссылку. Подойдут ссылки вида "
+        "https://music.yandex.ru/playlists/UUID или /users/пользователь/playlists/ID."
+    )
 
 
 def yandex_track_reference(value):
@@ -120,7 +135,9 @@ def import_yandex_music_library(profile, client):
         if kind is None:
             continue
         owner_data = _resource_value(resource, "owner", {}) or {}
-        owner = _resource_value(owner_data, "uid", client.account_uid)
+        owner = _resource_value(resource, "uid")
+        if owner is None:
+            owner = _resource_value(owner_data, "uid", client.account_uid)
         if owner is None:
             owner = client.account_uid
         source_url = f"https://music.yandex.ru/users/{owner}/playlists/{kind}"
@@ -132,8 +149,6 @@ def import_yandex_music_library(profile, client):
             continue
 
         tracks = client.playlist_tracks(resource)
-        if not tracks:
-            continue
         _playlist, count = save_yandex_music_playlist(
             profile, resource, tracks, source_url, allow_empty=True,
         )
