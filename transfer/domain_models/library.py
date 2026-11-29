@@ -209,3 +209,51 @@ class LibraryTransferItem(models.Model):
 def remove_unreferenced_audio_file(sender, instance, **kwargs):
     if instance.audio_file and not sender.objects.filter(audio_file=instance.audio_file.name).exists():
         instance.audio_file.storage.delete(instance.audio_file.name)
+
+
+class LibraryTransferOperation(models.Model):
+    """Durable journal for provider mutations that must never be replayed blindly."""
+
+    class Type(models.TextChoices):
+        MANUAL_MATCH = "manual_match", "Ручное добавление трека"
+
+    class Status(models.TextChoices):
+        IN_PROGRESS = "in_progress", "Выполняется"
+        SUCCEEDED = "succeeded", "Подтверждено"
+        UNCERTAIN = "uncertain", "Требует сверки"
+
+    id = models.BigAutoField(primary_key=True)
+    transfer = models.ForeignKey(
+        LibraryTransfer,
+        on_delete=models.CASCADE,
+        related_name="operations",
+    )
+    item = models.ForeignKey(
+        LibraryTransferItem,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="operations",
+    )
+    operation_key = models.CharField(max_length=64)
+    operation_type = models.CharField(max_length=32, choices=Type.choices)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.IN_PROGRESS)
+    result = models.JSONField(default=dict, blank=True)
+    error_message = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("transfer", "operation_key"),
+                name="unique_library_transfer_operation_key",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("transfer", "status"),
+                name="lib_transfer_operation_status_idx",
+            ),
+        ]
