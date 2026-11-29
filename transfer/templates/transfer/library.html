@@ -2,7 +2,29 @@
 {% block title %}Библиотека{% endblock %}
 {% block content %}
 <section class="page-heading"><div><span class="section-kicker">ТВОЯ МУЗЫКАЛЬНАЯ КОЛЛЕКЦИЯ</span><h1>Моя <span>библиотека</span></h1><p>Импортируй коллекции из сервисов или собери свой плейлист вручную.</p></div></section>
-<section class="library-transfer-hero"><div class="library-transfer-copy"><span class="section-kicker">ПЕРЕНОС МЕЖДУ СЕРВИСАМИ</span><h2>Перенеси свою музыку</h2><p>Выбери коллекцию ниже и нажми «Перенести». Сервис подберёт совпадения, а спорные композиции можно будет проверить вручную.</p></div><a class="primary-button library-transfer-cta" href="#library-playlists">Выбрать коллекцию <span>→</span></a></section>
+<section class="library-transfer-hero">
+  <div class="library-transfer-copy">
+    <span class="section-kicker">ПЕРЕНОС МЕЖДУ СЕРВИСАМИ</span>
+    <h2>Перенеси свою музыку</h2>
+    <p>Выбери исходный плейлист и сервис назначения. После автоматического поиска покажем, что перенесено, а какие треки требуют ручного сопоставления.</p>
+    <div class="library-transfer-hints"><span>✓ Совпадения переносятся автоматически</span><span>↗ Неоднозначные треки можно проверить</span></div>
+  </div>
+  <form method="post" action="{% url 'library_transfer_from_library' %}" class="library-transfer-form">
+    {% csrf_token %}
+    <label for="library-transfer-source">Откуда переносим?</label>
+    <select id="library-transfer-source" name="playlist_id" required {% if not playlists %}disabled{% endif %}>
+      <option value="">Выбери плейлист</option>
+      {% for playlist in playlists %}<option value="{{ playlist.id }}">{{ playlist.title }} · {{ playlist.get_provider_display }} · {{ playlist.tracks.count }} треков</option>{% endfor %}
+    </select>
+    <label for="library-transfer-target">Куда переносим?</label>
+    <select id="library-transfer-target" name="target_provider" required {% if not playlists %}disabled{% endif %}>
+      <option value="">Выбери сервис назначения</option>
+      <option value="spotify">Spotify</option><option value="soundcloud">SoundCloud</option><option value="yandex_music">Яндекс Музыка</option>
+    </select>
+    <button class="primary-button library-transfer-cta" type="submit" {% if not playlists %}disabled{% endif %}>Начать перенос <span>→</span></button>
+    <small>Яндекс Музыка — до 1000 треков за запуск; Spotify и SoundCloud — до 100.</small>
+  </form>
+</section>
 <section class="content-panel"><div class="panel-title-row"><div><span class="section-kicker">ДОБАВЛЕНИЕ МУЗЫКИ</span><h2>Добавить музыку</h2></div></div>
 <div class="import-grid">
 <form method="post" action="{% url 'library_import_vk' %}" class="import-card">{% csrf_token %}<span class="provider-chip vk-chip">VK</span><h3>Плейлист VK</h3><p>Импорт по ссылке на музыкальный плейлист.</p><div class="inline-help warning" role="note"><strong>Важно:</strong> плейлист VK должен быть публичным. Закрытые плейлисты и коллекции, доступные только после входа в аккаунт, импортировать нельзя.</div><input name="source_url" type="url" placeholder="https://vk.com/music/playlist/…" required><button class="secondary-button" type="submit">Импортировать</button></form>
