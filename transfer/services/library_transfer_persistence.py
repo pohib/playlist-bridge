@@ -3,7 +3,8 @@
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import LibraryTransfer, LibraryTransferItem
+from ..models import LibraryTransfer, LibraryTransferEvent, LibraryTransferItem
+from .library_transfer_events import record_library_transfer_event
 
 
 @transaction.atomic
@@ -38,6 +39,7 @@ def persist_library_transfer(
         "matched": len(matched),
         "completed_at": timezone.now() if not unmatched else None,
     }
+    previous_status = review.status if review is not None else ""
     if review is None:
         review = LibraryTransfer.objects.create(
             profile=playlist.profile,
@@ -49,6 +51,19 @@ def persist_library_transfer(
         for field, value in values.items():
             setattr(review, field, value)
         review.save(update_fields=[*values.keys()])
+    if previous_status != review.status:
+        event_type = (
+            LibraryTransferEvent.Type.REVIEW_REQUIRED
+            if review.status == LibraryTransfer.Status.REVIEW
+            else LibraryTransferEvent.Type.COMPLETED
+        )
+        record_library_transfer_event(
+            transfer=review,
+            event_type=event_type,
+            from_status=previous_status,
+            to_status=review.status,
+            stage=review.stage,
+        )
     LibraryTransferItem.objects.bulk_create([
         LibraryTransferItem(
             transfer=review,
