@@ -79,7 +79,8 @@ class LibraryTransferCreationServiceTests(TestCase):
             ],
         )
         self.assertEqual(items[0].target_external_id, "A" * 22)
-        self.assertEqual(review.target_playlist.tracks.get().position, 0)
+        self.assertIsNone(review.target_playlist)
+        self.assertEqual(LibraryPlaylist.objects.filter(profile=self.profile).count(), 1)
         client.create_playlist.assert_called_once_with("access-token", "Source mix")
         client.add_items.assert_called_once_with(
             "access-token",
@@ -137,6 +138,8 @@ class LibraryTransferCreationServiceTests(TestCase):
         self.assertEqual(len(matched), 1)
         self.assertEqual(unmatched, [])
         self.assertEqual(review.status, LibraryTransfer.Status.COMPLETED)
+        self.assertIsNone(review.target_playlist)
+        self.assertEqual(LibraryPlaylist.objects.filter(profile=self.profile).count(), 1)
         client.add_tracks.assert_called_once_with(
             "123", [{"id": "9001", "album_id": "8001"}],
         )
