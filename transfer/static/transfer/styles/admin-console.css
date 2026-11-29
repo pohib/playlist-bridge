@@ -648,3 +648,60 @@
     max-width: 100%;
   }
 }
+
+/* Library-transfer event history: compact, chronological diagnostics. */
+.admin-transfer-event-panel {
+  margin-top: 18px;
+}
+.admin-transfer-event-timeline {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-transfer-event {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.admin-transfer-event-marker {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 12px rgba(118, 207, 255, .35);
+}
+.admin-transfer-event-content {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.admin-transfer-event-content strong {
+  color: var(--text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.admin-transfer-event-content span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.admin-transfer-event time {
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .admin-transfer-event {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+  .admin-transfer-event time {
+    grid-column: 2;
+  }
+}
