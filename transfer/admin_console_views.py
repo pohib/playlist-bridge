@@ -32,6 +32,7 @@ from .models import (
     LibraryPlaylist,
     LibraryProfile,
     LibraryTransfer,
+    LibraryTransferItem,
     ProviderIntegrationEvent,
     TransferJob,
     UserAccountBan,
@@ -1196,6 +1197,70 @@ def console_job_detail(request, job_id):
         "integration_events": integration_events,
         "integration_event_count": integration_event_count,
         "can_view_integration_events": request.user.is_superuser,
+    })
+
+
+@_staff
+@permission_required("transfer.view_libraryprofile", raise_exception=True)
+@require_GET
+def console_library_transfer_detail(request, transfer_id):
+    transfer = get_object_or_404(
+        LibraryTransfer.objects.select_related(
+            "profile__user", "source_playlist", "target_playlist"
+        ),
+        pk=transfer_id,
+    )
+    now = timezone.now()
+    activity_at = transfer.heartbeat_at or transfer.created_at
+    stale = bool(
+        transfer.status in {LibraryTransfer.Status.QUEUED, LibraryTransfer.Status.RUNNING}
+        and activity_at < now - timedelta(minutes=5)
+    )
+    all_items = transfer.items.all()
+    item_summary = all_items.aggregate(
+        total=Count("id"),
+        pending=Count("id", filter=Q(status=LibraryTransferItem.Status.PENDING)),
+        matched=Count("id", filter=Q(status=LibraryTransferItem.Status.MATCHED)),
+        skipped=Count("id", filter=Q(status=LibraryTransferItem.Status.SKIPPED)),
+    )
+    items = all_items.select_related("source_track").order_by("position")
+    item_status = (request.GET.get("status") or "").strip()
+    valid_item_statuses = {
+        value for value, _label in LibraryTransferItem.Status.choices
+    }
+    if item_status in valid_item_statuses:
+        items = items.filter(status=item_status)
+    else:
+        item_status = ""
+    query = (request.GET.get("q") or "").strip()[:100]
+    if query:
+        items = items.filter(
+            Q(source_track__title__icontains=query)
+            | Q(source_track__artist__icontains=query)
+            | Q(source_track__album__icontains=query)
+        )
+    page = Paginator(items, 50).get_page(request.GET.get("page"))
+    elapsed_seconds = max(0, int(((transfer.completed_at or now) - transfer.created_at).total_seconds()))
+    hours, remainder = divmod(elapsed_seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    duration_display = (
+        f"{hours} ч {minutes:02d} мин"
+        if hours
+        else f"{minutes} мин {seconds:02d} сек"
+        if minutes
+        else f"{seconds} сек"
+    )
+    return render(request, "transfer/admin_console/library_transfer_detail.html", {
+        "transfer": transfer,
+        "page": page,
+        "item_summary": item_summary,
+        "item_status": item_status,
+        "item_statuses": LibraryTransferItem.Status.choices,
+        "query": query,
+        "activity_at": activity_at,
+        "stale": stale,
+        "display_error": _safe_admin_error(transfer.error),
+        "duration_display": duration_display,
     })
 
 

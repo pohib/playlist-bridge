@@ -51,7 +51,7 @@
       <tbody>
         {% for transfer in library_transfers %}
         <tr>
-          <td><strong>{{ transfer.source_playlist.title }}</strong><small>{{ transfer.profile.display_name }}</small><small><code>{{ transfer.id|truncatechars:18 }}</code></small></td>
+          <td><strong><a href="{% url 'admin_console_library_transfer_detail' transfer.id %}">{{ transfer.source_playlist.title }}</a></strong><small>{{ transfer.profile.display_name }}</small><small><code>{{ transfer.id|truncatechars:18 }}</code></small></td>
           <td>{{ transfer.target_label }}</td>
           <td><span class="admin-tag {% if transfer.status == 'failed' %}tag-danger{% elif transfer.status == 'completed' %}tag-success{% endif %}">{{ transfer.get_status_display }}</span>{% if transfer.is_stale %}<small class="library-transfer-stale">Heartbeat просрочен</small>{% endif %}<small class="stage-cell">{{ transfer.stage_label }}</small></td>
           <td><div class="admin-library-transfer-progress"><progress max="100" value="{{ transfer.progress }}">{{ transfer.progress }}%</progress><span>{{ transfer.progress }}% · {{ transfer.matched }}/{{ transfer.total }}</span></div></td>

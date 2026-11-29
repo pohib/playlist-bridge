@@ -1,0 +1,70 @@
+{% extends "transfer/admin_console/base.html" %}
+{% block title %}Перенос библиотеки · {{ transfer.source_playlist.title }}{% endblock %}
+{% block page_heading %}Диагностика переноса библиотеки{% endblock %}
+{% block content %}
+<div class="admin-page-intro">
+  <div>
+    <span class="admin-overline">LIBRARY TRANSFER / DETAIL</span>
+    <h1>{{ transfer.source_playlist.title }}</h1>
+    <p>Пошаговая диагностика переноса: состояние задачи и отдельные статусы треков. Данные кандидатов, идентификаторы провайдера и учётные секреты не выводятся.</p>
+  </div>
+</div>
+<div class="admin-transfer-detail-actions">
+  <a href="{% url 'admin_console_jobs' %}">← К очередям</a>
+  <a href="{% url 'admin_console_library_detail' transfer.profile_id %}">Профиль библиотеки ↗</a>
+  {% if transfer.target_playlist_id %}<span class="admin-muted">Целевой плейлист: {{ transfer.target_playlist.title }}</span>{% endif %}
+</div>
+<div class="admin-stat-grid">
+  <article class="admin-stat"><span>Всего треков</span><strong>{{ item_summary.total }}</strong></article>
+  <article class="admin-stat"><span>Требуют сопоставления</span><strong>{{ item_summary.pending }}</strong></article>
+  <article class="admin-stat stat-live"><span>Добавлены</span><strong>{{ item_summary.matched }}</strong></article>
+  <article class="admin-stat"><span>Пропущены</span><strong>{{ item_summary.skipped }}</strong></article>
+</div>
+<section class="admin-panel admin-library-transfer-detail">
+  <div class="admin-panel-heading">
+    <div><span class="admin-overline">СОСТОЯНИЕ ЗАДАЧИ</span><h2>{{ transfer.get_status_display }}</h2></div>
+    <span class="admin-tag {% if transfer.status == 'failed' %}tag-danger{% elif transfer.status == 'completed' %}tag-success{% elif stale %}tag-warning{% endif %}">{% if stale %}Нет активности 5+ мин{% else %}{{ transfer.get_status_display }}{% endif %}</span>
+  </div>
+  <dl class="admin-detail-list">
+    <div><dt>Профиль</dt><dd>{{ transfer.profile.display_name }} · {{ transfer.profile.user.username|default:"без пользователя" }}</dd></div>
+    <div><dt>Источник</dt><dd>{{ transfer.source_playlist.get_provider_display }} · {{ transfer.source_playlist.title }}</dd></div>
+    <div><dt>Целевой сервис</dt><dd>{{ transfer.get_target_provider_display }}</dd></div>
+    <div><dt>Этап</dt><dd>{{ transfer.stage_detail|default:transfer.stage }}</dd></div>
+    <div><dt>Прогресс</dt><dd>{{ transfer.progress }}% · {{ transfer.matched }}/{{ transfer.total }}</dd></div>
+    <div><dt>Длительность</dt><dd>{{ duration_display }}</dd></div>
+    <div><dt>Создан</dt><dd>{{ transfer.created_at|date:"d.m.Y H:i:s" }}</dd></div>
+    <div><dt>Последняя активность</dt><dd>{{ activity_at|date:"d.m.Y H:i:s" }}</dd></div>
+    {% if transfer.completed_at %}<div><dt>Завершён</dt><dd>{{ transfer.completed_at|date:"d.m.Y H:i:s" }}</dd></div>{% endif %}
+    <div><dt>Ошибка</dt><dd>{{ display_error }}</dd></div>
+  </dl>
+</section>
+<form class="admin-filter admin-filter-wrap" method="get">
+  <label>Статус трека
+    <select name="status">
+      <option value="">Все треки</option>
+      {% for value,label in item_statuses %}<option value="{{ value }}" {% if item_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Поиск
+    <input name="q" value="{{ query }}" placeholder="Название, исполнитель или альбом" maxlength="100">
+  </label>
+  <button type="submit">Применить</button>
+  {% if item_status or query %}<a href="{% url 'admin_console_library_transfer_detail' transfer.id %}">Сбросить</a>{% endif %}
+</form>
+<div class="admin-panel admin-table-wrap">
+  <table class="admin-table admin-library-transfer-table">
+    <thead><tr><th>#</th><th>Трек источника</th><th>Статус</th><th>Обновлён</th></tr></thead>
+    <tbody>
+      {% for item in page %}
+      <tr>
+        <td>{{ item.position }}</td>
+        <td><div class="admin-transfer-item-title"><strong>{{ item.source_track.title }}</strong><small>{{ item.source_track.artist }}{% if item.source_track.album %} · {{ item.source_track.album }}{% endif %}</small></div></td>
+        <td><span class="admin-tag {% if item.status == 'matched' %}tag-success{% elif item.status == 'pending' %}tag-warning{% endif %}">{{ item.get_status_display }}</span></td>
+        <td>{{ item.updated_at|date:"d.m.Y H:i:s" }}</td>
+      </tr>
+      {% empty %}<tr><td colspan="4" class="admin-empty">Треки по выбранным условиям не найдены.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "transfer/admin_console/pagination.html" %}
+{% endblock %}

@@ -11,6 +11,8 @@ from transfer.models import (
     LibraryPlaylist,
     LibraryProfile,
     LibraryTrack,
+    LibraryTransfer,
+    LibraryTransferItem,
     ProviderIntegrationEvent,
     TransferJob,
 )
@@ -285,3 +287,107 @@ class AdminConsoleDetailTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Для этой задачи пока нет событий интеграций.")
+
+
+    def test_library_transfer_detail_requires_library_permission(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="private-provider-playlist",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_library_transfer_detail_shows_item_diagnostics_without_private_payloads(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="private-provider-playlist",
+            status=LibraryTransfer.Status.REVIEW,
+            stage="review",
+            stage_detail="Ожидает проверки совпадений",
+            total=2,
+            matched=1,
+            skipped=0,
+        )
+        track = self.playlist.tracks.get()
+        LibraryTransferItem.objects.create(
+            transfer=transfer,
+            source_track=track,
+            position=1,
+            status=LibraryTransferItem.Status.PENDING,
+            candidates=[{
+                "title": "Private candidate",
+                "access_token": "candidate-secret-value",
+            }],
+            target_external_id="private-target-track-id",
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Private playlist")
+        self.assertContains(response, "Track title")
+        self.assertContains(response, "Требует сопоставления")
+        self.assertContains(response, "Ожидает проверки совпадений")
+        self.assertNotContains(response, "Private candidate")
+        self.assertNotContains(response, "candidate-secret-value")
+        self.assertNotContains(response, "private-target-track-id")
+        self.assertNotContains(response, "private-provider-playlist")
+        self.assertNotContains(response, "private-session-fingerprint")
+
+    def test_library_transfer_detail_filters_items_by_status_and_search(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+            total=2,
+        )
+        track = self.playlist.tracks.get()
+        LibraryTransferItem.objects.create(
+            transfer=transfer,
+            source_track=track,
+            position=1,
+            status=LibraryTransferItem.Status.PENDING,
+        )
+        matched_track = LibraryTrack.objects.create(
+            playlist=self.playlist,
+            title="Another song",
+            artist="Other artist",
+            external_id="another-track",
+            position=2,
+        )
+        LibraryTransferItem.objects.create(
+            transfer=transfer,
+            source_track=matched_track,
+            position=2,
+            status=LibraryTransferItem.Status.MATCHED,
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk]),
+            {"status": LibraryTransferItem.Status.MATCHED, "q": "Another"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 1)
+        self.assertEqual(
+            [item.source_track.title for item in response.context["page"].object_list],
+            ["Another song"],
+        )
+        self.assertEqual(response.context["item_summary"]["pending"], 1)
+        self.assertEqual(response.context["item_summary"]["matched"], 1)
