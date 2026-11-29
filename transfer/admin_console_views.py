@@ -1745,10 +1745,11 @@ def console_delete_group(request, group_id):
 @permission_required("auth.view_group", raise_exception=True)
 @permission_required("auth.change_user", raise_exception=True)
 @require_POST
+@transaction.atomic
 def console_update_user_groups(request, user_id):
     user_model = get_user_model()
     account = get_object_or_404(
-        user_model.objects.prefetch_related("groups__permissions__content_type"),
+        user_model.objects.select_for_update().prefetch_related("groups__permissions__content_type"),
         pk=user_id,
     )
     if account.pk == request.user.pk or account.is_superuser:
@@ -1762,7 +1763,10 @@ def console_update_user_groups(request, user_id):
         return redirect("admin_console_user_detail", user_id=account.pk)
 
     selected = list(
-        Group.objects.filter(pk__in=selected_ids).prefetch_related("permissions__content_type").order_by("name")
+        Group.objects.select_for_update()
+        .filter(pk__in=selected_ids)
+        .prefetch_related("permissions__content_type")
+        .order_by("pk")
     )
     if len(selected) != len(selected_ids) or any(not _is_safe_group(group) for group in selected):
         messages.error(request, "Нельзя назначить роль с расширенными правами.")
@@ -1776,14 +1780,13 @@ def console_update_user_groups(request, user_id):
         ({"id": group.pk, "name": group.name} for group in selected),
         key=lambda item: item["id"],
     )
-    with transaction.atomic():
-        account.groups.set(selected)
-        AdminAuditEvent.objects.create(
-            actor=request.user,
-            action="user.groups_updated",
-            target_type=user_model._meta.label,
-            target_id=str(account.pk),
-            metadata={"before": before, "after": after},
-        )
+    account.groups.set(selected)
+    AdminAuditEvent.objects.create(
+        actor=request.user,
+        action="user.groups_updated",
+        target_type=user_model._meta.label,
+        target_id=str(account.pk),
+        metadata={"before": before, "after": after},
+    )
     messages.success(request, f"Группы пользователя {account.get_username()} обновлены.")
     return redirect("admin_console_user_detail", user_id=account.pk)
