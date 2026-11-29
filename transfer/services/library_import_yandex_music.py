@@ -206,7 +206,7 @@ def import_selected_yandex_music_playlists(profile, client, selected_ids):
             owner = _resource_value(owner_data, "uid", client.account_uid)
         if owner is None:
             owner = client.account_uid
-        if not isinstance(owner, (str, int)) or not re.fullmatch(r"[0-9]{1,20}", str(owner)):
+        if not isinstance(owner, (str, int)) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(owner)):
             raise TransferError("Яндекс Музыка вернула некорректного владельца плейлиста.")
         source_url = f"https://music.yandex.ru/users/{owner}/playlists/{kind}"
         if LibraryPlaylist.objects.filter(
