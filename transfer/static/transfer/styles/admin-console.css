@@ -13,7 +13,7 @@
 .admin-role-editor input[name=name]{width:100%;min-width:0}
 .admin-role-editor .admin-role-permissions{grid-template-columns:1fr}
 .admin-role-warning{display:block;color:var(--amber)!important;font-size:10px;margin-top:8px;line-height:1.5}
-.admin-group-assignment{padding-top:16px;border-top:1px solid var(--line)}
+
 .admin-group-assignment h3{margin:0;font-size:13px}
 .admin-group-assignment .admin-role-permissions{grid-template-columns:1fr}
 .admin-role-create button,.admin-role-editor button,.admin-group-assignment button{justify-self:start;min-height:36px;padding:0 16px;border:1px solid rgba(115,230,168,.24);border-radius:9px;background:rgba(115,230,168,.1);color:var(--green);font:600 12px system-ui;cursor:pointer}
@@ -214,10 +214,7 @@
 .admin-muted { color: var(--muted); }
 .tag-warn { background: rgba(245,196,109,.13); color: var(--amber); }
 .admin-panel + .admin-panel { margin-top: 16px; }
-.admin-two-column > * { min-width: 0; }
-
-.admin-role-editor,
-.admin-privilege-editor { max-width: 100%; }
+.admin-role-editor { max-width: 100%; }
 .admin-role-editor form,
 .admin-privilege-editor form { min-width: 0; }
 .admin-layout button:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
@@ -352,7 +349,6 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 700px) {
-  .admin-table-wrap { max-width: 100%; }
   .admin-table { min-width: 760px; }
   .admin-groups-table { min-width: 900px; }
 }
