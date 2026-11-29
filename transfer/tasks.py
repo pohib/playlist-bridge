@@ -48,7 +48,7 @@ def run_library_transfer(self, transfer_id):
 
     record_library_transfer_event(
         transfer=transfer,
-        event_type=transfer.events.model.Type.STARTED,
+        event_type=LibraryTransferEvent.Type.STARTED,
         from_status=LibraryTransfer.Status.QUEUED,
         to_status=LibraryTransfer.Status.RUNNING,
         stage="preparing",
@@ -109,7 +109,7 @@ def run_library_transfer(self, transfer_id):
             )
     except TransferError as exc:
         logger.warning("Library transfer %s failed: %s", transfer_id, exc)
-        LibraryTransfer.objects.filter(
+        updated = LibraryTransfer.objects.filter(
             pk=transfer.pk,
             status=LibraryTransfer.Status.RUNNING,
         ).update(
@@ -128,7 +128,7 @@ def run_library_transfer(self, transfer_id):
             )
     except Exception:
         logger.exception("Library transfer %s failed unexpectedly", transfer_id)
-        LibraryTransfer.objects.filter(
+        updated = LibraryTransfer.objects.filter(
             pk=transfer.pk,
             status=LibraryTransfer.Status.RUNNING,
         ).update(
