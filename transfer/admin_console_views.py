@@ -60,19 +60,27 @@ def _safe_parse_admin_date(value):
         return None
 
 
-def _redact_audit_metadata(value):
-    """Hide direct network identifiers from staff roles without superuser access."""
-    sensitive_keys = {"ip_address", "user_agent", "remote_addr", "forwarded_for"}
+def _redact_audit_metadata(value, *, hide_network=True):
+    """Redact credentials for everyone and network identifiers for non-superusers."""
+    network_keys = {"ip_address", "user_agent", "remote_addr", "forwarded_for"}
+    secret_keys = {
+        "access_token", "refresh_token", "client_secret", "password", "passwd",
+        "authorization", "proxy_authorization", "cookie", "set_cookie", "api_key",
+        "secret", "token",
+    }
     if isinstance(value, dict):
-        return {
-            key: (
-                "[скрыто]" if str(key).casefold() in sensitive_keys
-                else _redact_audit_metadata(item)
-            )
-            for key, item in value.items()
-        }
+        redacted = {}
+        for key, item in value.items():
+            normalized_key = str(key).casefold().replace("-", "_")
+            if normalized_key in secret_keys or (hide_network and normalized_key in network_keys):
+                redacted[key] = "[скрыто]"
+            else:
+                redacted[key] = _redact_audit_metadata(item, hide_network=hide_network)
+        return redacted
     if isinstance(value, list):
-        return [_redact_audit_metadata(item) for item in value]
+        return [_redact_audit_metadata(item, hide_network=hide_network) for item in value]
+    if isinstance(value, str):
+        return _safe_admin_error(value)
     return value
 
 
@@ -1138,12 +1146,11 @@ def console_audit(request):
             if request.user.is_superuser and event.request_id
             else ""
         )
-        event.display_metadata = (
-            event.metadata if request.user.is_superuser
-            else _redact_audit_metadata(event.metadata)
+        event.display_metadata = _redact_audit_metadata(
+            event.metadata, hide_network=not request.user.is_superuser
         )
         event.display_metadata_text = json.dumps(
-            event.display_metadata, ensure_ascii=False, sort_keys=True, default=str
+            event.display_metadata, ensure_ascii=False, sort_keys=True, indent=2, default=str
         )
     return render(request, "transfer/admin_console/audit.html", {
         "page": page, "query": query, "action": action, "actor": actor,

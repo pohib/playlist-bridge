@@ -167,6 +167,41 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertFalse(renderer.call_args.args[2]["can_view_security"])
         self.assertEqual(renderer.call_args.args[2]["security_events"], [])
 
+    def test_audit_metadata_redacts_secrets_for_superusers_and_network_for_staff(self):
+        event = AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.updated", target_type="account",
+            target_id="42",
+            metadata={
+                "before": {"email": "old@example.test", "ip_address": "203.0.113.8"},
+                "after": {
+                    "email": "new@example.test",
+                    "access_token": "top-secret-token",
+                    "nested": {"authorization": "Bearer abc.def.ghi"},
+                    "note": "refresh_token=another-secret",
+                },
+            },
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            self.client.get(reverse("admin_console_audit"))
+        root_metadata = renderer.call_args.args[2]["page"].object_list[0].display_metadata
+        self.assertEqual(root_metadata["before"]["ip_address"], "203.0.113.8")
+        self.assertEqual(root_metadata["after"]["access_token"], "[скрыто]")
+        self.assertEqual(root_metadata["after"]["nested"]["authorization"], "[скрыто]")
+        self.assertNotIn("another-secret", root_metadata["after"]["note"])
+
+        self.client.force_login(self.staff)
+        audit_permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff.user_permissions.add(audit_permission)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            self.client.get(reverse("admin_console_audit"))
+        staff_metadata = renderer.call_args.args[2]["page"].object_list[0].display_metadata
+        self.assertEqual(staff_metadata["before"]["ip_address"], "[скрыто]")
+        self.assertEqual(staff_metadata["after"]["access_token"], "[скрыто]")
+
     def test_audit_log_filters_by_operator_and_target_type(self):
         operator = self.user_model.objects.create_user(
             username="audit-operator", password="test-password", is_staff=True
