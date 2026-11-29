@@ -40,6 +40,10 @@
       <option value="">Все переносы библиотеки</option>
       {% for value,label in library_statuses %}<option value="{{ value }}" {% if library_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
+    <select name="library_provider">
+      <option value="">Все целевые сервисы</option>
+      {% for value,label in library_providers %}<option value="{{ value }}" {% if library_provider == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
     <select name="library_attention">
       <option value="">Все состояния</option>
       <option value="stale" {% if library_attention == "stale" %}selected{% endif %}>Зависшие 5+ мин</option>
