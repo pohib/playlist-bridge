@@ -359,6 +359,7 @@ class AdminConsoleDetailTests(TestCase):
             total=2,
             matched=1,
             skipped=0,
+            progress=50,
         )
         track = self.playlist.tracks.get()
         LibraryTransferItem.objects.create(
