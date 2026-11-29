@@ -181,6 +181,63 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(response.context["uncertain_operation_count"], 0)
         self.assertEqual(response.context["library_transfers"], [])
 
+    def test_library_queue_recent_failures_use_failure_event_timestamp(self):
+        now = timezone.now()
+        recent_failure = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.FAILED,
+            heartbeat_at=now - timedelta(days=2),
+        )
+        LibraryTransferEvent.objects.create(
+            transfer=recent_failure,
+            event_type=LibraryTransferEvent.Type.FAILED,
+            from_status=LibraryTransfer.Status.RUNNING,
+            to_status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+        )
+
+        old_failure = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.FAILED,
+            heartbeat_at=now,
+        )
+        old_event = LibraryTransferEvent.objects.create(
+            transfer=old_failure,
+            event_type=LibraryTransferEvent.Type.FAILED,
+            from_status=LibraryTransfer.Status.RUNNING,
+            to_status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+        )
+        LibraryTransferEvent.objects.filter(pk=old_event.pk).update(
+            created_at=now - timedelta(days=2)
+        )
+
+        self.grant("view_transferjob", TransferJob)
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("admin_console_jobs"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["library_transfer_summary"]["failed_24h"], 1)
+
+        filtered = self.client.get(
+            reverse("admin_console_jobs"),
+            {"library_attention": "failed_24h"},
+        )
+
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(
+            [transfer.pk for transfer in filtered.context["library_transfers"]],
+            [recent_failure.pk],
+        )
+
     def test_library_queue_metrics_report_oldest_queued_and_running_activity(self):
         now = timezone.now()
         oldest = LibraryTransfer.objects.create(
