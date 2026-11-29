@@ -557,7 +557,7 @@ class LibraryWorkspaceTests(TestCase):
             },
         )
         self.assertEqual(response.status_code, 302)
-        from ..models import LibraryPlaylist, LibraryProfile, LibraryTrack, LibraryTransfer
+        from ..models import LibraryPlaylist, LibraryProfile, LibraryTrack
         playlist = LibraryPlaylist.objects.get(title="Night Drive")
         self.assertEqual(playlist.provider, "vk")
 
