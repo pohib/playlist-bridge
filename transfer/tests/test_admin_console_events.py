@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from transfer.models import AdminAuditEvent, TransferJob, UserSecurityEvent
+from transfer.models import (\n    AdminAuditEvent,\n    LibraryPlaylist,\n    LibraryProfile,\n    LibraryTransfer,\n    TransferJob,\n    UserSecurityEvent,\n)
 
 
 @override_settings(STORAGES={
@@ -169,6 +169,102 @@ class AdminConsoleEventCenterTests(TestCase):
             set(acknowledgements.values_list("target_id", flat=True)),
             {str(failed.pk), str(stale.pk)},
         )
+
+    def _create_library_transfer(self, *, status, heartbeat_at=None):
+        profile = LibraryProfile.objects.create(
+            session_fingerprint=f"library-event-{status}-{LibraryProfile.objects.count()}",
+        )
+        playlist = LibraryPlaylist.objects.create(
+            profile=profile,
+            title=f"Library event {status}",
+            provider=LibraryPlaylist.Provider.VK,
+        )
+        return LibraryTransfer.objects.create(
+            profile=profile,
+            source_playlist=playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=status,
+            heartbeat_at=heartbeat_at,
+            total=1,
+        )
+
+    def test_event_center_includes_failed_and_stale_library_transfers(self):
+        failed = self._create_library_transfer(status=LibraryTransfer.Status.FAILED)
+        stale = self._create_library_transfer(
+            status=LibraryTransfer.Status.RUNNING,
+            heartbeat_at=timezone.now() - timedelta(minutes=8),
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("admin_console_events"), {"category": "transfer"})
+
+        self.assertEqual(response.status_code, 200)
+        events = response.context["page"].object_list
+        by_id = {
+            event["event_id"]: event
+            for event in events
+            if event.get("event_type") == "library_transfer"
+        }
+        self.assertEqual(by_id[str(failed.pk)]["title"], "Перенос медиатеки завершился ошибкой")
+        self.assertEqual(by_id[str(stale.pk)]["title"], "Возможно, перенос медиатеки завис")
+        self.assertEqual(
+            by_id[str(failed.pk)]["target_url"],
+            reverse("admin_console_library_transfer_detail", args=[failed.pk]),
+        )
+
+    def test_library_transfer_event_acknowledgement_is_limited_to_failed_or_stale(self):
+        failed = self._create_library_transfer(status=LibraryTransfer.Status.FAILED)
+        healthy = self._create_library_transfer(
+            status=LibraryTransfer.Status.RUNNING,
+            heartbeat_at=timezone.now(),
+        )
+        self.client.force_login(self.superuser)
+        endpoint = reverse("admin_console_acknowledge_event")
+
+        self.client.post(endpoint, {
+            "event_type": "library_transfer",
+            "event_id": str(failed.pk),
+        })
+        self.client.post(endpoint, {
+            "event_type": "library_transfer",
+            "event_id": str(healthy.pk),
+        })
+
+        acknowledgement = AdminAuditEvent.objects.get(
+            action="events.acknowledged",
+            target_type="library_transfer",
+            target_id=str(failed.pk),
+        )
+        self.assertEqual(acknowledgement.actor, self.superuser)
+        self.assertEqual(
+            AdminAuditEvent.objects.filter(
+                action="events.acknowledged",
+                target_type="library_transfer",
+            ).count(),
+            1,
+        )
+
+    def test_acknowledged_library_transfer_is_removed_from_open_filter(self):
+        failed = self._create_library_transfer(status=LibraryTransfer.Status.FAILED)
+        self.client.force_login(self.superuser)
+        self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "library_transfer",
+            "event_id": str(failed.pk),
+        })
+
+        open_response = self.client.get(
+            reverse("admin_console_events"),
+            {"category": "transfer", "state": "open"},
+        )
+        acknowledged_response = self.client.get(
+            reverse("admin_console_events"),
+            {"category": "transfer", "state": "acknowledged"},
+        )
+
+        self.assertNotContains(open_response, "Library event failed")
+        self.assertContains(acknowledged_response, "Library event failed")
+        self.assertContains(acknowledged_response, "Проверено")
 
     def test_successful_login_is_not_acknowledgeable(self):
         event = UserSecurityEvent.objects.create(

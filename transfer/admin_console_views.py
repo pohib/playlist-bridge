@@ -1820,7 +1820,7 @@ def console_events(request):
     acknowledged_keys = set(
         AdminAuditEvent.objects.filter(
             action="events.acknowledged",
-            target_type__in=("security", "transfer"),
+            target_type__in=("security", "transfer", "library_transfer"),
         ).values_list("target_type", "target_id")
     )
     events = []
@@ -1933,6 +1933,55 @@ def console_events(request):
             "acknowledgeable": True,
             "is_acknowledged": ("transfer", str(item.pk)) in acknowledged_keys,
             "event_type": "transfer",
+            "event_id": str(item.pk),
+        })
+
+    failed_library_transfers = (
+        LibraryTransfer.objects.filter(status=LibraryTransfer.Status.FAILED)
+        .select_related("source_playlist")
+        .order_by("-completed_at", "-created_at")[:150]
+    )
+    stale_library_transfers = (
+        LibraryTransfer.objects.filter(status=LibraryTransfer.Status.RUNNING)
+        .filter(
+            Q(heartbeat_at__lt=stale_before)
+            | Q(heartbeat_at__isnull=True, created_at__lt=stale_before)
+        )
+        .select_related("source_playlist")
+        .order_by("heartbeat_at", "created_at")[:150]
+    )
+    for item in failed_library_transfers:
+        events.append({
+            "occurred_at": item.completed_at or item.created_at,
+            "category": "transfer",
+            "category_label": "Переносы",
+            "severity": "danger",
+            "severity_label": "Ошибка",
+            "title": "Перенос медиатеки завершился ошибкой",
+            "actor": "Система",
+            "target": item.source_playlist.title,
+            "target_url": reverse("admin_console_library_transfer_detail", args=[item.pk]),
+            "detail": "Откройте карточку переноса для просмотра этапов и журнала операций.",
+            "acknowledgeable": True,
+            "is_acknowledged": ("library_transfer", str(item.pk)) in acknowledged_keys,
+            "event_type": "library_transfer",
+            "event_id": str(item.pk),
+        })
+    for item in stale_library_transfers:
+        events.append({
+            "occurred_at": item.heartbeat_at or item.created_at,
+            "category": "transfer",
+            "category_label": "Переносы",
+            "severity": "warning",
+            "severity_label": "Требует внимания",
+            "title": "Возможно, перенос медиатеки завис",
+            "actor": "Система",
+            "target": item.source_playlist.title,
+            "target_url": reverse("admin_console_library_transfer_detail", args=[item.pk]),
+            "detail": "Нет обновления heartbeat более пяти минут.",
+            "acknowledgeable": True,
+            "is_acknowledged": ("library_transfer", str(item.pk)) in acknowledged_keys,
+            "event_type": "library_transfer",
             "event_id": str(item.pk),
         })
 
@@ -2049,6 +2098,20 @@ def console_acknowledge_event(request):
                 messages.error(request, "Задача больше не требует подтверждения.")
                 return redirect("admin_console_events")
             target_type = "transfer"
+        elif event_type == "library_transfer":
+            event = get_object_or_404(
+                LibraryTransfer.objects.select_for_update(),
+                pk=event_id,
+            )
+            activity_at = event.heartbeat_at or event.created_at
+            stale = bool(
+                event.status == LibraryTransfer.Status.RUNNING
+                and activity_at < timezone.now() - timedelta(minutes=5)
+            )
+            if event.status != LibraryTransfer.Status.FAILED and not stale:
+                messages.error(request, "Перенос медиатеки больше не требует подтверждения.")
+                return redirect("admin_console_events")
+            target_type = "library_transfer"
         else:
             messages.error(request, "Неизвестный тип события.")
             return redirect("admin_console_events")
