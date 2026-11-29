@@ -232,11 +232,13 @@ class LibraryTransferReconciliationTests(TestCase):
 
         from transfer.services.common import TransferError
 
-        with patch(
-            "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities"
-        ) as fetch_tracks:
-            with self.assertRaises(TransferError):
-                reconcile_uncertain_manual_match(self.operation.pk)
+        with (
+            patch(
+                "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities"
+            ) as fetch_tracks,
+            self.assertRaises(TransferError),
+        ):
+            reconcile_uncertain_manual_match(self.operation.pk)
 
         fetch_tracks.assert_not_called()
         self.operation.refresh_from_db()
@@ -247,12 +249,14 @@ class LibraryTransferReconciliationTests(TestCase):
     def test_provider_snapshot_error_keeps_operation_uncertain(self):
         from transfer.services.common import TransferError
 
-        with patch(
-            "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
-            side_effect=TransferError("provider unavailable"),
+        with (
+            patch(
+                "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
+                side_effect=TransferError("provider unavailable"),
+            ),
+            self.assertRaisesRegex(TransferError, "не удалось получить полный"),
         ):
-            with self.assertRaisesRegex(TransferError, "не удалось получить полный"):
-                reconcile_uncertain_manual_match(self.operation.pk)
+            reconcile_uncertain_manual_match(self.operation.pk)
 
         self.operation.refresh_from_db()
         self.item.refresh_from_db()
@@ -270,12 +274,14 @@ class LibraryTransferReconciliationTests(TestCase):
             )
             return {"spotify-track-id"}
 
-        with patch(
-            "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
-            side_effect=change_status_then_return_snapshot,
+        with (
+            patch(
+                "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
+                side_effect=change_status_then_return_snapshot,
+            ),
+            self.assertRaisesRegex(TransferError, "статус операции изменился"),
         ):
-            with self.assertRaisesRegex(TransferError, "статус операции изменился"):
-                reconcile_uncertain_manual_match(self.operation.pk)
+            reconcile_uncertain_manual_match(self.operation.pk)
 
         self.operation.refresh_from_db()
         self.item.refresh_from_db()
