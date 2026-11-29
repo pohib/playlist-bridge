@@ -795,7 +795,7 @@ class AdminConsoleDetailTests(TestCase):
             operation_key="initial-publish",
             operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
             status=LibraryTransferOperation.Status.SUCCEEDED,
-            result={"stage": "provider_confirmed"},
+            result={"stage": "provider_confirmed_by_read_only_reconciliation"},
         )
         self.grant("view_libraryprofile", LibraryProfile)
         self.client.force_login(self.staff)
@@ -809,6 +809,10 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(response.context["operation_status"], "")
         self.assertEqual(response.context["operation_type"], "")
         self.assertEqual(response.context["filtered_operation_count"], 1)
+        self.assertEqual(
+            response.context["transfer_operations"][0].stage_display,
+            "Провайдер подтвердил изменение после сверки",
+        )
 
     def test_library_transfer_detail_marks_only_old_in_progress_operations_as_stale(self):
         transfer = LibraryTransfer.objects.create(

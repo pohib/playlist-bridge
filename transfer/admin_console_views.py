@@ -1369,6 +1369,7 @@ def console_library_transfer_detail(request, transfer_id):
         "playlist_created": "Плейлист создан",
         "provider_mutation_pending": "Ожидается подтверждение изменения",
         "provider_confirmed": "Провайдер подтвердил изменение",
+        "provider_confirmed_by_read_only_reconciliation": "Провайдер подтвердил изменение после сверки",
     }
     stale_operation_cutoff = now - timedelta(minutes=5)
     for operation in transfer_operations:
