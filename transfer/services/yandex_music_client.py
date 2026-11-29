@@ -237,6 +237,11 @@ class YandexMusicClient:
                     playlist_id, diff, revision=revision,
                     user_id=self.account_uid,
                 )
+                if progress_callback:
+                    progress_callback(
+                        min(offset + len(batch), len(normalized)),
+                        len(normalized),
+                    )
         except TransferError:
             raise
         except Exception as exc:
