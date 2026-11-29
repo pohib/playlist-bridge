@@ -1074,12 +1074,17 @@ def console_audit(request):
     date_to = _safe_parse_admin_date((request.GET.get("date_to") or "").strip())
     events = AdminAuditEvent.objects.select_related("actor")
     if query:
-        events = events.filter(
+        query_filter = (
             Q(actor__username__icontains=query)
             | Q(target_id__icontains=query)
             | Q(target_type__icontains=query)
             | Q(action__icontains=query)
         )
+        try:
+            query_filter |= Q(request_id=UUID(query))
+        except (TypeError, ValueError, AttributeError):
+            pass
+        events = events.filter(query_filter)
     if action:
         events = events.filter(action=action)
     if actor:
@@ -1201,6 +1206,12 @@ def console_security(request):
         if date_to:
             events = events.filter(created_at__date__lte=date_to)
     page = Paginator(events, 50).get_page(request.GET.get("page"))
+    for event in page.object_list:
+        event.audit_url = (
+            f"{reverse('admin_console_audit')}?q={event.request_id}"
+            if event.event_type == UserSecurityEvent.EventType.USER_ACTIVITY and event.request_id
+            else ""
+        )
     _record_admin_audit(request, 
         actor=request.user,
         action="security.events_viewed",

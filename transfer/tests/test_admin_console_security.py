@@ -223,6 +223,43 @@ class AdminConsoleSecurityTests(TestCase):
             f"{reverse('admin_console_security')}?q={request_id}",
         )
 
+    def test_audit_log_search_matches_request_id(self):
+        from uuid import uuid4
+
+        request_id = uuid4()
+        matching = AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.activated",
+            target_type=self.user_model._meta.label,
+            target_id=str(self.target.pk), request_id=request_id, metadata={},
+        )
+        AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.deactivated",
+            target_type=self.user_model._meta.label,
+            target_id=str(self.target.pk), metadata={},
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {"q": str(request_id)})
+        self.assertEqual(response.status_code, 200)
+        page = renderer.call_args.args[2]["page"]
+        self.assertEqual(list(page.object_list), [matching])
+
+    def test_security_activity_links_to_related_admin_audit_events(self):
+        from uuid import uuid4
+
+        request_id = uuid4()
+        UserSecurityEvent.objects.create(
+            user=self.superuser, username_snapshot=self.superuser.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            route_name="admin_console_user_toggle", request_id=request_id,
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_security"))
+        self.assertEqual(response.status_code, 200)
+        event = renderer.call_args.args[2]["page"].object_list[0]
+        self.assertEqual(event.audit_url, f"{reverse('admin_console_audit')}?q={request_id}")
+
     def test_audit_log_does_not_expose_request_id_link_to_staff(self):
         from uuid import uuid4
 
