@@ -15,6 +15,14 @@ REVIEW_THRESHOLD = 0.45
 MAX_REVIEW_CANDIDATES = 5
 
 
+def _with_progress(tracks, callback):
+    total = len(tracks)
+    for index, track in enumerate(tracks, start=1):
+        yield track
+        if callback:
+            callback(index, total)
+
+
 def _source_track(track):
     return SimpleNamespace(
         title=track.title,
@@ -23,11 +31,13 @@ def _source_track(track):
     )
 
 
-def match_spotify_tracks(tracks, *, client, token, safe_candidate_url):
+def match_spotify_tracks(
+    tracks, *, client, token, safe_candidate_url, progress_callback=None
+):
     """Search Spotify and split confident matches from manual-review candidates."""
     matched = {}
     unmatched = []
-    for track in tracks:
+    for track in _with_progress(tracks, progress_callback):
         ranked = sorted(
             (
                 (score_candidate(_source_track(track), item), item)
@@ -67,11 +77,13 @@ def match_spotify_tracks(tracks, *, client, token, safe_candidate_url):
     return matched, unmatched
 
 
-def match_soundcloud_tracks(tracks, *, client, token, safe_candidate_url):
+def match_soundcloud_tracks(
+    tracks, *, client, token, safe_candidate_url, progress_callback=None
+):
     """Search SoundCloud and split confident matches from review candidates."""
     matched = {}
     unmatched = []
-    for track in tracks:
+    for track in _with_progress(tracks, progress_callback):
         ranked = []
         source = _source_track(track)
         for candidate in client.search_tracks(token, f"{track.artist} {track.title}"):
@@ -113,11 +125,13 @@ def match_soundcloud_tracks(tracks, *, client, token, safe_candidate_url):
     return matched, unmatched
 
 
-def match_yandex_music_tracks(tracks, *, client, safe_candidate_url):
+def match_yandex_music_tracks(
+    tracks, *, client, safe_candidate_url, progress_callback=None
+):
     """Search Yandex Music and split confident matches from review candidates."""
     matched = {}
     unmatched = []
-    for track in tracks:
+    for track in _with_progress(tracks, progress_callback):
         ranked = []
         for candidate in client.search_tracks(f"{track.artist} {track.title}"):
             normalized = {
