@@ -1,5 +1,6 @@
 """Create a cross-provider transfer from a local library playlist."""
 
+import logging
 import uuid
 
 from django.contrib import messages
@@ -7,9 +8,11 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from .library_support import _profile, _safe_candidate_url
+from .library_support import _profile
 from .models import LibraryPlaylist, LibraryTransfer
 from .tasks import run_library_transfer
+
+logger = logging.getLogger(__name__)
 
 
 def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_detail"):
@@ -55,9 +58,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
     try:
         run_library_transfer.delay(str(review.pk))
     except Exception:
-        import logging
-
-        logging.getLogger(__name__).exception(
+        logger.exception(
             "Could not enqueue library transfer id=%s", review.pk
         )
         review.status = LibraryTransfer.Status.FAILED
@@ -72,6 +73,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         f"Статус и обработка треков доступны на отдельной странице.",
     )
     return redirect("transfer_review", transfer_id=review.pk)
+
 
 @require_POST
 def transfer_library_playlist(request, playlist_id):
