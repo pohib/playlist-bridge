@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
                 (
                     "operation_type",
                     models.CharField(
-                        choices=[("manual_match", "Ручное добавление трека")],
+                        choices=[("initial_publish", "Первичная публикация плейлиста"), ("manual_match", "Ручное добавление трека")],
                         max_length=32,
                     ),
                 ),
