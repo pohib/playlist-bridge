@@ -33,6 +33,7 @@ from .models import (
     LibraryProfile,
     LibraryTransfer,
     LibraryTransferItem,
+    LibraryTransferOperation,
     ProviderIntegrationEvent,
     TransferJob,
     UserAccountBan,
@@ -1269,6 +1270,12 @@ def console_library_transfer_detail(request, transfer_id):
         transfer.events.order_by("-created_at", "-pk")[:50]
     )
     transfer_events.reverse()
+    transfer_operation_count = transfer.operations.count()
+    transfer_operations = list(
+        transfer.operations.order_by("-created_at", "-pk")[:30]
+    )
+    for operation in transfer_operations:
+        operation.display_error = _safe_admin_error(operation.error_message)
     duration_display = _format_admin_duration(
         ((transfer.completed_at or now) - transfer.created_at).total_seconds()
     )
@@ -1283,6 +1290,8 @@ def console_library_transfer_detail(request, transfer_id):
         "item_summary": item_summary,
         "transfer_events": transfer_events,
         "transfer_event_count": transfer_event_count,
+        "transfer_operations": transfer_operations,
+        "transfer_operation_count": transfer_operation_count,
         "item_status": item_status,
         "item_statuses": LibraryTransferItem.Status.choices,
         "query": query,
