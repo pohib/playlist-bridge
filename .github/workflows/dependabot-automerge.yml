@@ -22,16 +22,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REPOSITORY: ${{ github.repository }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: |
           pr_data=$(gh api --method GET "repos/$REPOSITORY/pulls" -f state=open -f head="$REPOSITORY_OWNER:$HEAD_BRANCH")
-          pr_number=$(jq -r '[.[] | select(.user.login == "dependabot[bot]")] | first | .number // empty' <<< "$pr_data")
+          pr_number=$(jq -r --arg expected_sha "$HEAD_SHA" '[.[] | select(.user.login == "dependabot[bot]" and .head.sha == $expected_sha)] | first | .number // empty' <<< "$pr_data")
           if [[ -z "$pr_number" ]]; then
             echo "No open Dependabot PR found for $HEAD_BRANCH."
             exit 0
           fi
-          merge_result=$(gh api --method PUT "repos/$REPOSITORY/pulls/$pr_number/merge" -f merge_method=squash)
+          merge_result=$(gh api --method PUT "repos/$REPOSITORY/pulls/$pr_number/merge" -f merge_method=squash -f sha="$HEAD_SHA")
           if [[ "$(jq -r '.merged // false' <<< "$merge_result")" != "true" ]]; then
             echo "Dependabot PR #$pr_number was not merged."
             jq -r '.message // "GitHub did not confirm the merge."' <<< "$merge_result"
