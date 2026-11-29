@@ -7,6 +7,7 @@ from transfer.models import (
     LibraryProfile,
     LibraryTrack,
     LibraryTransfer,
+    LibraryTransferEvent,
     LibraryTransferItem,
 )
 from transfer.services import TransferError
@@ -81,6 +82,14 @@ class LibraryTransferReviewServiceTests(TestCase):
         self.assertEqual(item.status, LibraryTransferItem.Status.MATCHED)
         self.assertEqual(item.target_external_id, "A" * 22)
         self.assertEqual(review.status, LibraryTransfer.Status.COMPLETED)
+        self.assertEqual(review.stage, "completed")
+        self.assertEqual(
+            list(review.events.values_list("event_type", flat=True)),
+            [
+                LibraryTransferEvent.Type.TRACK_MATCHED,
+                LibraryTransferEvent.Type.COMPLETED,
+            ],
+        )
         self.spotify.create_playlist.assert_called_once_with("token", "Source")
         self.spotify.add_items.assert_called_once_with(
             "token",
@@ -135,6 +144,14 @@ class LibraryTransferReviewServiceTests(TestCase):
         self.assertEqual(item.status, LibraryTransferItem.Status.SKIPPED)
         self.assertEqual(review.skipped, 1)
         self.assertEqual(review.status, LibraryTransfer.Status.COMPLETED)
+        self.assertEqual(review.stage, "completed")
+        self.assertEqual(
+            list(review.events.values_list("event_type", flat=True)),
+            [
+                LibraryTransferEvent.Type.TRACK_SKIPPED,
+                LibraryTransferEvent.Type.COMPLETED,
+            ],
+        )
         self.assertIsNotNone(review.completed_at)
 
     def test_skip_rejects_another_profiles_transfer(self):
