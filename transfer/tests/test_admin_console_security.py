@@ -380,7 +380,7 @@ class AdminConsoleSecurityTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Страница 1 из 2")
-        self.assertContains(response, "activity_user_agent=Chrome%2F154")
+        self.assertContains(response, "activity_user_agent=Chrome/154")
 
     def test_user_activity_can_be_filtered_by_request_id(self):
         request_id = "12345678-1234-5678-1234-567812345678"
