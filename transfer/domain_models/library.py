@@ -215,6 +215,7 @@ class LibraryTransferOperation(models.Model):
     """Durable journal for provider mutations that must never be replayed blindly."""
 
     class Type(models.TextChoices):
+        INITIAL_PUBLISH = "initial_publish", "Первичная публикация плейлиста"
         MANUAL_MATCH = "manual_match", "Ручное добавление трека"
 
     class Status(models.TextChoices):
