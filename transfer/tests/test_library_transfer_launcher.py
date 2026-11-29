@@ -178,7 +178,7 @@ class TransferStatusPresentationTests(TestCase):
         self.assertContains(response, "Track 2")
         self.assertContains(response, "Track 3")
 
-    def test_running_status_uses_worker_progress_and_auto_refreshes(self):
+    def test_running_status_uses_worker_progress_without_page_refresh(self):
         self.transfer.status = LibraryTransfer.Status.RUNNING
         self.transfer.stage = "matching"
         self.transfer.stage_detail = "Проверено 2 из 3 треков"
@@ -192,10 +192,60 @@ class TransferStatusPresentationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["progress_percent"], 46)
-        self.assertContains(response, 'http-equiv="refresh" content="3"')
+        self.assertNotContains(response, 'http-equiv="refresh"')
+        self.assertContains(response, "fetch(endpoint")
+        self.assertContains(response, "data-status-url")
         self.assertContains(response, "Поиск совпадений")
         self.assertContains(response, "Проверено 2 из 3 треков")
         self.assertContains(response, "46%")
+
+
+    def test_live_status_endpoint_returns_current_progress(self):
+        self.transfer.status = LibraryTransfer.Status.RUNNING
+        self.transfer.stage = "publishing"
+        self.transfer.stage_detail = "Добавлено 2 из 3 треков"
+        self.transfer.progress = 72
+        self.transfer.save(update_fields=["status", "stage", "stage_detail", "progress"])
+
+        response = self.client.get(
+            reverse("transfer_status_api", kwargs={"transfer_id": self.transfer.pk}),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["status"], "running")
+        self.assertEqual(payload["stage"], "publishing")
+        self.assertEqual(payload["stage_detail"], "Добавлено 2 из 3 треков")
+        self.assertEqual(payload["progress"], 72)
+        self.assertTrue(payload["is_active"])
+
+    def test_live_status_endpoint_does_not_expose_another_profiles_transfer(self):
+        other = get_user_model().objects.create_user(
+            username="other-status-user",
+            password=get_random_string(32),
+        )
+        other_profile = LibraryProfile.objects.create(
+            user=other,
+            session_fingerprint="y" * 64,
+        )
+        foreign_source = LibraryPlaylist.objects.create(
+            profile=other_profile,
+            title="Foreign status",
+            provider=LibraryPlaylist.Provider.VK,
+        )
+        foreign_transfer = LibraryTransfer.objects.create(
+            profile=other_profile,
+            source_playlist=foreign_source,
+            target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            provider_playlist_id="456",
+            status=LibraryTransfer.Status.RUNNING,
+        )
+
+        response = self.client.get(
+            reverse("transfer_status_api", kwargs={"transfer_id": foreign_transfer.pk}),
+        )
+
+        self.assertEqual(response.status_code, 404)
 
     @patch("transfer.services.library_transfer_workflow.create_library_transfer_workflow")
     def test_background_worker_persists_progress_and_review_state(self, workflow):
