@@ -79,7 +79,7 @@ def _redact_audit_metadata(value):
 def _record_admin_audit(request, **fields):
     """Attach the middleware request ID to every privileged audit event."""
     fields.setdefault("request_id", getattr(request, "security_audit_id", None))
-    return _record_admin_audit(request, **fields)
+    return AdminAuditEvent.objects.create(**fields)
 
 
 def _safe_admin_error(error):
