@@ -1,5 +1,3 @@
-import uuid
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
