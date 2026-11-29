@@ -38,6 +38,27 @@
     <div><dt>Ошибка</dt><dd>{{ display_error }}</dd></div>
   </dl>
 </section>
+<section class="admin-panel admin-transfer-event-panel">
+  <div class="admin-panel-heading">
+    <div><span class="admin-overline">ИСТОРИЯ ВЫПОЛНЕНИЯ</span><h2>События переноса</h2></div>
+    <span class="admin-tag">{{ transfer_event_count }} всего</span>
+  </div>
+  <ol class="admin-transfer-event-timeline">
+    {% for event in transfer_events %}
+    <li class="admin-transfer-event">
+      <span class="admin-transfer-event-marker" aria-hidden="true"></span>
+      <div class="admin-transfer-event-content">
+        <strong>{{ event.get_event_type_display }}</strong>
+        {% if event.stage %}<span>{{ event.stage_display }}</span>{% endif %}
+      </div>
+      <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"d.m.Y H:i:s" }}</time>
+    </li>
+    {% empty %}
+    <li class="admin-empty">Событий пока нет. Новые этапы и изменения состояния появятся здесь.</li>
+    {% endfor %}
+  </ol>
+  {% if transfer_event_count > 50 %}<p class="admin-muted">Показаны последние 50 событий.</p>{% endif %}
+</section>
 <form class="admin-filter admin-filter-wrap" method="get">
   <label>Статус трека
     <select name="status">
