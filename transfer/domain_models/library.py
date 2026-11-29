@@ -133,7 +133,7 @@ class LibraryTransferEvent(models.Model):
         TRACK_MATCHED = "track_matched", "Трек сопоставлен"
         TRACK_SKIPPED = "track_skipped", "Трек пропущен"
 
-    id = models.BigAutoField(primary_key=True)
+    id = models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')
     transfer = models.ForeignKey(
         LibraryTransfer,
         on_delete=models.CASCADE,
