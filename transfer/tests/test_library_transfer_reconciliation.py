@@ -115,3 +115,92 @@ class LibraryTransferReconciliationTests(TestCase):
         self.operation.refresh_from_db()
         self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
 
+    @patch("transfer.services.library_transfer_reconciliation.get_access_token")
+    @patch("transfer.services.library_transfer_reconciliation.SpotifyClient")
+    def test_spotify_snapshot_uses_only_playlist_read_endpoint(self, spotify_client, get_token):
+        from transfer.services.library_transfer_reconciliation import (
+            _fetch_provider_track_identities,
+        )
+
+        self.transfer.target_provider = LibraryPlaylist.Provider.SPOTIFY
+        get_token.return_value = ("access-token", {})
+        spotify_client.return_value.get_playlist_items.return_value = [
+            {"item": {"id": "spotify-track-id"}},
+            {"track": {"id": "another-track-id"}},
+        ]
+
+        identities = _fetch_provider_track_identities(
+            self.transfer,
+            "spotify-playlist-id",
+        )
+
+        self.assertEqual(identities, {"spotify-track-id", "another-track-id"})
+        spotify_client.return_value.get_playlist_items.assert_called_once_with(
+            "access-token",
+            "spotify-playlist-id",
+        )
+        spotify_client.return_value.add_items.assert_not_called()
+        spotify_client.return_value.create_playlist.assert_not_called()
+
+    @patch("transfer.services.library_transfer_reconciliation.get_access_token")
+    @patch("transfer.services.library_transfer_reconciliation.SoundCloudClient")
+    def test_soundcloud_snapshot_uses_only_playlist_read_endpoint(self, soundcloud_client, get_token):
+        from transfer.services.library_transfer_reconciliation import (
+            _fetch_provider_track_identities,
+        )
+
+        self.transfer.target_provider = LibraryPlaylist.Provider.SOUNDCLOUD
+        get_token.return_value = ("access-token", {})
+        soundcloud_client.return_value.playlist_tracks.return_value = [
+            {"id": 123},
+            {"id": "456"},
+        ]
+
+        identities = _fetch_provider_track_identities(
+            self.transfer,
+            "soundcloud-playlist-id",
+        )
+
+        self.assertEqual(identities, {"123", "456"})
+        soundcloud_client.return_value.playlist_tracks.assert_called_once_with(
+            "access-token",
+            "soundcloud-playlist-id",
+        )
+        soundcloud_client.return_value.update_playlist_tracks.assert_not_called()
+        soundcloud_client.return_value.create_playlist.assert_not_called()
+
+    @patch("transfer.services.library_transfer_reconciliation.load_payload")
+    @patch("transfer.services.library_transfer_reconciliation.YandexMusicClient")
+    def test_yandex_snapshot_matches_track_and_album_ids_without_mutation(
+        self,
+        yandex_client,
+        load_payload_mock,
+    ):
+        from transfer.services.library_transfer_reconciliation import (
+            _fetch_provider_track_identities,
+        )
+
+        self.transfer.target_provider = LibraryPlaylist.Provider.YANDEX_MUSIC
+        load_payload_mock.return_value = (None, {"access_token": "yandex-access-token"})
+        playlist_snapshot = object()
+        yandex_client.return_value.get_playlist.return_value = playlist_snapshot
+        yandex_client.return_value.playlist_tracks.return_value = [
+            {"id": "track-1", "album_id": "album-1"},
+            {"id": "track-2", "album_id": "album-2"},
+        ]
+
+        identities = _fetch_provider_track_identities(
+            self.transfer,
+            "yandex-playlist-id",
+        )
+
+        self.assertEqual(
+            identities,
+            {("track-1", "album-1"), ("track-2", "album-2")},
+        )
+        yandex_client.return_value.get_playlist.assert_called_once_with(
+            None,
+            "yandex-playlist-id",
+        )
+        yandex_client.return_value.add_track.assert_not_called()
+        yandex_client.return_value.add_tracks.assert_not_called()

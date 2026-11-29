@@ -78,7 +78,9 @@ def reconcile_uncertain_manual_match(operation_id):
         or operation.operation_type != LibraryTransferOperation.Type.MANUAL_MATCH
         or operation.item_id is None
     ):
-        raise TransferError("Автоматическая сверка доступна только для неопределённого ручного добавления трека.")
+        raise TransferError(
+            "Автоматическая сверка доступна только для неопределённого ручного добавления трека."
+        )
 
     result = operation.result if isinstance(operation.result, dict) else {}
     playlist_id = (
@@ -101,7 +103,9 @@ def reconcile_uncertain_manual_match(operation_id):
         None,
     )
     if candidate is None:
-        raise TransferError("Сохранённый вариант композиции не найден; автоматическая сверка остановлена.")
+        raise TransferError(
+            "Сохранённый вариант композиции не найден; автоматическая сверка остановлена."
+        )
 
     try:
         remote_identities = _fetch_provider_track_identities(
@@ -135,7 +139,9 @@ def reconcile_uncertain_manual_match(operation_id):
             .get(pk=operation_id)
         )
         if locked_operation.status != LibraryTransferOperation.Status.UNCERTAIN:
-            raise TransferError("Статус операции изменился во время сверки. Обновите карточку переноса.")
+            raise TransferError(
+                "Статус операции изменился во время сверки. Обновите карточку переноса."
+            )
         transfer = LibraryTransfer.objects.select_for_update().get(
             pk=locked_operation.transfer_id,
         )
@@ -153,7 +159,9 @@ def reconcile_uncertain_manual_match(operation_id):
                 or transfer.target_url
                 or candidate.get("playlist_url", "")
             )
-            transfer.save(update_fields=["provider_playlist_id", "target_url", "updated_at"])
+            transfer.save(
+                update_fields=["provider_playlist_id", "target_url", "updated_at"]
+            )
             _persist_selected_match(
                 profile=transfer.profile,
                 transfer_id=transfer.pk,
@@ -162,7 +170,9 @@ def reconcile_uncertain_manual_match(operation_id):
                 candidate_id=candidate_id,
             )
         else:
-            raise TransferError("Состояние композиции изменилось; автоматическая сверка остановлена.")
+            raise TransferError(
+                "Состояние композиции изменилось; автоматическая сверка остановлена."
+            )
 
         locked_operation.result = {
             **(locked_operation.result if isinstance(locked_operation.result, dict) else {}),
@@ -176,5 +186,8 @@ def reconcile_uncertain_manual_match(operation_id):
 
     return {
         "outcome": "confirmed_present",
-        "message": "Композиция найдена у провайдера. Локальная запись переноса восстановлена без повторного добавления.",
+        "message": (
+            "Композиция найдена у провайдера. Локальная запись переноса "
+            "восстановлена без повторного добавления."
+        ),
     }
