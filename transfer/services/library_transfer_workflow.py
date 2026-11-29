@@ -3,9 +3,11 @@
 from django.conf import settings
 
 from transfer.models import LibraryPlaylist
-from transfer.services import SoundCloudClient, SpotifyClient, TransferError
+from transfer.services.common import TransferError
 from transfer.services.credential_service import get_access_token, load_payload
 from transfer.services.library_transfer_creation import create_library_transfer
+from transfer.services.soundcloud_client import SoundCloudClient
+from transfer.services.spotify_client import SpotifyClient
 from transfer.services.yandex_music_client import YandexMusicClient
 
 
