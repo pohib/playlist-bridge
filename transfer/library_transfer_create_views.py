@@ -30,9 +30,10 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
             return redirect("library")
         return redirect("playlist_detail", playlist_id=playlist.pk)
 
+    target_label = dict(LibraryPlaylist.Provider.choices).get(target, target)
     messages.success(
         request,
-        f"Создан плейлист {dict(LibraryPlaylist.Provider.choices).get(target, target)}: найдено {len(matched)} из {review.total}. "
+        f"Создан плейлист {target_label}: найдено {len(matched)} из {review.total}. "
         f"Требуют ручного сопоставления: {len(unmatched)}.",
     )
     return redirect("transfer_review", transfer_id=review.pk)
