@@ -102,13 +102,13 @@ class LibraryTransferLauncherTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
 
-    def test_playlist_detail_no_longer_has_duplicate_transfer_form(self):
+    def test_playlist_detail_keeps_its_contextual_transfer_action(self):
         response = self.client.get(
             reverse("playlist_detail", kwargs={"playlist_id": self.playlist.pk}),
         )
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'id="playlist-transfer"')
-        self.assertNotContains(response, "Найти треки и перенести")
+        self.assertContains(response, 'id="playlist-transfer"')
+        self.assertContains(response, "Найти треки и перенести")
 
 
 class TransferStatusPresentationTests(TestCase):
