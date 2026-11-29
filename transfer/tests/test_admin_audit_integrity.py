@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from django.db import DatabaseError, connection
+from django.db import DatabaseError, connection, transaction
 from django.test import TestCase
 
 from transfer.models import AdminAuditEvent
@@ -27,13 +27,13 @@ class AdminAuditIntegrityTests(TestCase):
         self.assertTrue(AdminAuditEvent.objects.filter(pk=self.event.pk).exists())
 
     def test_queryset_update_is_blocked_by_database_guard(self):
-        with self.assertRaises(DatabaseError):
+        with self.assertRaises(DatabaseError), transaction.atomic():
             AdminAuditEvent.objects.filter(pk=self.event.pk).update(action="security.tampered")
         self.event.refresh_from_db()
         self.assertEqual(self.event.action, "security.test")
 
     def test_queryset_delete_is_blocked_by_database_guard(self):
-        with self.assertRaises(DatabaseError):
+        with self.assertRaises(DatabaseError), transaction.atomic():
             AdminAuditEvent.objects.filter(pk=self.event.pk).delete()
         self.assertTrue(AdminAuditEvent.objects.filter(pk=self.event.pk).exists())
 
@@ -42,7 +42,7 @@ class AdminAuditIntegrityTests(TestCase):
         with self.assertRaises(DatabaseError), connection.cursor() as cursor:
             cursor.execute(
                 f"UPDATE {table} SET action = %s WHERE id = %s",
-                ["security.tampered", str(self.event.pk)],
+                ["security.tampered", self.event.pk.hex],
             )
         self.event.refresh_from_db()
         self.assertEqual(self.event.action, "security.test")
@@ -52,6 +52,6 @@ class AdminAuditIntegrityTests(TestCase):
         with self.assertRaises(DatabaseError), connection.cursor() as cursor:
             cursor.execute(
                 f"DELETE FROM {table} WHERE id = %s",
-                [str(self.event.pk)],
+                [self.event.pk.hex],
             )
         self.assertTrue(AdminAuditEvent.objects.filter(pk=self.event.pk).exists())
