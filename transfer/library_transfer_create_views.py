@@ -55,6 +55,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         progress=0,
         total=track_count,
     )
+    enqueued = True
     try:
         run_library_transfer.delay(str(review.pk))
     except Exception:
@@ -65,13 +66,17 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         review.stage = "failed"
         review.error = "Не удалось поставить перенос в очередь. Попробуй ещё раз."
         review.save(update_fields=["status", "stage", "error"])
+        enqueued = False
 
     target_label = dict(LibraryPlaylist.Provider.choices).get(target, target)
-    messages.success(
-        request,
-        f"Перенос в {target_label} поставлен в очередь. "
-        f"Статус и обработка треков доступны на отдельной странице.",
-    )
+    if enqueued:
+        messages.success(
+            request,
+            f"Перенос в {target_label} поставлен в очередь. "
+            f"Статус и обработка треков доступны на отдельной странице.",
+        )
+    else:
+        messages.error(request, review.error)
     return redirect("transfer_review", transfer_id=review.pk)
 
 
