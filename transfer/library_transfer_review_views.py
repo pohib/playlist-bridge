@@ -1,4 +1,4 @@
-""""Review and finalize track matches for cross-provider library transfers."""
+"""Review and finalize track matches for cross-provider library transfers."""
 
 from django.contrib import messages
 from django.db.models import Count
@@ -187,4 +187,3 @@ def skip_transfer_item(request, transfer_id, item_id):
 
     messages.info(request, f"«{item.source_track.title}» пропущен.")
     return redirect("transfer_review", transfer_id=review.pk)
-"
