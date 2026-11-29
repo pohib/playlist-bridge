@@ -66,11 +66,14 @@ def transfer_review(request, transfer_id):
         row["status"]: row["total"]
         for row in review.items.values("status").annotate(total=Count("pk"))
     }
-    matched_count = status_counts.get("matched", 0)
+    matched_count = status_counts.get("matched", review.matched)
     pending_count = status_counts.get("pending", 0)
-    skipped_count = status_counts.get("skipped", 0)
+    skipped_count = status_counts.get("skipped", review.skipped)
     processed_count = matched_count + skipped_count
-    progress_percent = round(processed_count * 100 / review.total) if review.total else 100
+    if review.status in {review.Status.QUEUED, review.Status.RUNNING, review.Status.FAILED}:
+        progress_percent = review.progress
+    else:
+        progress_percent = round(processed_count * 100 / review.total) if review.total else 100
     return render(request, "transfer/transfer_review.html", {
         "transfer": review,
         "items": items,
@@ -80,6 +83,15 @@ def transfer_review(request, transfer_id):
         "skipped_count": skipped_count,
         "processed_count": processed_count,
         "progress_percent": progress_percent,
+        "stage_labels": {
+            "queued": "Ожидает запуска",
+            "preparing": "Подготовка подключения",
+            "matching": "Поиск совпадений",
+            "publishing": "Создание плейлиста и добавление треков",
+            "review": "Ожидает ручной проверки",
+            "completed": "Завершено",
+            "failed": "Ошибка",
+        },
     })
 
 
