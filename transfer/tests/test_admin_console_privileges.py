@@ -25,6 +25,59 @@ class AdminConsolePrivilegeTests(TestCase):
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(reverse("admin_console_privileges")).status_code, 403)
 
+    def test_privilege_list_filters_by_query_role_and_active_state(self):
+        inactive_staff = self.user_model.objects.create_user(
+            username="inactive-operator", email="inactive@example.test",
+            password="inactive-password", is_staff=True, is_active=False,
+        )
+        matching_user = self.user_model.objects.create_user(
+            username="search-target", email="target@example.test",
+            password="target-password",
+        )
+        response = self.client.get(
+            reverse("admin_console_privileges"),
+            {"q": "target", "role": "user", "active": "active"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [account.pk for account in response.context["page"].object_list],
+            [matching_user.pk],
+        )
+        self.assertEqual(response.context["page"].paginator.count, 1)
+        self.assertEqual(response.context["query"], "target")
+        self.assertEqual(response.context["role"], "user")
+        self.assertEqual(response.context["active"], "active")
+        self.assertNotIn(inactive_staff.pk, [
+            account.pk for account in response.context["page"].object_list
+        ])
+
+    def test_privilege_list_ignores_invalid_filter_values(self):
+        ordinary = self.user_model.objects.create_user(
+            username="filter-ordinary", password="ordinary-password",
+        )
+        response = self.client.get(
+            reverse("admin_console_privileges"),
+            {"role": "execute-arbitrary", "active": "unknown"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["role"], "all")
+        self.assertEqual(response.context["active"], "all")
+        self.assertIn(ordinary, response.context["page"].object_list)
+
+    def test_privilege_list_preserves_filters_in_pagination(self):
+        for index in range(30):
+            self.user_model.objects.create_user(
+                username=f"filtered-user-{index:02d}", password="test-password",
+            )
+        response = self.client.get(
+            reverse("admin_console_privileges"),
+            {"role": "user", "active": "active", "page": "2"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].number, 2)
+        self.assertIn("role=user", response.context["pagination_query"])
+        self.assertIn("active=active", response.context["pagination_query"])
+
     def test_regular_user_can_be_promoted_to_staff(self):
         ordinary = self.user_model.objects.create_user(username="ordinary-user", password="ordinary-password")
         response = self.client.post(reverse("admin_console_update_privilege", args=[ordinary.pk]), {

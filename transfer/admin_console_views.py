@@ -1901,10 +1901,49 @@ def console_privileges(request):
     if not request.user.is_superuser:
         raise PermissionDenied
     user_model = get_user_model()
-    accounts = user_model.objects.all().order_by("-is_superuser", "-is_staff", "username")
+    accounts = user_model.objects.all()
+    query = (request.GET.get("q") or "").strip()[:100]
+    role = (request.GET.get("role") or "all").strip()
+    active = (request.GET.get("active") or "all").strip()
+    if query:
+        accounts = accounts.filter(
+            Q(username__icontains=query) | Q(email__icontains=query)
+        )
+    if role == "superuser":
+        accounts = accounts.filter(is_superuser=True)
+    elif role == "staff":
+        accounts = accounts.filter(is_staff=True, is_superuser=False)
+    elif role == "user":
+        accounts = accounts.filter(is_staff=False, is_superuser=False)
+    else:
+        role = "all"
+    if active == "active":
+        accounts = accounts.filter(is_active=True)
+    elif active == "inactive":
+        accounts = accounts.filter(is_active=False)
+    else:
+        active = "all"
+    accounts = accounts.order_by("-is_superuser", "-is_staff", "username")
     page = Paginator(accounts, 25).get_page(request.GET.get("page"))
+    pagination_params = request.GET.copy()
+    pagination_params.pop("page", None)
     return render(request, "transfer/admin_console/privileges.html", {
         "page": page,
+        "query": query,
+        "role": role,
+        "active": active,
+        "pagination_query": pagination_params.urlencode(),
+        "role_filters": (
+            ("all", "Все роли"),
+            ("superuser", "Главные администраторы"),
+            ("staff", "Сотрудники"),
+            ("user", "Обычные пользователи"),
+        ),
+        "active_filters": (
+            ("all", "Любой статус"),
+            ("active", "Активные"),
+            ("inactive", "Отключённые"),
+        ),
         "active_superuser_count": user_model.objects.filter(
             is_superuser=True, is_active=True
         ).count(),
