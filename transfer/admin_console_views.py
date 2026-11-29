@@ -27,6 +27,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from .services.common import TransferError
 from .models import (
     AdminAuditEvent,
     LibraryPlaylist,
@@ -1568,7 +1569,7 @@ def console_verify_library_operation_reconciliation(request, transfer_id, operat
 
     try:
         result = reconcile_uncertain_manual_match(operation.pk)
-    except Exception as exc:
+    except TransferError as exc:
         result = {
             "outcome": "inconclusive",
             "message": _safe_admin_error(str(exc)) or "Не удалось завершить сверку.",

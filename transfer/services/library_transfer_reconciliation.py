@@ -112,7 +112,7 @@ def reconcile_uncertain_manual_match(operation_id):
             operation.transfer,
             str(playlist_id),
         )
-    except Exception as exc:
+    except TransferError as exc:
         raise TransferError(
             "Не удалось получить полный доступный снимок плейлиста у провайдера. "
             "Результат оставлен неопределённым."
