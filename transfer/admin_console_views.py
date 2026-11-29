@@ -1109,6 +1109,16 @@ def console_jobs(request):
             )
         else:
             library_status = ""
+        valid_library_providers = {
+            value for value, _label in LibraryPlaylist.Provider.choices
+        }
+        library_provider = (request.GET.get("library_provider") or "").strip()
+        if library_provider in valid_library_providers:
+            library_transfers_query = library_transfers_query.filter(
+                target_provider=library_provider
+            )
+        else:
+            library_provider = ""
         library_attention = (request.GET.get("library_attention") or "").strip()
         if library_attention == "stale":
             library_transfers_query = library_transfers_query.filter(
@@ -1185,6 +1195,8 @@ def console_jobs(request):
         "library_transfers": library_transfers,
         "library_statuses": LibraryTransfer.Status.choices,
         "library_status": library_status,
+        "library_provider": library_provider,
+        "library_providers": LibraryPlaylist.Provider.choices,
         "library_attention": library_attention,
         "library_query": library_query,
         "oldest_library_queued": oldest_library_queued,
