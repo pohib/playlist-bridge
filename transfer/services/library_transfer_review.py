@@ -156,6 +156,10 @@ def select_transfer_candidate(
                 operation_key=operation_key,
                 operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
                 status=LibraryTransferOperation.Status.IN_PROGRESS,
+                result={
+                    "candidate_id": candidate_id,
+                    "stage": "intent_recorded",
+                },
             )
             operation_result = {}
             execute_provider = True
@@ -192,10 +196,13 @@ def select_transfer_candidate(
                 "Повторная отправка заблокирована до сверки."
             ) from exc
 
+        operation.refresh_from_db()
         operation_result = {
+            **operation.result,
             "candidate_id": candidate_id,
             "playlist_id": str(playlist_id),
             "target_url": target_url,
+            "stage": "provider_confirmed",
         }
         LibraryTransferOperation.objects.filter(pk=operation.pk).update(
             status=LibraryTransferOperation.Status.SUCCEEDED,
