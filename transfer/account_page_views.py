@@ -1,6 +1,7 @@
 """Account, connections, transfer history and pop-out player pages."""
 
 from django.conf import settings
+from django.db.models import F
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
@@ -45,7 +46,7 @@ def transfers(request):
         "playlists": LibraryPlaylist.objects.filter(profile=profile),
         "library_transfers": LibraryTransfer.objects.filter(profile=profile).select_related(
             "source_playlist", "target_playlist"
-        )[:50],
+        ).annotate(pending_count=F("total") - F("matched") - F("skipped"))[:50],
     })
 
 
