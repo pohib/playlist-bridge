@@ -39,6 +39,7 @@ class UrlContractTests(TestCase):
             "library_upload_soundcloud_track",
             "library_import_soundcloud_library",
             "library_transfer_playlist",
+            "library_transfer_from_library",
             "transfer_review",
             "open_transfer_target",
             "open_transfer_candidate",
@@ -75,6 +76,7 @@ class UrlContractTests(TestCase):
 
     def test_critical_routes_keep_their_paths(self):
         self.assertEqual(reverse("library"), "/library/")
+        self.assertEqual(reverse("library_transfer_from_library"), "/library/transfer/")
         self.assertEqual(reverse("library_import_vk"), "/library/import/vk/")
         self.assertEqual(reverse("library_import_spotify_playlist"), "/library/import/spotify/playlist/")
         self.assertEqual(reverse("library_import_soundcloud_playlist"), "/library/import/soundcloud/playlist/")
