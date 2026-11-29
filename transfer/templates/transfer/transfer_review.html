@@ -21,7 +21,7 @@
   <div class="transfer-stage-copy" id="transfer-stage-copy">
     {% if transfer.status == 'queued' or transfer.status == 'running' %}
       <strong>{% if transfer.status == 'queued' %}В очереди{% else %}{% if transfer.stage == 'matching' %}Поиск совпадений{% elif transfer.stage == 'publishing' %}Создание целевого плейлиста{% elif transfer.stage == 'preparing' %}Подготовка подключения{% else %}Выполнение задачи{% endif %}{% endif %}</strong>
-      <span>{% if transfer.stage == 'matching' %}{{ transfer.stage_detail|default:"Ищем совпадения по композициям." }} Страница автоматически обновляется каждые 3 секунды.{% elif transfer.stage == 'publishing' %}{{ transfer.stage_detail|default:"Подготавливаем плейлист в целевом сервисе и отправляем найденные треки." }} Статус сохранён на сервере.{% else %}{{ transfer.stage_detail|default:"Задача выполняется в фоне." }} Статус сохранён на сервере и обновится автоматически.{% endif %}</span>
+      <span>{% if transfer.stage == 'matching' %}{{ transfer.stage_detail|default:"Ищем совпадения по композициям." }} Данные поступают в реальном времени без перезагрузки страницы.{% elif transfer.stage == 'publishing' %}{{ transfer.stage_detail|default:"Подготавливаем плейлист в целевом сервисе и отправляем найденные треки." }} Статус сохранён на сервере.{% else %}{{ transfer.stage_detail|default:"Задача выполняется в фоне." }} Статус сохранён на сервере и обновится автоматически.{% endif %}</span>
     {% elif transfer.status == 'failed' %}
       <strong>Перенос остановлен с ошибкой</strong>
       <span>{{ transfer.error|default:"Подробности недоступны." }}</span>
@@ -48,7 +48,7 @@
     <span class="count-chip">{{ transfer.total }} всего</span>
   </div>
   {% if transfer.status == 'queued' or transfer.status == 'running' %}
-    <div class="transfer-running-empty"><span class="transfer-running-spinner" aria-hidden="true"></span><strong>Обрабатываем {{ transfer.total }} композиций</strong><p>Поиск и добавление выполняются на сервере. Можно оставить эту страницу открытой — она обновится автоматически.</p></div>
+    <div class="transfer-running-empty"><span class="transfer-running-spinner" aria-hidden="true"></span><strong>Обрабатываем {{ transfer.total }} композиций</strong><p>Поиск и добавление выполняются на сервере. Можно оставить эту страницу открытой — статус обновляется без перезагрузки страницы.</p></div>
   {% elif transfer.status == 'failed' %}
     <div class="transfer-failed-panel"><strong>Что произошло?</strong><p>{{ transfer.error|default:"Не удалось завершить перенос." }}</p><p>Если целевой плейлист уже появился в сервисе, проверь его содержимое перед повторным запуском, чтобы избежать дублей.</p></div>
   {% else %}
@@ -145,19 +145,26 @@
         stopped = true;
         updateText(pageTitle, data.status === "failed" ? "Перенос не выполнен" : data.status === "completed" ? "Перенос завершён" : "Проверка переноса");
         panel.dataset.transferStatus = data.status;
-        if (data.status === "review") {
-          updateText(heading, "Нужно разобрать оставшиеся треки");
-          const listPanel = document.querySelector(".transfer-review-list-panel");
-          if (listPanel) {
-            const notice = document.createElement("div");
-            notice.className = "transfer-live-finished";
-            notice.textContent = "Автоматический этап завершён. Обнови список композиций кнопкой «Открыть ручное сопоставление» — текущий статус уже сохранён.";
-            const link = document.createElement("a");
-            link.className = "secondary-button";
-            link.href = window.location.href;
-            link.textContent = "Открыть ручное сопоставление";
-            notice.append(" ", link);
-            listPanel.replaceChildren(notice);
+        if (data.status === "review" || data.status === "completed" || data.status === "failed") {
+          try {
+            const pageResponse = await fetch(window.location.href, {
+              headers: {"Accept": "text/html"},
+              credentials: "same-origin",
+              cache: "no-store"
+            });
+            if (pageResponse.ok) {
+              const markup = await pageResponse.text();
+              const parsed = new DOMParser().parseFromString(markup, "text/html");
+              const nextStatus = parsed.querySelector("#live-transfer-status");
+              const nextList = parsed.querySelector(".transfer-review-list-panel");
+              const nextTitle = parsed.querySelector("#transfer-page-title");
+              const currentList = document.querySelector(".transfer-review-list-panel");
+              if (nextStatus) panel.replaceWith(nextStatus);
+              if (nextList && currentList) currentList.replaceWith(nextList);
+              if (nextTitle && pageTitle) pageTitle.replaceWith(nextTitle);
+            }
+          } catch (error) {
+            updateText(heading, data.status === "review" ? "Нужно разобрать оставшиеся треки" : "Перенос завершён");
           }
         }
       }
