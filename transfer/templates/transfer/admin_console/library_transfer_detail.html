@@ -65,6 +65,25 @@
     <span class="admin-tag">{{ transfer_operation_count }} всего</span>
   </div>
   <p class="admin-muted">Журнал не показывает payload, токены и полные внешние ID. Для диагностики отображаются этап операции и последние четыре символа контрольного идентификатора. Неопределённые операции заблокированы от автоматического повтора, пока результат не будет сверен.</p>
+  <form class="admin-filter admin-filter-wrap" method="get">
+    {% if item_status %}<input type="hidden" name="status" value="{{ item_status }}">{% endif %}
+    {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+    <label>Статус операции
+      <select name="operation_status">
+        <option value="">Все статусы</option>
+        {% for value,label in operation_statuses %}<option value="{{ value }}" {% if operation_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Тип операции
+      <select name="operation_type">
+        <option value="">Все типы</option>
+        {% for value,label in operation_types %}<option value="{{ value }}" {% if operation_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">Фильтровать операции</button>
+    {% if operation_status or operation_type %}<a href="{% url 'admin_console_library_transfer_detail' transfer.id %}{% if item_status or query %}?{% if item_status %}status={{ item_status|urlencode }}{% endif %}{% if item_status and query %}&{% endif %}{% if query %}q={{ query|urlencode }}{% endif %}{% endif %}">Сбросить операции</a>{% endif %}
+  </form>
+  <p class="admin-muted">Показано {{ transfer_operations|length }} из {{ filtered_operation_count }} операций по фильтру; всего в журнале {{ transfer_operation_count }}.</p>
   <ol class="admin-transfer-operation-list">
     {% for operation in transfer_operations %}
     <li class="admin-transfer-operation {% if operation.status == 'uncertain' %}is-uncertain{% elif operation.status == 'succeeded' %}is-succeeded{% endif %}">
@@ -80,7 +99,7 @@
     <li class="admin-empty">Внешние операции ещё не запускались.</li>
     {% endfor %}
   </ol>
-  {% if transfer_operation_count > 30 %}<p class="admin-muted">Показаны последние 30 операций.</p>{% endif %}
+  {% if filtered_operation_count > 30 %}<p class="admin-muted">Показаны последние 30 операций из отфильтрованного списка.</p>{% endif %}
 </section>
 <form class="admin-filter admin-filter-wrap" method="get">
   <label>Статус трека

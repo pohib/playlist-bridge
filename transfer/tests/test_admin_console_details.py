@@ -490,6 +490,84 @@ class AdminConsoleDetailTests(TestCase):
         self.assertNotContains(response, "must-not-be-rendered")
         self.assertNotContains(response, "private-provider-id-9876")
 
+    def test_library_transfer_detail_filters_operations_by_status_and_type(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        item = LibraryTransferItem.objects.create(
+            transfer=transfer,
+            source_track=self.playlist.tracks.get(),
+            position=1,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            item=item,
+            operation_key=f"manual-match:{item.pk}",
+            operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={"stage": "provider_mutation_pending"},
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={"stage": "provider_confirmed"},
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk]),
+            {
+                "operation_status": LibraryTransferOperation.Status.UNCERTAIN,
+                "operation_type": LibraryTransferOperation.Type.MANUAL_MATCH,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["transfer_operation_count"], 2)
+        self.assertEqual(response.context["filtered_operation_count"], 1)
+        self.assertEqual(len(response.context["transfer_operations"]), 1)
+        self.assertEqual(
+            response.context["transfer_operations"][0].operation_type,
+            LibraryTransferOperation.Type.MANUAL_MATCH,
+        )
+        self.assertContains(response, "Ручное добавление трека")
+        self.assertNotContains(response, "Первичная публикация")
+
+    def test_library_transfer_detail_ignores_invalid_operation_filters(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={"stage": "provider_confirmed"},
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk]),
+            {"operation_status": "execute-arbitrary", "operation_type": "unknown"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["operation_status"], "")
+        self.assertEqual(response.context["operation_type"], "")
+        self.assertEqual(response.context["filtered_operation_count"], 1)
+
     def test_library_transfer_detail_reports_age_of_running_activity(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile,

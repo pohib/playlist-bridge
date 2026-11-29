@@ -33,6 +33,7 @@ from .models import (
     LibraryProfile,
     LibraryTransfer,
     LibraryTransferItem,
+    LibraryTransferOperation,
     ProviderIntegrationEvent,
     TransferJob,
     UserAccountBan,
@@ -1270,8 +1271,26 @@ def console_library_transfer_detail(request, transfer_id):
     )
     transfer_events.reverse()
     transfer_operation_count = transfer.operations.count()
+    operations = transfer.operations.select_related("item__source_track")
+    operation_status = (request.GET.get("operation_status") or "").strip()
+    valid_operation_statuses = {
+        value for value, _label in LibraryTransferOperation.Status.choices
+    }
+    if operation_status in valid_operation_statuses:
+        operations = operations.filter(status=operation_status)
+    else:
+        operation_status = ""
+    operation_type = (request.GET.get("operation_type") or "").strip()
+    valid_operation_types = {
+        value for value, _label in LibraryTransferOperation.Type.choices
+    }
+    if operation_type in valid_operation_types:
+        operations = operations.filter(operation_type=operation_type)
+    else:
+        operation_type = ""
+    filtered_operation_count = operations.count()
     transfer_operations = list(
-        transfer.operations.select_related("item__source_track").order_by("-created_at", "-pk")[:30]
+        operations.order_by("-created_at", "-pk")[:30]
     )
     operation_stage_labels = {
         "intent_recorded": "Намерение сохранено",
@@ -1317,6 +1336,11 @@ def console_library_transfer_detail(request, transfer_id):
         "transfer_event_count": transfer_event_count,
         "transfer_operations": transfer_operations,
         "transfer_operation_count": transfer_operation_count,
+        "filtered_operation_count": filtered_operation_count,
+        "operation_status": operation_status,
+        "operation_statuses": LibraryTransferOperation.Status.choices,
+        "operation_type": operation_type,
+        "operation_types": LibraryTransferOperation.Type.choices,
         "item_status": item_status,
         "item_statuses": LibraryTransferItem.Status.choices,
         "query": query,
