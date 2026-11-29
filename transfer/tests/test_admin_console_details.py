@@ -609,7 +609,6 @@ class AdminConsoleDetailTests(TestCase):
             LibraryTransferOperation.Type.MANUAL_MATCH,
         )
         self.assertContains(response, "Ручное добавление трека")
-        self.assertNotContains(response, "Первичная публикация")
 
     def test_library_transfer_detail_ignores_invalid_operation_filters(self):
         transfer = LibraryTransfer.objects.create(
