@@ -100,6 +100,7 @@ urlpatterns = [
     path("library/import/yandex-music/library/", library_yandex_music_import_views.import_yandex_music_library, name="library_import_yandex_music_library"),
     path("library/import/yandex-music/select/", library_yandex_music_import_views.select_yandex_music_playlists, name="yandex_music_playlist_selection"),
     path("library/import/yandex-music/selected/", library_yandex_music_import_views.import_selected_yandex_music_playlists, name="library_import_selected_yandex_music_playlists"),
+    path("library/transfer/", library_transfer_create_views.transfer_library_playlist_from_library, name="library_transfer_from_library"),
     path("library/playlists/<uuid:playlist_id>/transfer/", library_transfer_create_views.transfer_library_playlist, name="library_transfer_playlist"),
     path("transfers/<uuid:transfer_id>/review/", library_transfer_review_views.transfer_review, name="transfer_review"),
     path("transfers/<uuid:transfer_id>/open/", library_transfer_review_views.open_transfer_target, name="open_transfer_target"),
