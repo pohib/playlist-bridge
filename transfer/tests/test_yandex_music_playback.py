@@ -88,6 +88,47 @@ class YandexMusicPlaybackViewTests(TestCase):
 
 
 class YandexMusicAudioResolutionTests(TestCase):
+    @patch("yandex_music.utils.difference.Difference")
+    def test_add_tracks_uses_revision_aware_batches_of_one_hundred(self, difference):
+        client = Mock()
+        client.users_playlists.side_effect = [
+            Mock(revision=10), Mock(revision=11), Mock(revision=12),
+        ]
+        adapter = YandexMusicClient.__new__(YandexMusicClient)
+        adapter.client = client
+        adapter.account_uid = "123"
+
+        tracks = [
+            {"id": str(index + 1), "album_id": "99"}
+            for index in range(205)
+        ]
+        added = adapter.add_tracks("456", tracks)
+
+        self.assertEqual(added, 205)
+        self.assertEqual(client.users_playlists.call_count, 3)
+        self.assertEqual(client.users_playlists_change.call_count, 3)
+        self.assertEqual(
+            [call.args[0] for call in difference.return_value.add_insert.call_args_list],
+            [0, 100, 200],
+        )
+        self.assertEqual(
+            [len(call.args[1]) for call in difference.return_value.add_insert.call_args_list],
+            [100, 100, 5],
+        )
+        self.assertEqual(
+            [call.kwargs["revision"] for call in client.users_playlists_change.call_args_list],
+            [10, 11, 12],
+        )
+
+    def test_add_tracks_rejects_malformed_provider_identifiers(self):
+        adapter = YandexMusicClient.__new__(YandexMusicClient)
+        adapter.client = Mock()
+        adapter.account_uid = "123"
+
+        with self.assertRaises(TransferError):
+            adapter.add_tracks("456", [{"id": "not-an-id", "album_id": "99"}])
+        adapter.client.users_playlists.assert_not_called()
+
     @patch("requests.get")
     def test_uses_full_mp3_variant_and_forwards_range(self, get):
         preview = Mock(codec="mp3", preview=True, bitrate_in_kbps=320)

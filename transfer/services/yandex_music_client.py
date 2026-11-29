@@ -205,13 +205,47 @@ class YandexMusicClient:
         except Exception as exc:
             raise TransferError("Не удалось создать плейлист в Яндекс Музыке.") from exc
 
-    def add_track(self, playlist_id, track_id, album_id, position):
+    def add_tracks(self, playlist_id, tracks, *, start_position=0):
+        """Insert tracks in bounded revision-aware batches, preserving their order."""
+        normalized = []
+        for track in tracks:
+            track_id = str((track or {}).get("id", ""))
+            album_id = str((track or {}).get("album_id", ""))
+            if not track_id.isdigit() or not album_id.isdigit():
+                raise TransferError("Яндекс Музыка вернула некорректный идентификатор композиции.")
+            normalized.append({"id": track_id, "album_id": album_id})
+
+        if not normalized:
+            return 0
+
         try:
-            playlist = self.client.users_playlists(playlist_id, user_id=self.account_uid)
-            revision = self._value(playlist, "revision", 1) or 1
-            self.client.users_playlists_insert_track(
-                playlist_id, track_id, album_id, at=max(0, int(position)),
-                revision=revision, user_id=self.account_uid,
-            )
+            from yandex_music.utils.difference import Difference
+
+            batch_size = 100
+            for offset in range(0, len(normalized), batch_size):
+                playlist = self.client.users_playlists(
+                    playlist_id, user_id=self.account_uid,
+                )
+                revision = self._value(playlist, "revision", 1) or 1
+                batch = normalized[offset:offset + batch_size]
+                diff = Difference().add_insert(
+                    max(0, int(start_position)) + offset, batch,
+                ).to_json()
+                self.client.users_playlists_change(
+                    playlist_id, diff, revision=revision,
+                    user_id=self.account_uid,
+                )
+        except TransferError:
+            raise
         except Exception as exc:
-            raise TransferError("Не удалось добавить композицию в плейлист Яндекс Музыки.") from exc
+            raise TransferError(
+                "Не удалось добавить композиции в плейлист Яндекс Музыки."
+            ) from exc
+        return len(normalized)
+
+    def add_track(self, playlist_id, track_id, album_id, position):
+        return self.add_tracks(
+            playlist_id,
+            [{"id": track_id, "album_id": album_id}],
+            start_position=position,
+        )

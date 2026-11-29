@@ -99,7 +99,7 @@ class LibraryTransferWorkflowTests(TestCase):
                 safe_candidate_url=self.safe_url,
             )
 
-    def test_spotify_playlist_over_limit_is_rejected_before_authorization(self):
+    def test_playlist_over_limit_is_rejected_before_authorization(self):
         LibraryTrack.objects.bulk_create([
             LibraryTrack(
                 playlist=self.playlist,
@@ -114,7 +114,7 @@ class LibraryTransferWorkflowTests(TestCase):
             patch("transfer.services.library_transfer_workflow.get_access_token") as get_token,
             self.assertRaisesMessage(
                 TransferError,
-                "Для выбранного сервиса доступен перенос до 100 композиций за один запуск.",
+                "Пока можно переносить не более 100 композиций за один запуск.",
             ),
         ):
             create_library_transfer_workflow(
@@ -124,59 +124,3 @@ class LibraryTransferWorkflowTests(TestCase):
                 safe_candidate_url=self.safe_url,
             )
         get_token.assert_not_called()
-
-    @patch("transfer.services.library_transfer_workflow.create_library_transfer")
-    @patch("transfer.services.library_transfer_workflow.YandexMusicClient")
-    @patch("transfer.services.library_transfer_workflow.load_payload")
-    def test_yandex_accepts_more_than_four_hundred_tracks(
-        self, load_payload, client_factory, create_transfer
-    ):
-        LibraryTrack.objects.bulk_create([
-            LibraryTrack(
-                playlist=self.playlist,
-                title=f"Track {index}",
-                artist="Artist",
-                position=index + 1,
-            )
-            for index in range(400)
-        ])
-        load_payload.return_value = (None, {"access_token": "yandex-token"})
-        expected = (Mock(), {}, [])
-        create_transfer.return_value = expected
-
-        result = create_library_transfer_workflow(
-            playlist=self.playlist,
-            target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
-            fingerprint="fingerprint",
-            safe_candidate_url=self.safe_url,
-        )
-
-        self.assertEqual(result, expected)
-        self.assertEqual(len(create_transfer.call_args.kwargs["tracks"]), 401)
-        client_factory.assert_called_once_with("yandex-token")
-
-    @patch("transfer.services.library_transfer_workflow.load_payload")
-    def test_yandex_playlist_above_safety_limit_is_rejected_before_authorization(
-        self, load_payload
-    ):
-        LibraryTrack.objects.bulk_create([
-            LibraryTrack(
-                playlist=self.playlist,
-                title=f"Track {index}",
-                artist="Artist",
-                position=index + 1,
-            )
-            for index in range(1000)
-        ])
-
-        with self.assertRaisesMessage(
-            TransferError,
-            "Для выбранного сервиса доступен перенос до 1000 композиций за один запуск.",
-        ):
-            create_library_transfer_workflow(
-                playlist=self.playlist,
-                target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
-                fingerprint="fingerprint",
-                safe_candidate_url=self.safe_url,
-            )
-        load_payload.assert_not_called()

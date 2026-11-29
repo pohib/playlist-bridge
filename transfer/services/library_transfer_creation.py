@@ -79,8 +79,13 @@ def create_library_transfer(
         if target_ids:
             created = client.create_playlist(playlist.title)
             target_id, target_url = str(created["id"]), created["url"]
-            for position, candidate in enumerate(target_ids):
-                client.add_track(target_id, candidate["id"], candidate["album_id"], position)
+            client.add_tracks(
+                target_id,
+                [
+                    {"id": candidate["id"], "album_id": candidate["album_id"]}
+                    for candidate in target_ids
+                ],
+            )
     else:
         raise TransferError("Неизвестный целевой музыкальный сервис.")
 

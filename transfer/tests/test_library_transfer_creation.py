@@ -107,6 +107,41 @@ class LibraryTransferCreationServiceTests(TestCase):
         self.assertEqual(review.items.get().status, LibraryTransferItem.Status.PENDING)
         client.create_playlist.assert_not_called()
 
+    def test_yandex_transfer_persists_matches_after_batch_insert(self):
+        client = Mock()
+        client.search_tracks.return_value = [{
+            "id": "9001",
+            "album_id": "8001",
+            "title": "Matched track",
+            "artists": ["Artist"],
+            "duration_ms": 180000,
+            "url": "https://music.yandex.ru/album/8001/track/9001",
+        }]
+        client.create_playlist.return_value = {"id": "123", "url": "https://music.yandex.ru/users/1/playlists/123"}
+
+        from unittest.mock import patch
+
+        with patch(
+            "transfer.services.library_transfer_matching.score_candidate",
+            return_value=0.99,
+        ):
+            review, matched, unmatched = create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+                tracks=[self.first],
+                client=client,
+                token=None,
+                safe_candidate_url=self.safe_url,
+            )
+
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(unmatched, [])
+        self.assertEqual(review.status, LibraryTransfer.Status.COMPLETED)
+        client.add_tracks.assert_called_once_with(
+            "123", [{"id": "9001", "album_id": "8001"}],
+        )
+        client.add_track.assert_not_called()
+
     def test_unknown_provider_is_rejected_without_persistence(self):
         before = LibraryPlaylist.objects.count()
 
