@@ -4,12 +4,18 @@ import logging
 import uuid
 
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
 from .library_support import _profile
-from .models import LibraryPlaylist, LibraryTransfer, LibraryTransferEvent
+from .models import (
+    LibraryPlaylist,
+    LibraryTransfer,
+    LibraryTransferEvent,
+    LibraryTransferOperation,
+)
 from .services.library_transfer_events import record_library_transfer_event
 from .tasks import run_library_transfer
 
@@ -46,30 +52,65 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
             return redirect("library")
         return redirect("playlist_detail", playlist_id=playlist.pk)
 
-    review = LibraryTransfer.objects.create(
-        profile=playlist.profile,
-        source_playlist=playlist,
-        target_provider=target,
-        provider_playlist_id="",
-        status=LibraryTransfer.Status.QUEUED,
-        stage="queued",
-        stage_detail="Ожидает свободного обработчика",
-        progress=0,
-        total=track_count,
-    )
-    record_library_transfer_event(
-        transfer=review,
-        event_type=LibraryTransferEvent.Type.QUEUED,
-        to_status=LibraryTransfer.Status.QUEUED,
-        stage="queued",
-    )
+    with transaction.atomic():
+        locked_playlist = LibraryPlaylist.objects.select_for_update().get(
+            pk=playlist.pk,
+            profile=playlist.profile,
+        )
+        existing = LibraryTransfer.objects.filter(
+            profile=locked_playlist.profile,
+            source_playlist=locked_playlist,
+            target_provider=target,
+            status__in=[LibraryTransfer.Status.QUEUED, LibraryTransfer.Status.RUNNING],
+        ).order_by("-created_at").first()
+        if existing:
+            messages.info(
+                request,
+                "Перенос этого плейлиста в выбранный сервис уже выполняется. "
+                "Открой существующую задачу, чтобы не создать дубликат.",
+            )
+            return redirect("transfer_review", transfer_id=existing.pk)
+
+        uncertain = LibraryTransfer.objects.filter(
+            profile=locked_playlist.profile,
+            source_playlist=locked_playlist,
+            target_provider=target,
+            operations__status__in=[
+                LibraryTransferOperation.Status.IN_PROGRESS,
+                LibraryTransferOperation.Status.UNCERTAIN,
+            ],
+        ).distinct().order_by("-created_at").first()
+        if uncertain:
+            messages.error(
+                request,
+                "Предыдущая внешняя операция могла выполниться, но её результат не подтверждён. "
+                "Повторный перенос заблокирован до сверки в админке.",
+            )
+            return redirect("transfer_review", transfer_id=uncertain.pk)
+
+        review = LibraryTransfer.objects.create(
+            profile=locked_playlist.profile,
+            source_playlist=locked_playlist,
+            target_provider=target,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED,
+            stage="queued",
+            stage_detail="Ожидает свободного обработчика",
+            progress=0,
+            total=track_count,
+        )
+        record_library_transfer_event(
+            transfer=review,
+            event_type=LibraryTransferEvent.Type.QUEUED,
+            to_status=LibraryTransfer.Status.QUEUED,
+            stage="queued",
+        )
+
     enqueued = True
     try:
         run_library_transfer.delay(str(review.pk))
     except Exception:
-        logger.exception(
-            "Could not enqueue library transfer id=%s", review.pk
-        )
+        logger.exception("Could not enqueue library transfer id=%s", review.pk)
         review.status = LibraryTransfer.Status.FAILED
         review.stage = "failed"
         review.stage_detail = "Не удалось запустить фоновую задачу"
