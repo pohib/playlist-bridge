@@ -6,6 +6,7 @@ from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
+from .models import LibraryTransfer
 from .library_support import (
     _profile,
     _safe_candidate_url,
