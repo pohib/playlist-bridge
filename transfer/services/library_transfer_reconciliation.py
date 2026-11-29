@@ -14,7 +14,7 @@ from .yandex_music_client import YandexMusicClient
 
 def _fetch_provider_track_identities(transfer, playlist_id):
     fingerprint = transfer.profile.session_fingerprint
-    if transfer.target_provider == LibraryTransfer.TargetProvider.SPOTIFY:
+    if transfer.target_provider == LibraryPlaylist.Provider.SPOTIFY:
         client = SpotifyClient(
             settings.SPOTIFY_CLIENT_ID,
             settings.SPOTIFY_CLIENT_SECRET,
@@ -29,7 +29,7 @@ def _fetch_provider_track_identities(transfer, playlist_id):
                 identities.add(str(track["id"]))
         return identities
 
-    if transfer.target_provider == LibraryTransfer.TargetProvider.SOUNDCLOUD:
+    if transfer.target_provider == LibraryPlaylist.Provider.SOUNDCLOUD:
         client = SoundCloudClient(
             settings.SOUNDCLOUD_CLIENT_ID,
             settings.SOUNDCLOUD_CLIENT_SECRET,
@@ -43,7 +43,7 @@ def _fetch_provider_track_identities(transfer, playlist_id):
             if isinstance(track, dict) and track.get("id") is not None
         }
 
-    if transfer.target_provider == LibraryTransfer.TargetProvider.YANDEX_MUSIC:
+    if transfer.target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
         _credential, payload = load_payload(fingerprint, "yandex_music")
         client = YandexMusicClient(payload["access_token"])
         playlist = client.get_playlist(None, playlist_id)
@@ -114,7 +114,7 @@ def reconcile_uncertain_manual_match(operation_id):
             "Результат оставлен неопределённым."
         ) from exc
 
-    if operation.transfer.target_provider == LibraryTransfer.TargetProvider.YANDEX_MUSIC:
+    if operation.transfer.target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
         expected_identity = (candidate_id, str(candidate.get("album_id") or ""))
     else:
         expected_identity = candidate_id
