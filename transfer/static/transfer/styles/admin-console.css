@@ -695,3 +695,49 @@
     grid-column: 2;
   }
 }
+
+
+.admin-transfer-operation-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-transfer-operation {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  background: var(--admin-surface-muted);
+}
+
+.admin-transfer-operation > div {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-transfer-operation > div > span,
+.admin-transfer-operation small {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.admin-transfer-operation time {
+  flex: 0 0 auto;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.admin-transfer-operation.is-uncertain {
+  border-color: var(--admin-warning-border);
+  background: var(--admin-warning-soft);
+}
+
+.admin-transfer-operation.is-succeeded {
+  border-color: var(--admin-success-border);
+}
