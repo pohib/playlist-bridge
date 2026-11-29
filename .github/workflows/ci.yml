@@ -28,6 +28,8 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Lint
         run: ruff check .
+      - name: CSS lint
+        run: npx --yes stylelint@16.25.0 --config .stylelintrc.json "transfer/static/transfer/styles/**/*.css"
       - name: JavaScript syntax check
         run: node --check transfer/static/transfer/js/app.js
       - name: Django system checks
