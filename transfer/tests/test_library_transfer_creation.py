@@ -353,7 +353,13 @@ class LibraryTransferCreationServiceTests(TestCase):
             )
 
         client.delete_playlist.assert_not_called()
-        self.assertEqual(LibraryTransfer.objects.count(), 0)
+        transfer = LibraryTransfer.objects.get(source_playlist=self.playlist)
+        operation = LibraryTransferOperation.objects.get(
+            transfer=transfer,
+            operation_key="initial-publish",
+        )
+        self.assertEqual(operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(operation.result["target_playlist_id"], "123")
         self.assertEqual(
             LibraryPlaylist.objects.filter(
                 profile=self.profile,
