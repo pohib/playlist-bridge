@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -133,7 +134,12 @@ class LibraryTransferEvent(models.Model):
         TRACK_MATCHED = "track_matched", "Трек сопоставлен"
         TRACK_SKIPPED = "track_skipped", "Трек пропущен"
 
-    id = models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')
+    id = models.BigAutoField(
+        auto_created=True,
+        primary_key=True,
+        serialize=False,
+        verbose_name="ID",
+    )
     transfer = models.ForeignKey(
         LibraryTransfer,
         on_delete=models.CASCADE,
@@ -150,6 +156,14 @@ class LibraryTransferEvent(models.Model):
         indexes = [
             models.Index(fields=("transfer", "created_at"), name="lib_transfer_event_time_idx"),
         ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Историю переноса нельзя изменять.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Историю переноса нельзя удалять вручную.")
 
     @property
     def stage_display(self):
