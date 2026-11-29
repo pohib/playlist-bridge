@@ -205,7 +205,9 @@ class YandexMusicClient:
         except Exception as exc:
             raise TransferError("Не удалось создать плейлист в Яндекс Музыке.") from exc
 
-    def add_tracks(self, playlist_id, tracks, *, start_position=0):
+    def add_tracks(
+        self, playlist_id, tracks, *, start_position=0, progress_callback=None
+    ):
         """Insert tracks in bounded revision-aware batches, preserving their order."""
         normalized = []
         for track in tracks:
