@@ -71,6 +71,7 @@
       <div>
         <strong>{{ operation.get_operation_type_display }}</strong>
         <span>{{ operation.get_status_display }}</span>
+        {% if operation.has_remote_checkpoint %}<small>Идентификатор целевого ресурса сохранён для сверки</small>{% endif %}
         {% if operation.display_error != "—" %}<small>{{ operation.display_error }}</small>{% endif %}
       </div>
       <time datetime="{{ operation.created_at|date:'c' }}">{{ operation.created_at|date:"d.m.Y H:i:s" }}</time>
