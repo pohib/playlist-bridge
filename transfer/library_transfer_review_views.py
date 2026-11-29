@@ -1,6 +1,7 @@
 """Review and finalize track matches for cross-provider library transfers."""
 
 from django.contrib import messages
+from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
@@ -61,10 +62,24 @@ def transfer_review(request, transfer_id):
         profile=_profile(request),
         transfer_id=transfer_id,
     )
+    status_counts = {
+        row["status"]: row["total"]
+        for row in review.items.values("status").annotate(total=Count("pk"))
+    }
+    matched_count = status_counts.get("matched", 0)
+    pending_count = status_counts.get("pending", 0)
+    skipped_count = status_counts.get("skipped", 0)
+    processed_count = matched_count + skipped_count
+    progress_percent = round(processed_count * 100 / review.total) if review.total else 100
     return render(request, "transfer/transfer_review.html", {
         "transfer": review,
         "items": items,
         "first_pending_id": first_pending_id,
+        "matched_count": matched_count,
+        "pending_count": pending_count,
+        "skipped_count": skipped_count,
+        "processed_count": processed_count,
+        "progress_percent": progress_percent,
     })
 
 
