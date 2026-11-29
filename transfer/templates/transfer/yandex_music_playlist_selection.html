@@ -18,7 +18,7 @@
   <form method="post" action="{% url 'library_import_selected_yandex_music_playlists' %}" class="yandex-selection-form">
     {% csrf_token %}
     <div class="yandex-selection-toolbar">
-      <span class="muted-copy">Уже в библиотеке: {{ already_imported_count }}</span>
+      <span class="muted-copy">Уже в библиотеке: {{ already_imported_count }} · до 200 плейлистов за один запуск</span>
       <button class="subtle-link" type="button" data-yandex-select-all>Выбрать все доступные</button>
     </div>
     <div class="yandex-playlist-options">
