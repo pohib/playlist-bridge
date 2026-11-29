@@ -181,6 +181,50 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(response.context["uncertain_operation_count"], 0)
         self.assertEqual(response.context["library_transfers"], [])
 
+    def test_library_queue_filters_by_target_provider_and_ignores_invalid_provider(self):
+        spotify_transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.COMPLETED,
+        )
+        yandex_transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.COMPLETED,
+        )
+        self.grant("view_transferjob", TransferJob)
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_jobs"),
+            {"library_provider": LibraryPlaylist.Provider.SPOTIFY},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["library_provider"], LibraryPlaylist.Provider.SPOTIFY)
+        self.assertEqual(
+            [transfer.pk for transfer in response.context["library_transfers"]],
+            [spotify_transfer.pk],
+        )
+        self.assertContains(response, "Все целевые сервисы")
+
+        invalid = self.client.get(
+            reverse("admin_console_jobs"),
+            {"library_provider": "execute-arbitrary"},
+        )
+
+        self.assertEqual(invalid.status_code, 200)
+        self.assertEqual(invalid.context["library_provider"], "")
+        self.assertCountEqual(
+            [transfer.pk for transfer in invalid.context["library_transfers"]],
+            [spotify_transfer.pk, yandex_transfer.pk],
+        )
+
     def test_library_queue_recent_failures_use_failure_event_timestamp(self):
         now = timezone.now()
         recent_failure = LibraryTransfer.objects.create(
