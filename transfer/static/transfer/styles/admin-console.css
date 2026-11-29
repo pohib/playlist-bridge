@@ -711,9 +711,9 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 14px;
-  border: 1px solid var(--admin-border);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--admin-surface-muted);
+  background: var(--surface);
 }
 
 .admin-transfer-operation > div {
@@ -723,21 +723,21 @@
 
 .admin-transfer-operation > div > span,
 .admin-transfer-operation small {
-  color: var(--admin-muted);
+  color: var(--muted);
   font-size: 12px;
 }
 
 .admin-transfer-operation time {
   flex: 0 0 auto;
-  color: var(--admin-muted);
+  color: var(--muted);
   font-size: 12px;
 }
 
 .admin-transfer-operation.is-uncertain {
-  border-color: var(--admin-warning-border);
-  background: var(--admin-warning-soft);
+  border-color: rgba(245,196,109,.42);
+  background: rgba(245,196,109,.08);
 }
 
 .admin-transfer-operation.is-succeeded {
-  border-color: var(--admin-success-border);
+  border-color: rgba(115,230,177,.28);
 }
