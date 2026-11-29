@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.crypto import get_random_string
 
@@ -17,6 +17,16 @@ from transfer.models import (
 )
 
 
+TEST_STORAGE_SETTINGS = {
+    "STORAGES": {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    },
+    "WHITENOISE_MANIFEST_STRICT": False,
+}
+
+
+@override_settings(**TEST_STORAGE_SETTINGS)
 class LibraryTransferLauncherTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(
@@ -111,6 +121,7 @@ class LibraryTransferLauncherTests(TestCase):
         self.assertContains(response, "Найти треки и перенести")
 
 
+@override_settings(**TEST_STORAGE_SETTINGS)
 class TransferStatusPresentationTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(
