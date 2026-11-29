@@ -17,6 +17,24 @@
     "property-no-unknown": true,
     "selector-pseudo-class-no-unknown": true,
     "selector-pseudo-element-no-unknown": true,
-    "unit-no-unknown": true
+    "unit-no-unknown": true,
+    "declaration-no-important": [
+      true,
+      {
+        "severity": "warning"
+      }
+    ],
+    "selector-max-specificity": [
+      "0,4,0",
+      {
+        "severity": "warning"
+      }
+    ],
+    "selector-max-compound-selectors": [
+      4,
+      {
+        "severity": "warning"
+      }
+    ]
   }
 }
