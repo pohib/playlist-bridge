@@ -1,6 +1,7 @@
 from django.conf import settings
-from django.db import migrations, models
 import django.db.models.deletion
+
+from django.db import migrations, models
 
 
 def install_audit_guards(apps, schema_editor):
