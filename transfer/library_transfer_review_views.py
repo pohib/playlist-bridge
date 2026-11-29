@@ -1,4 +1,4 @@
-"""Review and finalize track matches for cross-provider library transfers."""
+""""Review and finalize track matches for cross-provider library transfers."""
 
 from django.contrib import messages
 from django.db.models import Count
@@ -6,7 +6,6 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import LibraryTransfer
 from .library_support import (
     _profile,
     _safe_candidate_url,
@@ -14,6 +13,7 @@ from .library_support import (
     _spotify_access,
     _yandex_music_access,
 )
+from .models import LibraryTransfer
 from .services.common import TransferError
 from .services.library_transfer_review import (
     select_transfer_candidate as apply_transfer_candidate,
@@ -187,3 +187,4 @@ def skip_transfer_item(request, transfer_id, item_id):
 
     messages.info(request, f"«{item.source_track.title}» пропущен.")
     return redirect("transfer_review", transfer_id=review.pk)
+"
