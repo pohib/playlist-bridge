@@ -1030,6 +1030,8 @@ def console_jobs(request):
     library_oldest_queued_age = "—"
     library_oldest_running_heartbeat_age = "—"
     library_status = ""
+    library_provider = ""
+    library_providers = LibraryPlaylist.Provider.choices
     library_attention = ""
     library_query = (request.GET.get("library_q") or "").strip()[:100]
     if can_view_library_transfers:
@@ -1196,7 +1198,7 @@ def console_jobs(request):
         "library_statuses": LibraryTransfer.Status.choices,
         "library_status": library_status,
         "library_provider": library_provider,
-        "library_providers": LibraryPlaylist.Provider.choices,
+        "library_providers": library_providers,
         "library_attention": library_attention,
         "library_query": library_query,
         "oldest_library_queued": oldest_library_queued,
