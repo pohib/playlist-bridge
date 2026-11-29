@@ -48,14 +48,14 @@ def sign_in(request):
             throttled = login_throttle.login_is_throttled(request, username)
         except Exception:
             logger.exception("Login throttling backend is unavailable")
-            form.add_error(None, "Авторизация временно недоступна. Попробуй немного позже.")
+            form.add_error(None, "Авторизация временно недоступна. Попробуйте немного позже.")
             return render(request, "transfer/auth/login.html", {"form": form}, status=503)
 
         if throttled:
             record_login_failure(request, username, throttled=True)
             form.add_error(
                 None,
-                "Слишком много неудачных попыток входа. Попробуй снова через 15 минут.",
+                "Слишком много неудачных попыток входа. Попробуйте снова через 15 минут.",
             )
         elif form.is_valid():
             previous_fingerprint = get_session_fingerprint(request)
@@ -78,7 +78,7 @@ def sign_in(request):
                 login_throttle.record_login_failure(request, username)
             except Exception:
                 logger.exception("Unable to record login failure")
-                form.add_error(None, "Авторизация временно недоступна. Попробуй немного позже.")
+                form.add_error(None, "Авторизация временно недоступна. Попробуйте немного позже.")
                 return render(request, "transfer/auth/login.html", {"form": form}, status=503)
             record_login_failure(request, username)
     else:

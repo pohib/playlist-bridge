@@ -45,7 +45,7 @@ def _ensure_item_is_next(review, item):
         status=LibraryTransferItem.Status.PENDING,
         position__lt=item.position,
     ).exists():
-        raise TransferError("Сначала разберись с предыдущими треками.")
+        raise TransferError("Сначала разберитесь с предыдущими треками.")
 
 
 def _persist_selected_match(*, profile, transfer_id, item_id, candidate, candidate_id):

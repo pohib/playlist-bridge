@@ -42,7 +42,7 @@ class SpotifyClient:
                 error = None
             if error == "invalid_grant":
                 raise ReauthorizationRequired(
-                    "Срок действия или разрешение Spotify истекло. Подключи Spotify повторно."
+                    "Срок действия или разрешение Spotify истекло. Подключите Spotify повторно."
                 ) from exc
             raise TransferError("Не удалось получить OAuth-токен Spotify.") from exc
         except (requests.RequestException, ValueError) as exc:
@@ -108,7 +108,7 @@ class SpotifyClient:
                         error = {}
                     if error.get("reason") == "QUOTA_EXCEEDED":
                         raise TransferError(
-                            "Исчерпана квота Spotify Development Mode. Повтори попытку позже."
+                            "Исчерпана квота Spotify Development Mode. Повторите попытку позже."
                         )
                     retry_after = response.headers.get("Retry-After", "1")
                     try:
@@ -119,7 +119,7 @@ class SpotifyClient:
                         time.sleep(delay)
                         continue
                     raise TransferError(
-                        "Spotify ограничил частоту запросов. Повтори перенос позже."
+                        "Spotify ограничил частоту запросов. Повторите перенос позже."
                     )
                 if response.status_code == 403:
                     raise TransferError(
@@ -134,7 +134,7 @@ class SpotifyClient:
                 raise TransferError(
                     "Spotify API вернул ошибку. Проверьте доступ и разрешения аккаунта."
                 ) from exc
-        raise TransferError("Spotify временно ограничил частоту запросов. Повтори перенос позже.")
+        raise TransferError("Spotify временно ограничил частоту запросов. Повторите перенос позже.")
 
     def search(self, token, artist, title):
         data = self.api("search", token, params={
