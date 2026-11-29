@@ -38,6 +38,7 @@ def run_library_transfer(self, transfer_id):
     ).update(
         status=LibraryTransfer.Status.RUNNING,
         stage="preparing",
+        stage_detail="Подключаем целевой сервис",
         progress=3,
         heartbeat_at=started_at,
         error="",
@@ -51,6 +52,7 @@ def run_library_transfer(self, transfer_id):
             status=LibraryTransfer.Status.RUNNING,
         ).update(
             stage=stage,
+            stage_detail=str(detail or "")[:180],
             progress=max(0, min(99, int(progress))),
             heartbeat_at=timezone.now(),
         )
