@@ -70,7 +70,7 @@
 .security-events-table{min-width:1080px}
 
 
-@media(max-width:700px){.admin-page-intro,.admin-welcome{flex-direction:column;align-items:flex-start}.admin-main{padding:0 12px}.admin-filter-wrap>*{flex:1 1 100%;min-width:0}.admin-filter-wrap label,.admin-filter-wrap label input{width:100%;min-width:0}.admin-panel{padding:14px}.admin-table-wrap{border-radius:12px}}
+@media(max-width:700px){.admin-page-intro,.admin-welcome{flex-direction:column;align-items:flex-start}.admin-filter-wrap>*{flex:1 1 100%;min-width:0}.admin-filter-wrap label,.admin-filter-wrap label input{width:100%;min-width:0}.admin-panel{padding:14px}.admin-table-wrap{border-radius:12px}}
 
 
 /* Form controls: consistent dark glass styling across every control-center screen. */
