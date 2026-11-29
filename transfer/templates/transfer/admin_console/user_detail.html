@@ -51,6 +51,8 @@
 {% if can_view_security %}
 <section class="admin-panel admin-detail-audit"><div class="admin-panel-heading"><div><span class="admin-overline">ТОЛЬКО SUPERUSER</span><h2>История входов и сетевые сведения</h2></div><span class="admin-tag tag-danger">Конфиденциально</span></div>
 <div class="admin-stat-grid">
+<div class="admin-stat"><span>Последний наблюдавшийся IP</span><strong><code>{{ latest_ip_event.ip_address|default:"—" }}</code></strong><small>{% if latest_ip_event %}{{ latest_ip_event.created_at|date:"d.m.Y H:i:s" }} · {{ latest_ip_event.get_event_type_display }}{% else %}Нет зафиксированных IP-адресов{% endif %}</small></div>
+<div class="admin-stat"><span>Последнее действие</span><strong>{{ latest_activity_event.http_method|default:"—" }} {{ latest_activity_event.route_name|default:"" }}</strong><small>{% if latest_activity_event %}{{ latest_activity_event.created_at|date:"d.m.Y H:i:s" }} · HTTP {{ latest_activity_event.response_status|default:"—" }}{% else %}Нет событий активности{% endif %}</small></div>
 <div class="admin-stat stat-live"><span>Успешные входы · 30 дней</span><strong>{{ security_summary.successful_logins }}</strong><small>Последний вход: {{ account.last_login|date:"d.m.Y H:i"|default:"—" }}</small></div>
 <div class="admin-stat stat-danger"><span>Неудачные входы · 30 дней</span><strong>{{ security_summary.failed_logins }}</strong><small>Попытки с неверными данными</small></div>
 <div class="admin-stat stat-warn"><span>Ограниченные входы · 30 дней</span><strong>{{ security_summary.throttled_logins }}</strong><small>Сработал лимит попыток</small></div>

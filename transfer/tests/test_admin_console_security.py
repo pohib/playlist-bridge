@@ -27,6 +27,8 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(renderer.call_args.args[2]["can_view_security"])
         self.assertEqual(renderer.call_args.args[2]["security_events"], [])
+        self.assertIsNone(renderer.call_args.args[2]["latest_ip_event"])
+        self.assertIsNone(renderer.call_args.args[2]["latest_activity_event"])
         self.assertFalse(AdminAuditEvent.objects.filter(action="security.user_events_viewed").exists())
 
     def test_superuser_sees_security_history_and_access_is_audited(self):
@@ -38,6 +40,8 @@ class AdminConsoleSecurityTests(TestCase):
         context = renderer.call_args.args[2]
         self.assertTrue(context["can_view_security"])
         self.assertEqual(list(context["security_events"]), [event])
+        self.assertEqual(context["latest_ip_event"], event)
+        self.assertIsNone(context["latest_activity_event"])
         audit = AdminAuditEvent.objects.get(action="security.user_events_viewed")
         self.assertEqual(audit.actor, self.superuser)
         self.assertEqual(audit.target_id, str(self.target.pk))
@@ -268,6 +272,58 @@ class AdminConsoleSecurityTests(TestCase):
         context = renderer.call_args.args[2]
         self.assertEqual(context["response_status"], "")
 
+
+
+    def test_user_detail_security_highlights_select_latest_ip_and_activity(self):
+        older_ip = UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.LOGIN_SUCCEEDED,
+            ip_address="198.51.100.10",
+        )
+        latest_ip = UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            ip_address="203.0.113.44", http_method="POST",
+            route_name="library_import_vk", response_status=422,
+        )
+        latest_activity = UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            http_method="GET", route_name="library", response_status=200,
+        )
+        self.assertNotEqual(older_ip, latest_ip)
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_user_detail", args=[self.target.pk]))
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["latest_ip_event"], latest_ip)
+        self.assertEqual(context["latest_activity_event"], latest_activity)
+
+    def test_user_detail_rejects_reversed_activity_date_range(self):
+        UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.LOGIN_SUCCEEDED,
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_user_detail", args=[self.target.pk]), {
+                "activity_date_from": "2026-11-29", "activity_date_to": "2026-11-01",
+            })
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["security_filters"]["activity_count"], 0)
+
+    def test_invalid_user_activity_dates_are_cleared(self):
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_user_detail", args=[self.target.pk]), {
+                "activity_date_from": "2026-99-99", "activity_date_to": "invalid",
+            })
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["security_filters"]["activity_date_from"], "")
+        self.assertEqual(context["security_filters"]["activity_date_to"], "")
 
     def test_user_detail_security_page_is_not_cacheable(self):
         self.client.force_login(self.superuser)

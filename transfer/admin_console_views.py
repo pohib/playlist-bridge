@@ -482,7 +482,14 @@ def console_user_detail(request, user_id):
         "activity_date_to": request.GET.get("activity_date_to", ""),
     }
     security_summary = None
+    latest_ip_event = None
+    latest_activity_event = None
     if request.user.is_superuser:
+        user_security_events = UserSecurityEvent.objects.filter(user=account)
+        latest_ip_event = user_security_events.exclude(ip_address="").order_by("-created_at").first()
+        latest_activity_event = user_security_events.filter(
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY
+        ).order_by("-created_at").first()
         recent_activity = UserSecurityEvent.objects.filter(
             user=account, created_at__gte=timezone.now() - timedelta(days=30)
         )
@@ -530,10 +537,17 @@ def console_user_detail(request, user_id):
                 security_filters["activity_status"] = str(activity_status)
         activity_date_from = _safe_parse_admin_date(security_filters["activity_date_from"])
         activity_date_to = _safe_parse_admin_date(security_filters["activity_date_to"])
-        if activity_date_from:
-            activity_queryset = activity_queryset.filter(created_at__date__gte=activity_date_from)
-        if activity_date_to:
-            activity_queryset = activity_queryset.filter(created_at__date__lte=activity_date_to)
+        if security_filters["activity_date_from"] and not activity_date_from:
+            security_filters["activity_date_from"] = ""
+        if security_filters["activity_date_to"] and not activity_date_to:
+            security_filters["activity_date_to"] = ""
+        if activity_date_from and activity_date_to and activity_date_from > activity_date_to:
+            activity_queryset = activity_queryset.none()
+        else:
+            if activity_date_from:
+                activity_queryset = activity_queryset.filter(created_at__date__gte=activity_date_from)
+            if activity_date_to:
+                activity_queryset = activity_queryset.filter(created_at__date__lte=activity_date_to)
         security_page = Paginator(activity_queryset, 20).get_page(request.GET.get("activity_page"))
         security_events = list(security_page.object_list)
         security_filters["activity_count"] = security_page.paginator.count
@@ -565,6 +579,8 @@ def console_user_detail(request, user_id):
         "security_page": security_page,
         "security_filters": security_filters,
         "security_summary": security_summary,
+        "latest_ip_event": latest_ip_event,
+        "latest_activity_event": latest_activity_event,
         "ip_bans": UserIPBan.objects.filter(revoked_at__isnull=True).order_by("-created_at")[:50] if request.user.is_superuser else [],
         "can_manage_ip_bans": request.user.is_superuser,
         "can_view_security": request.user.is_superuser,
