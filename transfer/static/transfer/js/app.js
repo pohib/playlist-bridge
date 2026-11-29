@@ -16,16 +16,23 @@
     const selectAll=yandexPicker.querySelector("[data-yandex-select-all]");
     const count=yandexPicker.querySelector("[data-yandex-selection-count]");
     const submit=yandexPicker.querySelector('button[type="submit"]');
+    const maxSelection=200;
     const updateSelection=()=>{
       const selected=choices.filter(input=>input.checked).length;
-      if(count)count.textContent="Выбрано: "+selected;
+      if(count)count.textContent="Выбрано: "+selected+" / "+maxSelection;
       if(submit)submit.disabled=selected===0;
-      if(selectAll)selectAll.textContent=choices.length&&choices.every(input=>input.checked)?"Снять выделение":"Выбрать все доступные";
+      if(selectAll)selectAll.textContent=choices.length&&choices.every(input=>input.checked)?"Снять выделение":"Выбрать до 200";
     };
-    choices.forEach(input=>input.addEventListener("change",updateSelection));
+    choices.forEach(input=>input.addEventListener("change",()=>{
+      if(input.checked&&choices.filter(item=>item.checked).length>maxSelection){
+        input.checked=false;
+        if(count)count.textContent="За один запуск можно выбрать не более 200 плейлистов";
+      }
+      updateSelection();
+    }));
     if(selectAll)selectAll.addEventListener("click",()=>{
       const shouldSelect=!choices.length||!choices.every(input=>input.checked);
-      choices.forEach(input=>{input.checked=shouldSelect;});
+      choices.forEach((input,index)=>{input.checked=shouldSelect&&index<maxSelection;});
       updateSelection();
     });
     yandexPicker.addEventListener("submit",event=>{
