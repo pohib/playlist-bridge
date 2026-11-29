@@ -473,7 +473,7 @@ class AdminConsoleAccessTests(TestCase):
             actor=root,
             action="role.deleted",
             target_id=str(role.pk),
-            metadata__name="Empty safe role",
+            metadata__before__name="Empty safe role",
         ).exists())
 
     def test_role_with_members_cannot_be_deleted(self):
