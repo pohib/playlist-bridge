@@ -37,7 +37,18 @@ def apply_review_candidate_to_provider(
                 }
                 operation.save(update_fields=["result", "updated_at"])
             client.add_items(token, playlist_id, [candidate["uri"]])
-        else:
+        if operation is not None:
+            operation.refresh_from_db()
+            operation.result = {
+                **operation.result,
+                "candidate_id": candidate_id,
+                "playlist_id": str(playlist_id),
+                "target_url": target_url,
+                "stage": "provider_mutation_pending",
+            }
+            operation.save(update_fields=["result", "updated_at"])
+
+        if review.provider_playlist_id:
             insert_position = review.items.filter(
                 status=LibraryTransferItem.Status.MATCHED,
                 position__lt=item.position,
@@ -78,6 +89,16 @@ def apply_review_candidate_to_provider(
                 or "https://soundcloud.com"
             )
         else:
+            if operation is not None:
+                operation.refresh_from_db()
+                operation.result = {
+                    **operation.result,
+                    "candidate_id": candidate_id,
+                    "playlist_id": str(playlist_id),
+                    "target_url": target_url,
+                    "stage": "provider_mutation_pending",
+                }
+                operation.save(update_fields=["result", "updated_at"])
             client.update_playlist_tracks(token, playlist_id, ordered_ids)
         return playlist_id, target_url
 
@@ -99,6 +120,16 @@ def apply_review_candidate_to_provider(
                     "stage": "playlist_created",
                 }
                 operation.save(update_fields=["result", "updated_at"])
+        if operation is not None:
+            operation.refresh_from_db()
+            operation.result = {
+                **operation.result,
+                "candidate_id": candidate_id,
+                "playlist_id": str(playlist_id),
+                "target_url": target_url,
+                "stage": "provider_mutation_pending",
+            }
+            operation.save(update_fields=["result", "updated_at"])
         insert_position = review.items.filter(
             status=LibraryTransferItem.Status.MATCHED, position__lt=item.position,
         ).count()
