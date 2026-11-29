@@ -900,7 +900,8 @@ class UnifiedLibraryTransferTests(TestCase):
         self.assertEqual(item.status, LibraryTransferItem.Status.MATCHED)
         self.assertEqual(review.status, LibraryTransfer.Status.COMPLETED)
         client.create_playlist.assert_called_once_with("sc-token", "Unmatched", ["988"])
-        self.assertEqual(review.target_playlist.tracks.get().external_id, "988")
+        self.assertIsNone(review.target_playlist)
+        self.assertFalse(source.profile.playlists.exclude(pk=source.pk).exists())
 
     @patch("transfer.services.library_transfer_workflow.get_access_token", return_value=("sc-token", {}))
     @patch("transfer.services.library_transfer_workflow.SoundCloudClient")
