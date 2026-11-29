@@ -1420,6 +1420,30 @@ def console_library_transfer_detail(request, transfer_id):
             operation.status == LibraryTransferOperation.Status.UNCERTAIN
             and request.user.has_perm("transfer.add_adminauditevent")
         )
+
+    can_view_operation_audit = request.user.has_perm("transfer.view_adminauditevent")
+    reconciliation_records = {}
+    if can_view_operation_audit and transfer_operations:
+        audit_rows = (
+            AdminAuditEvent.objects.filter(
+                action="library.operation_reconciliation_recorded",
+                target_type=LibraryTransferOperation._meta.label,
+                target_id__in=[str(operation.pk) for operation in transfer_operations],
+            )
+            .select_related("actor")
+            .order_by("-created_at")[:100]
+        )
+        for audit in audit_rows:
+            metadata = audit.metadata if isinstance(audit.metadata, dict) else {}
+            audit.display_note = _safe_admin_error(metadata.get("note", ""))
+            audit.outcome_label = _RECONCILIATION_OUTCOMES.get(
+                metadata.get("outcome"),
+                "Результат не указан",
+            )
+            audit.actor_label = audit.actor.get_username() if audit.actor else "Система"
+            reconciliation_records.setdefault(audit.target_id, []).append(audit)
+    for operation in transfer_operations:
+        operation.reconciliation_records = reconciliation_records.get(str(operation.pk), [])
     duration_display = _format_admin_duration(
         ((transfer.completed_at or now) - transfer.created_at).total_seconds()
     )
@@ -1437,6 +1461,7 @@ def console_library_transfer_detail(request, transfer_id):
         "transfer_operations": transfer_operations,
         "transfer_operation_count": transfer_operation_count,
         "filtered_operation_count": filtered_operation_count,
+        "can_view_operation_audit": can_view_operation_audit,
         "operation_status": operation_status,
         "operation_statuses": LibraryTransferOperation.Status.choices,
         "operation_type": operation_type,
@@ -1617,6 +1642,7 @@ def console_audit(request):
         "security.ip_bans_viewed": "Просмотрен реестр IP-блокировок",
         "events.center_viewed": "Открыт центр событий",
         "events.acknowledged": "Событие отмечено как проверенное",
+        "library.operation_reconciliation_recorded": "Результат сверки внешней операции записан",
     }
     user_model = get_user_model()
     for event in page.object_list:
@@ -1744,6 +1770,7 @@ def console_events(request):
         "user.groups_updated": "Группы пользователя изменены",
         "privilege.updated": "Изменены привилегии пользователя",
         "events.acknowledged": "Событие подтверждено",
+        "library.operation_reconciliation_recorded": "Результат сверки внешней операции записан",
     }
     user_label = get_user_model()._meta.label
     for item in (

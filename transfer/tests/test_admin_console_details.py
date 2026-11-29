@@ -1015,6 +1015,56 @@ class AdminConsoleDetailTests(TestCase):
         operation.refresh_from_db()
         self.assertEqual(operation.status, LibraryTransferOperation.Status.UNCERTAIN)
 
+    def test_library_transfer_detail_shows_reconciliation_history_only_with_audit_permission(self):
+        from transfer.models import AdminAuditEvent
+
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="history-operation",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+        )
+        AdminAuditEvent.objects.create(
+            actor=self.superuser,
+            action="library.operation_reconciliation_recorded",
+            target_type=LibraryTransferOperation._meta.label,
+            target_id=str(operation.pk),
+            metadata={
+                "outcome": "confirmed_present",
+                "note": "Сверен состав целевого плейлиста.",
+            },
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        hidden_response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+        self.assertEqual(hidden_response.status_code, 200)
+        self.assertFalse(hidden_response.context["can_view_operation_audit"])
+        self.assertNotContains(hidden_response, "Сверен состав целевого плейлиста.")
+
+        self.grant("view_adminauditevent", AdminAuditEvent)
+        visible_response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+        self.assertEqual(visible_response.status_code, 200)
+        self.assertTrue(visible_response.context["can_view_operation_audit"])
+        operation_context = visible_response.context["transfer_operations"][0]
+        self.assertEqual(len(operation_context.reconciliation_records), 1)
+        self.assertEqual(
+            operation_context.reconciliation_records[0].outcome_label,
+            "Изменение найдено у провайдера",
+        )
+        self.assertContains(visible_response, "Сверен состав целевого плейлиста.")
+
     def test_library_transfer_detail_preserves_operation_filters_when_filtering_items(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile,

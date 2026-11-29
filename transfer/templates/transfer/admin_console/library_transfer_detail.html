@@ -94,6 +94,20 @@
         {% if operation.has_remote_checkpoint %}<small>Контрольный ID: …{{ operation.checkpoint_suffix }}</small>{% endif %}
         {% if operation.recovery_guidance %}<small class="{% if operation.status == 'uncertain' or operation.is_stale %}admin-transfer-operation-warning{% endif %}">{{ operation.recovery_guidance }}</small>{% endif %}
         {% if operation.display_error != "—" %}<small>{{ operation.display_error }}</small>{% endif %}
+        {% if can_view_operation_audit and operation.reconciliation_records %}
+        <div class="admin-transfer-reconciliation-history">
+          <strong>История ручной сверки</strong>
+          <ul>
+            {% for record in operation.reconciliation_records %}
+            <li>
+              <span>{{ record.outcome_label }} · {{ record.actor_label }}</span>
+              <time datetime="{{ record.created_at|date:'c' }}">{{ record.created_at|date:"d.m.Y H:i:s" }}</time>
+              {% if record.display_note %}<small>{{ record.display_note }}</small>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
         {% if operation.can_record_reconciliation %}
         <form class="admin-filter admin-filter-wrap" method="post" action="{% url 'admin_console_record_library_operation_reconciliation' transfer.id operation.id %}">
           {% csrf_token %}
