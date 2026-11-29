@@ -46,6 +46,8 @@ def run_library_transfer(self, transfer_id):
     if claimed != 1:
         return
 
+    transfer.status = LibraryTransfer.Status.RUNNING
+    transfer.stage = "preparing"
     record_library_transfer_event(
         transfer=transfer,
         event_type=LibraryTransferEvent.Type.STARTED,
@@ -95,6 +97,23 @@ def run_library_transfer(self, transfer_id):
             progress_callback=update_progress,
         )
         transfer.refresh_from_db()
+        if transfer.status in {
+            LibraryTransfer.Status.REVIEW,
+            LibraryTransfer.Status.COMPLETED,
+        }:
+            expected_event = (
+                LibraryTransferEvent.Type.REVIEW_REQUIRED
+                if transfer.status == LibraryTransfer.Status.REVIEW
+                else LibraryTransferEvent.Type.COMPLETED
+            )
+            if not transfer.events.filter(event_type=expected_event).exists():
+                record_library_transfer_event(
+                    transfer=transfer,
+                    event_type=expected_event,
+                    from_status=LibraryTransfer.Status.RUNNING,
+                    to_status=transfer.status,
+                    stage=transfer.status,
+                )
         if transfer.status == LibraryTransfer.Status.REVIEW:
             LibraryTransfer.objects.filter(pk=transfer.pk).update(
                 progress=100,
