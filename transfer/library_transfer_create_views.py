@@ -9,7 +9,6 @@ from django.views.decorators.http import require_POST
 
 from .library_support import _profile, _safe_candidate_url
 from .models import LibraryPlaylist, LibraryTransfer
-from .services.common import TransferError
 from .tasks import run_library_transfer
 
 
