@@ -21,7 +21,7 @@
   <div class="transfer-stage-copy">
     {% if transfer.status == 'queued' or transfer.status == 'running' %}
       <strong>{% if transfer.status == 'queued' %}В очереди{% else %}{% if transfer.stage == 'matching' %}Поиск совпадений{% elif transfer.stage == 'publishing' %}Создание целевого плейлиста{% elif transfer.stage == 'preparing' %}Подготовка подключения{% else %}Выполнение задачи{% endif %}{% endif %}</strong>
-      <span>{% if transfer.stage == 'matching' %}{{ transfer.progress }}% — поиск совпадений по композициям. Страница автоматически обновляется каждые 3 секунды.{% elif transfer.stage == 'publishing' %}Подготавливаем плейлист в целевом сервисе и отправляем найденные треки. Не закрывай страницу — статус сохранён на сервере.{% else %}Задача выполняется в фоне. Статус сохранён на сервере и обновится автоматически.{% endif %}</span>
+      <span>{% if transfer.stage == 'matching' %}{{ transfer.stage_detail|default:"Ищем совпадения по композициям." }} Страница автоматически обновляется каждые 3 секунды.{% elif transfer.stage == 'publishing' %}{{ transfer.stage_detail|default:"Подготавливаем плейлист в целевом сервисе и отправляем найденные треки." }} Статус сохранён на сервере.{% else %}{{ transfer.stage_detail|default:"Задача выполняется в фоне." }} Статус сохранён на сервере и обновится автоматически.{% endif %}</span>
     {% elif transfer.status == 'failed' %}
       <strong>Перенос остановлен с ошибкой</strong>
       <span>{{ transfer.error|default:"Подробности недоступны." }}</span>
@@ -33,7 +33,7 @@
       <span>Сопоставленные композиции перенесены, остальные явно отмечены как пропущенные.</span>
     {% endif %}
   </div>
-  {% if transfer.status == 'queued' or transfer.status == 'running' or transfer.status == 'failed' %}<div class="transfer-stage-indicator status-{{ transfer.status }}"><span class="transfer-stage-dot"></span><strong>{{ transfer.get_status_display }}</strong><small>Этап: {{ transfer.stage }}</small></div>{% endif %}
+  {% if transfer.status == 'queued' or transfer.status == 'running' or transfer.status == 'failed' %}<div class="transfer-stage-indicator status-{{ transfer.status }}"><span class="transfer-stage-dot"></span><strong>{{ transfer.get_status_display }}</strong><small>{{ transfer.stage_detail|default:transfer.stage }}</small></div>{% endif %}
   <div class="transfer-stats-grid">
     <article class="transfer-stat transfer-stat-matched"><span>Перенесено</span><strong>{{ matched_count }}</strong><small>из {{ transfer.total }} треков</small></article>
     <article class="transfer-stat transfer-stat-pending"><span>Нужно сопоставить</span><strong>{{ pending_count }}</strong><small>ожидают решения</small></article>
