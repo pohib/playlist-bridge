@@ -146,6 +146,37 @@ class AdminConsoleAccessTests(TestCase):
             action="user.account_banned", target_id=str(target.pk)
         ).exists())
 
+    def test_account_ban_revocation_rolls_back_when_audit_write_fails(self):
+        from transfer.models import UserAccountBan
+
+        root = self.user_model.objects.create_superuser(
+            username="atomic-revoke-root", email="atomic-revoke-root@example.test",
+            password="test-password",
+        )
+        target = self.user_model.objects.create_user(username="atomic-revoke-target")
+        ban = UserAccountBan.objects.create(
+            user=target, reason="Проверка отката", created_by=root
+        )
+        self.client.force_login(root)
+
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(
+                reverse("admin_console_revoke_account_ban", args=[target.pk, ban.pk])
+            )
+
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertIsNone(ban.revoked_by)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.account_ban_revoked", target_id=str(target.pk)
+        ).exists())
+
     def test_user_detail_requires_user_view_permission(self):
         self.client.force_login(self.staff_viewer)
         response = self.client.get(reverse("admin_console_user_detail", args=[self.regular_user.pk]))
