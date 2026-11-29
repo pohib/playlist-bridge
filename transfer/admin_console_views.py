@@ -1408,7 +1408,7 @@ def console_library_transfer_detail(request, transfer_id):
                 "Сначала установи, завершился ли внешний запрос."
             )
         elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS:
-            operation.recovery_guidance = "Операция ещё выполняется. Дождись обновления статуса."
+            operation.recovery_guidance = "Операция ещё выполняется. Дождитесь обновления статуса."
         else:
             operation.recovery_guidance = ""
         operation.related_track_title = (

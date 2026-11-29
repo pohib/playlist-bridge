@@ -41,16 +41,16 @@ def poll_yandex_music_connection(request):
     """Poll one Device Flow attempt; the device code never leaves the server."""
     auth = request.session.get("yandex_music_device_auth")
     if not isinstance(auth, dict) or not auth.get("device_code"):
-        messages.error(request, "Активный вход в Яндекс Музыку не найден. Начни подключение заново.")
+        messages.error(request, "Активный вход в Яндекс Музыку не найден. Начните подключение заново.")
         return redirect("connections")
 
     now = time.time()
     if now >= float(auth.get("expires_at", 0)):
         request.session.pop("yandex_music_device_auth", None)
-        messages.error(request, "Срок действия кода входа истёк. Начни подключение заново.")
+        messages.error(request, "Срок действия кода входа истёк. Начните подключение заново.")
         return redirect("connections")
     if now < float(auth.get("next_poll_at", 0)):
-        messages.info(request, "Подожди несколько секунд перед следующей проверкой входа.")
+        messages.info(request, "Подождите несколько секунд перед следующей проверкой входа.")
         return redirect("connections")
 
     try:

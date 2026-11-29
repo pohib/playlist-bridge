@@ -1,7 +1,7 @@
 {% extends "transfer/base.html" %}
 {% block title %}Вход — Playlist Bridge{% endblock %}
 {% block content %}
-<section class="auth-layout"><div class="auth-aside"><div class="eyebrow"><span class="pulse"></span> WELCOME BACK</div><h1>Продолжим<br><span>с того же трека.</span></h1><p>Войди в аккаунт, чтобы открыть свою библиотеку и подключённые музыкальные сервисы.</p></div>
+<section class="auth-layout"><div class="auth-aside"><div class="eyebrow"><span class="pulse"></span> WELCOME BACK</div><h1>Продолжим<br><span>с того же трека.</span></h1><p>Войдите в аккаунт, чтобы открыть свою библиотеку и подключённые музыкальные сервисы.</p></div>
 <article class="auth-card"><span class="section-kicker">ВАШ АККАУНТ</span><h2>С возвращением</h2><p class="muted-copy">Введите логин и пароль.</p>
 <form method="post" class="auth-form">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
 {% for field in form %}<label>{{ field.label }}{{ field }}</label>{% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}{% endfor %}
