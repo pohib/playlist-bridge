@@ -4,7 +4,7 @@ import logging
 
 from django.utils import timezone
 
-from ..models import LibraryPlaylist, LibraryTransferOperation
+from ..models import LibraryPlaylist, LibraryTransfer, LibraryTransferOperation
 from .common import TransferError
 from .library_transfer_matching import (
     match_soundcloud_tracks,
@@ -23,6 +23,7 @@ def _run_journaled_publish(*, review, callback, intended_ids):
 
     operation_key = "initial-publish"
     with transaction.atomic():
+        LibraryTransfer.objects.select_for_update().get(pk=review.pk)
         operation = LibraryTransferOperation.objects.select_for_update().filter(
             transfer=review,
             operation_key=operation_key,
