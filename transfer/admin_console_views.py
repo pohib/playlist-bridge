@@ -1062,6 +1062,8 @@ def console_library_detail(request, profile_id):
 def console_audit(request):
     query = (request.GET.get("q") or "").strip()[:100]
     action = (request.GET.get("action") or "").strip()[:100]
+    actor = (request.GET.get("actor") or "").strip()[:150]
+    target_type = (request.GET.get("target_type") or "").strip()[:100]
     date_from = _safe_parse_admin_date((request.GET.get("date_from") or "").strip())
     date_to = _safe_parse_admin_date((request.GET.get("date_to") or "").strip())
     events = AdminAuditEvent.objects.select_related("actor")
@@ -1074,6 +1076,15 @@ def console_audit(request):
         )
     if action:
         events = events.filter(action=action)
+    if actor:
+        events = events.filter(actor__username__icontains=actor)
+    available_target_types = list(
+        AdminAuditEvent.objects.order_by().values_list("target_type", flat=True).distinct()
+    )
+    if target_type in available_target_types:
+        events = events.filter(target_type=target_type)
+    else:
+        target_type = ""
     if date_from and date_to and date_from > date_to:
         events = events.none()
     else:
@@ -1113,7 +1124,8 @@ def console_audit(request):
             event.display_metadata, ensure_ascii=False, sort_keys=True, default=str
         )
     return render(request, "transfer/admin_console/audit.html", {
-        "page": page, "query": query, "action": action,
+        "page": page, "query": query, "action": action, "actor": actor,
+        "target_type": target_type, "target_types": available_target_types,
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
         "actions": AdminAuditEvent.objects.order_by().values_list("action", flat=True).distinct(),

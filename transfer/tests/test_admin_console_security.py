@@ -167,6 +167,45 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertFalse(renderer.call_args.args[2]["can_view_security"])
         self.assertEqual(renderer.call_args.args[2]["security_events"], [])
 
+    def test_audit_log_filters_by_operator_and_target_type(self):
+        operator = self.user_model.objects.create_user(
+            username="audit-operator", password="test-password", is_staff=True
+        )
+        matching = AdminAuditEvent.objects.create(
+            actor=operator, action="role.updated", target_type="auth.Group",
+            target_id="12", metadata={"name": "Support"},
+        )
+        AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.activated", target_type="auth.User",
+            target_id=str(self.target.pk), metadata={},
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {
+                "actor": "audit-oper", "target_type": "auth.Group",
+            })
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(list(context["page"].object_list), [matching])
+        self.assertEqual(context["actor"], "audit-oper")
+        self.assertEqual(context["target_type"], "auth.Group")
+        self.assertIn("auth.Group", context["target_types"])
+
+    def test_audit_log_ignores_unknown_target_type_filter(self):
+        AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.activated", target_type="auth.User",
+            target_id=str(self.target.pk), metadata={},
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {
+                "target_type": "not-a-real-model",
+            })
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["target_type"], "")
+        self.assertEqual(context["page"].paginator.count, 1)
+
     def test_security_overview_is_superuser_only(self):
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(reverse("admin_console_security")).status_code, 403)
@@ -323,6 +362,10 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(context["security_events"], [matching])
         self.assertEqual(context["security_filters"]["activity_user_agent"], "Chrome/154")
 
+    @override_settings(STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    })
     def test_user_activity_pagination_preserves_user_agent_filter(self):
         for index in range(21):
             UserSecurityEvent.objects.create(
