@@ -134,6 +134,16 @@ def select_transfer_candidate(
             raise TransferError(
                 "Выбранный вариант отсутствует в результатах поиска. Выполни поиск повторно."
             )
+        if (
+            review.target_provider == "spotify"
+            and not candidate.get("uri")
+        ):
+            raise TransferError("Spotify не вернул URI выбранной композиции.")
+        if review.target_provider == "yandex_music" and (
+            not candidate_id.isdigit()
+            or not str(candidate.get("album_id") or "").isdigit()
+        ):
+            raise TransferError("Яндекс Музыка не вернула корректный ID композиции и альбома.")
 
         operation = LibraryTransferOperation.objects.filter(
             transfer=review,
