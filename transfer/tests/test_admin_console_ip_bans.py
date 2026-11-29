@@ -220,4 +220,4 @@ class AdminConsoleIPBanRegistryTests(TestCase):
         self.assertContains(response, 'name="q"')
         self.assertContains(response, 'name="status"')
         self.assertContains(response, "admin-console.css")
-        self.assertContains(response, "20261128-13")
+        self.assertContains(response, "20261129-04")

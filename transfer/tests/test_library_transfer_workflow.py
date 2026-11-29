@@ -46,11 +46,13 @@ class LibraryTransferWorkflowTests(TestCase):
         get_token.assert_called_once_with("fingerprint", "spotify", client)
         create_transfer.assert_called_once_with(
             playlist=self.playlist,
-            target_provider="spotify",
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
             tracks=[self.track],
             client=client,
             token="access-token",
             safe_candidate_url=self.safe_url,
+            review=None,
+            progress_callback=None,
         )
 
     @patch("transfer.services.library_transfer_workflow.create_library_transfer")
