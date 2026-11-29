@@ -5,7 +5,12 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import LibraryTransfer, LibraryTransferEvent, LibraryTransferItem
+from ..models import (
+    LibraryTransfer,
+    LibraryTransferEvent,
+    LibraryTransferItem,
+    LibraryTransferOperation,
+)
 from .common import TransferError
 from .library_transfer_events import record_library_transfer_event
 from .library_transfer_review_provider import apply_review_candidate_to_provider
@@ -13,7 +18,7 @@ from .library_transfer_review_provider import apply_review_candidate_to_provider
 logger = logging.getLogger(__name__)
 
 
-def _locked_review_and_item(*, profile, transfer_id, item_id):
+def _locked_review_and_item(*, profile, transfer_id, item_id, pending_only=True):
     try:
         review = LibraryTransfer.objects.select_for_update().get(
             pk=transfer_id,
@@ -22,13 +27,12 @@ def _locked_review_and_item(*, profile, transfer_id, item_id):
     except LibraryTransfer.DoesNotExist as exc:
         raise TransferError("Перенос не найден.") from exc
 
+    items = LibraryTransferItem.objects.select_for_update().select_related("source_track")
     try:
-        item = LibraryTransferItem.objects.select_for_update().select_related(
-            "source_track",
-        ).get(
+        item = items.get(
             pk=item_id,
             transfer=review,
-            status=LibraryTransferItem.Status.PENDING,
+            **({"status": LibraryTransferItem.Status.PENDING} if pending_only else {}),
         )
     except LibraryTransferItem.DoesNotExist as exc:
         raise TransferError("Композиция уже обработана или не найдена.") from exc
@@ -44,7 +48,58 @@ def _ensure_item_is_next(review, item):
         raise TransferError("Сначала разберись с предыдущими треками.")
 
 
-@transaction.atomic
+def _persist_selected_match(*, profile, transfer_id, item_id, candidate, candidate_id):
+    with transaction.atomic():
+        review, item = _locked_review_and_item(
+            profile=profile,
+            transfer_id=transfer_id,
+            item_id=item_id,
+            pending_only=False,
+        )
+        if item.status == LibraryTransferItem.Status.MATCHED:
+            if item.target_external_id == candidate_id:
+                return review, item
+            raise TransferError("Композиция уже сопоставлена с другим вариантом.")
+        if item.status != LibraryTransferItem.Status.PENDING:
+            raise TransferError("Композиция уже обработана или не найдена.")
+        _ensure_item_is_next(review, item)
+
+        previous_status = review.status
+        item.status = LibraryTransferItem.Status.MATCHED
+        item.target_external_id = candidate_id
+        item.target_url = candidate.get("url", "")
+        item.save(update_fields=["status", "target_external_id", "target_url", "updated_at"])
+
+        review.matched += 1
+        if not review.items.filter(status=LibraryTransferItem.Status.PENDING).exclude(
+            pk=item.pk,
+        ).exists():
+            review.status = LibraryTransfer.Status.COMPLETED
+            review.stage = "completed"
+            review.stage_detail = "Все треки обработаны"
+            review.progress = 100
+            review.completed_at = timezone.now()
+        review.save(update_fields=[
+            "matched", "status", "stage", "stage_detail", "progress", "completed_at",
+        ])
+        record_library_transfer_event(
+            transfer=review,
+            event_type=LibraryTransferEvent.Type.TRACK_MATCHED,
+            from_status=previous_status,
+            to_status=review.status,
+            stage=review.stage,
+        )
+        if previous_status != review.status and review.status == LibraryTransfer.Status.COMPLETED:
+            record_library_transfer_event(
+                transfer=review,
+                event_type=LibraryTransferEvent.Type.COMPLETED,
+                from_status=previous_status,
+                to_status=review.status,
+                stage="completed",
+            )
+        return review, item
+
+
 def select_transfer_candidate(
     *,
     profile,
@@ -56,74 +111,116 @@ def select_transfer_candidate(
     yandex_music_access=None,
     safe_candidate_url,
 ):
-    """Apply a selected provider match and persist the review state atomically."""
-    review, item = _locked_review_and_item(
+    """Apply a candidate through a durable two-phase external-operation journal.
+
+    The operation intent is committed before the provider call. If the process
+    dies after a remote mutation, a repeated request sees the journal entry and
+    refuses to replay it. A confirmed result can be reused to finish local
+    persistence without issuing another provider request.
+    """
+    operation_key = f"manual-match:{item_id}"
+    with transaction.atomic():
+        review, item = _locked_review_and_item(
+            profile=profile,
+            transfer_id=transfer_id,
+            item_id=item_id,
+        )
+        _ensure_item_is_next(review, item)
+        candidate = next(
+            (entry for entry in item.candidates if entry.get("id") == candidate_id),
+            None,
+        )
+        if not candidate:
+            raise TransferError(
+                "Выбранный вариант отсутствует в результатах поиска. Выполни поиск повторно."
+            )
+
+        operation = LibraryTransferOperation.objects.filter(
+            transfer=review,
+            operation_key=operation_key,
+        ).first()
+        if operation:
+            if operation.status != LibraryTransferOperation.Status.SUCCEEDED:
+                raise TransferError(
+                    "Внешняя операция уже запускалась и требует сверки. "
+                    "Повторная отправка заблокирована во избежание дубля."
+                )
+            if operation.result.get("candidate_id") != candidate_id:
+                raise TransferError("Для этой композиции уже подтверждён другой вариант.")
+            operation_result = operation.result
+            execute_provider = False
+        else:
+            operation = LibraryTransferOperation.objects.create(
+                transfer=review,
+                item=item,
+                operation_key=operation_key,
+                operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
+                status=LibraryTransferOperation.Status.IN_PROGRESS,
+            )
+            operation_result = {}
+            execute_provider = True
+
+    if execute_provider:
+        try:
+            playlist_id, target_url = apply_review_candidate_to_provider(
+                review=review,
+                item=item,
+                candidate=candidate,
+                candidate_id=candidate_id,
+                spotify_access=spotify_access,
+                soundcloud_access=soundcloud_access,
+                yandex_music_access=yandex_music_access,
+                safe_candidate_url=safe_candidate_url,
+            )
+        except Exception as exc:
+            LibraryTransferOperation.objects.filter(pk=operation.pk).update(
+                status=LibraryTransferOperation.Status.UNCERTAIN,
+                error_message="Провайдер мог применить изменение; требуется сверка.",
+                updated_at=timezone.now(),
+            )
+            logger.warning(
+                "Manual provider operation became uncertain transfer_id=%s item_id=%s",
+                transfer_id,
+                item_id,
+                exc_info=True,
+            )
+            if isinstance(exc, TransferError):
+                raise
+            raise TransferError(
+                "Не удалось подтвердить результат у внешнего сервиса. "
+                "Повторная отправка заблокирована до сверки."
+            ) from exc
+
+        operation_result = {
+            "candidate_id": candidate_id,
+            "playlist_id": str(playlist_id),
+            "target_url": target_url,
+        }
+        LibraryTransferOperation.objects.filter(pk=operation.pk).update(
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result=operation_result,
+            error_message="",
+            updated_at=timezone.now(),
+        )
+
+    with transaction.atomic():
+        review = LibraryTransfer.objects.select_for_update().get(
+            pk=transfer_id,
+            profile=profile,
+        )
+        review.provider_playlist_id = operation_result["playlist_id"]
+        review.target_url = operation_result["target_url"]
+        review.save(update_fields=["provider_playlist_id", "target_url"])
+
+    review, item = _persist_selected_match(
         profile=profile,
         transfer_id=transfer_id,
         item_id=item_id,
-    )
-    _ensure_item_is_next(review, item)
-
-    candidate = next(
-        (entry for entry in item.candidates if entry.get("id") == candidate_id),
-        None,
-    )
-    if not candidate:
-        raise TransferError(
-            "Выбранный вариант отсутствует в результатах поиска. Выполни поиск повторно."
-        )
-
-    playlist_id, target_url = apply_review_candidate_to_provider(
-        review=review,
-        item=item,
         candidate=candidate,
         candidate_id=candidate_id,
-        spotify_access=spotify_access,
-        soundcloud_access=soundcloud_access,
-        yandex_music_access=yandex_music_access,
-        safe_candidate_url=safe_candidate_url,
     )
-    previous_status = review.status
-    review.provider_playlist_id = playlist_id
-    review.target_url = target_url
-
-    review.save(update_fields=["provider_playlist_id", "target_url"])
-
-    item.status = LibraryTransferItem.Status.MATCHED
-    item.target_external_id = candidate_id
-    item.target_url = candidate.get("url", "")
-    item.save(update_fields=["status", "target_external_id", "target_url", "updated_at"])
-
-    review.matched += 1
-    if not review.items.filter(
-        status=LibraryTransferItem.Status.PENDING,
-    ).exclude(pk=item.pk).exists():
-        review.status = LibraryTransfer.Status.COMPLETED
-        review.stage = "completed"
-        review.stage_detail = "Все треки обработаны"
-        review.progress = 100
-        review.completed_at = timezone.now()
-    review.save(update_fields=[
-        "matched", "status", "stage", "stage_detail", "progress", "completed_at",
-    ])
-    record_library_transfer_event(
-        transfer=review,
-        event_type=LibraryTransferEvent.Type.TRACK_MATCHED,
-        from_status=previous_status,
-        to_status=review.status,
-        stage=review.stage,
-    )
-    if previous_status != review.status and review.status == LibraryTransfer.Status.COMPLETED:
-        record_library_transfer_event(
-            transfer=review,
-            event_type=LibraryTransferEvent.Type.COMPLETED,
-            from_status=previous_status,
-            to_status=review.status,
-            stage="completed",
-        )
-
     logger.info(
-        "Manual track match selected transfer_id=%s item_id=%s",
+        "Manual track match persisted transfer_id=%s item_id=%s",
         review.pk,
         item.pk,
     )
