@@ -222,7 +222,12 @@ class LibraryTransferOperation(models.Model):
         SUCCEEDED = "succeeded", "Подтверждено"
         UNCERTAIN = "uncertain", "Требует сверки"
 
-    id = models.BigAutoField(primary_key=True)
+    id = models.BigAutoField(
+        auto_created=True,
+        primary_key=True,
+        serialize=False,
+        verbose_name="ID",
+    )
     transfer = models.ForeignKey(
         LibraryTransfer,
         on_delete=models.CASCADE,
@@ -254,6 +259,6 @@ class LibraryTransferOperation(models.Model):
         indexes = [
             models.Index(
                 fields=("transfer", "status"),
-                name="lib_transfer_operation_status_idx",
+                name="lib_xfer_op_status_idx",
             ),
         ]
