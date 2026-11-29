@@ -33,8 +33,9 @@ class LibraryTransferPersistenceTests(TestCase):
             position=1,
         )
 
-    def test_persists_matched_tracks_and_pending_candidates_in_source_order(self):
+    def test_persists_transfer_history_without_creating_a_library_playlist(self):
         candidate = {"id": "candidate-2", "title": "Pending"}
+        playlist_count = LibraryPlaylist.objects.count()
         review = persist_library_transfer(
             playlist=self.source,
             target_provider=LibraryPlaylist.Provider.SPOTIFY,
@@ -59,12 +60,10 @@ class LibraryTransferPersistenceTests(TestCase):
         self.assertEqual(matched_item.target_external_id, "remote-1")
         self.assertEqual(pending_item.status, LibraryTransferItem.Status.PENDING)
         self.assertEqual(pending_item.candidates, [candidate])
-        self.assertEqual(
-            list(review.target_playlist.tracks.values_list("position", flat=True)),
-            [0],
-        )
+        self.assertIsNone(review.target_playlist)
+        self.assertEqual(LibraryPlaylist.objects.count(), playlist_count)
 
-    def test_persistence_rolls_back_target_playlist_when_review_items_fail(self):
+    def test_persistence_rolls_back_transfer_when_review_items_fail(self):
         before = LibraryPlaylist.objects.count()
         with (
             patch(
