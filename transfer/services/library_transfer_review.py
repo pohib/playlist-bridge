@@ -5,7 +5,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import LibraryTrack, LibraryTransfer, LibraryTransferItem
+from ..models import LibraryTransfer, LibraryTransferItem
 from .common import TransferError
 from .library_transfer_review_provider import apply_review_candidate_to_provider
 
@@ -85,27 +85,12 @@ def select_transfer_candidate(
     review.provider_playlist_id = playlist_id
     review.target_url = target_url
 
-    if review.target_playlist:
-        review.target_playlist.external_url = review.target_url
-        review.target_playlist.save(update_fields=["external_url", "updated_at"])
     review.save(update_fields=["provider_playlist_id", "target_url"])
 
     item.status = LibraryTransferItem.Status.MATCHED
     item.target_external_id = candidate_id
     item.target_url = candidate.get("url", "")
     item.save(update_fields=["status", "target_external_id", "target_url", "updated_at"])
-
-    if review.provider_playlist_id and review.target_playlist:
-        LibraryTrack.objects.create(
-            playlist=review.target_playlist,
-            title=item.source_track.title,
-            artist=item.source_track.artist,
-            album=item.source_track.album,
-            duration_ms=item.source_track.duration_ms,
-            external_id=candidate_id,
-            external_url=candidate.get("url", ""),
-            position=item.position,
-        )
 
     review.matched += 1
     if not review.items.filter(
