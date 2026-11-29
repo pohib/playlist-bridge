@@ -939,7 +939,7 @@ class UnifiedLibraryTransferTests(TestCase):
     @patch("transfer.services.library_transfer_workflow.SoundCloudClient")
     def test_transfer_library_playlist_to_soundcloud(self, soundcloud_class, _token):
         from ..credentials import get_session_fingerprint
-        from ..models import LibraryPlaylist, LibraryProfile, LibraryTrack
+        from ..models import LibraryPlaylist, LibraryProfile, LibraryTrack, LibraryTransfer
 
         profile, _ = LibraryProfile.objects.get_or_create(
             session_fingerprint=get_session_fingerprint(self.client),
