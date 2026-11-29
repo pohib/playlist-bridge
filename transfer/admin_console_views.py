@@ -267,6 +267,13 @@ def console_integrations(request):
     events = ProviderIntegrationEvent.objects.select_related("transfer_job")
     provider = (request.GET.get("provider") or "").strip()
     category = (request.GET.get("category") or "").strip()
+    severity = (request.GET.get("severity") or "").strip()
+    raw_status_code = (request.GET.get("status_code") or "").strip()
+    status_code = None
+    if raw_status_code.isdigit() and 100 <= int(raw_status_code) <= 599:
+        status_code = int(raw_status_code)
+    else:
+        raw_status_code = ""
     date_from_raw = (request.GET.get("date_from") or "").strip()
     date_to_raw = (request.GET.get("date_to") or "").strip()
     query = (request.GET.get("q") or "").strip()[:100]
@@ -275,6 +282,7 @@ def console_integrations(request):
 
     valid_providers = {value for value, _label in ProviderIntegrationEvent.Provider.choices}
     valid_categories = {value for value, _label in ProviderIntegrationEvent.Category.choices}
+    valid_severities = {value for value, _label in ProviderIntegrationEvent.Severity.choices}
     if provider in valid_providers:
         events = events.filter(provider=provider)
     else:
@@ -283,6 +291,12 @@ def console_integrations(request):
         events = events.filter(category=category)
     else:
         category = ""
+    if severity in valid_severities:
+        events = events.filter(severity=severity)
+    else:
+        severity = ""
+    if status_code is not None:
+        events = events.filter(status_code=status_code)
     if date_from and date_to and date_from > date_to:
         events = events.none()
     else:
@@ -316,8 +330,11 @@ def console_integrations(request):
         "summary": summary,
         "provider": provider,
         "category": category,
+        "severity": severity,
+        "status_code": raw_status_code,
         "providers": ProviderIntegrationEvent.Provider.choices,
         "categories": ProviderIntegrationEvent.Category.choices,
+        "severities": ProviderIntegrationEvent.Severity.choices,
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
         "query": query,
