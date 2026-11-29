@@ -158,6 +158,7 @@ class LibraryTransferEvent(models.Model):
             "preparing": "Подготовка",
             "matching": "Сопоставление",
             "uploading": "Загрузка",
+            "publishing": "Публикация",
             "review": "Ручная проверка",
             "completed": "Завершён",
             "failed": "Ошибка",
