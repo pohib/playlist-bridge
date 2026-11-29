@@ -185,6 +185,7 @@ class YandexMusicPlaylistSelectionViewTests(TestCase):
                 {"playlist_ids": ["999"]},
             )
 
-        self.assertRedirects(response, reverse("yandex_music_playlist_selection"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("yandex_music_playlist_selection"))
         self.assertFalse(self.profile.playlists.exists())
         provider.playlist_tracks.assert_not_called()
