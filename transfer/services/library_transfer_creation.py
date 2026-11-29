@@ -158,7 +158,7 @@ def create_library_transfer(
                 client.add_items(token, created_id, target_ids)
                 return created_id
 
-            operation, target_id = _run_journaled_publish(
+            _operation, target_id = _run_journaled_publish(
                 review=review,
                 callback=publish_spotify_playlist,
                 intended_ids=target_ids,
@@ -198,7 +198,7 @@ def create_library_transfer(
                     ),
                 }
 
-            operation, result = _run_journaled_publish(
+            _operation, result = _run_journaled_publish(
                 review=review,
                 callback=publish_soundcloud_playlist,
                 intended_ids=target_ids,
