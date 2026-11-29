@@ -58,28 +58,24 @@ class LibraryTransferLauncherTests(TestCase):
         self.assertContains(response, "Начать перенос")
         self.assertNotContains(response, "library-card-transfer")
 
-    @patch("transfer.library_transfer_create_views.create_library_transfer_workflow")
-    def test_library_launcher_starts_transfer_for_owned_playlist(self, create_workflow):
-        transfer_id = uuid.uuid4()
-        create_workflow.return_value = (
-            SimpleNamespace(pk=transfer_id, total=1),
-            {"track": {"id": "matched"}},
-            [],
-        )
-
+    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    def test_library_launcher_queues_transfer_for_owned_playlist(self, enqueue):
         response = self.client.post(
             reverse("library_transfer_from_library"),
             {"playlist_id": str(self.playlist.pk), "target_provider": "spotify"},
         )
 
+        self.assertEqual(response.status_code, 302)
+        review = LibraryTransfer.objects.get(source_playlist=self.playlist)
         self.assertRedirects(
             response,
-            reverse("transfer_review", kwargs={"transfer_id": transfer_id}),
+            reverse("transfer_review", kwargs={"transfer_id": review.pk}),
             fetch_redirect_response=False,
         )
-        create_workflow.assert_called_once()
-        self.assertEqual(create_workflow.call_args.kwargs["playlist"], self.playlist)
-        self.assertEqual(create_workflow.call_args.kwargs["target_provider"], "spotify")
+        self.assertEqual(review.status, LibraryTransfer.Status.QUEUED)
+        self.assertEqual(review.stage, "queued")
+        self.assertEqual(review.total, 1)
+        enqueue.assert_called_once_with(str(review.pk))
 
     def test_library_launcher_rejects_malformed_playlist_id(self):
         response = self.client.post(
