@@ -2,6 +2,7 @@
 
 import logging
 
+from django.db import transaction
 from django.utils import timezone
 
 from ..models import LibraryPlaylist, LibraryTransfer, LibraryTransferOperation
@@ -251,7 +252,7 @@ def create_library_transfer(
                     client.add_tracks(created_id, batch_tracks)
                 return created_id, created["url"]
 
-            operation, (target_id, target_url) = _run_journaled_publish(
+            _operation, (target_id, target_url) = _run_journaled_publish(
                 review=review,
                 callback=publish_yandex_playlist,
                 intended_ids=[
