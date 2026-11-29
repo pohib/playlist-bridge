@@ -125,9 +125,21 @@ class LibraryTransferReviewServiceTests(TestCase):
     def test_confirmed_provider_operation_can_finish_local_persistence_without_replay(self):
         from unittest.mock import patch
 
+        from transfer.services import library_transfer_review as review_service
+
+        persist_match = review_service._persist_selected_match
+        calls = 0
+
+        def fail_once(**kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise RuntimeError("local database unavailable")
+            return persist_match(**kwargs)
+
         with patch(
             "transfer.services.library_transfer_review._persist_selected_match",
-            side_effect=[RuntimeError("local database unavailable"), None],
+            side_effect=fail_once,
         ):
             with self.assertRaisesMessage(RuntimeError, "local database unavailable"):
                 self._select()
