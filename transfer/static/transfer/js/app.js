@@ -10,6 +10,32 @@
   }
   const librarySearch=document.getElementById("library-search");
   if(librarySearch)librarySearch.addEventListener("input",()=>{const query=librarySearch.value.trim().toLocaleLowerCase();document.querySelectorAll(".library-card-shell").forEach(card=>{card.hidden=!card.textContent.toLocaleLowerCase().includes(query);});});
+  const yandexPicker=document.querySelector(".yandex-selection-form");
+  if(yandexPicker){
+    const choices=Array.from(yandexPicker.querySelectorAll('input[name="playlist_ids"]:not(:disabled)'));
+    const selectAll=yandexPicker.querySelector("[data-yandex-select-all]");
+    const count=yandexPicker.querySelector("[data-yandex-selection-count]");
+    const submit=yandexPicker.querySelector('button[type="submit"]');
+    const updateSelection=()=>{
+      const selected=choices.filter(input=>input.checked).length;
+      if(count)count.textContent="Выбрано: "+selected;
+      if(submit)submit.disabled=selected===0;
+      if(selectAll)selectAll.textContent=choices.length&&choices.every(input=>input.checked)?"Снять выделение":"Выбрать все доступные";
+    };
+    choices.forEach(input=>input.addEventListener("change",updateSelection));
+    if(selectAll)selectAll.addEventListener("click",()=>{
+      const shouldSelect=!choices.length||!choices.every(input=>input.checked);
+      choices.forEach(input=>{input.checked=shouldSelect;});
+      updateSelection();
+    });
+    yandexPicker.addEventListener("submit",event=>{
+      if(!choices.some(input=>input.checked)){
+        event.preventDefault();
+        if(count)count.textContent="Сначала отметь хотя бы один плейлист";
+      }
+    });
+    updateSelection();
+  }
   const player=document.getElementById("global-player");if(!player)return;
   const key="playlist-bridge-player-v2",el=id=>document.getElementById(id),audio=el("player-audio"),popoutChannel="BroadcastChannel" in window?new BroadcastChannel("playlist-bridge-player"):null;let popoutWindow=null;
   const ui={cover:el("player-cover"),placeholder:el("player-placeholder"),title:el("player-title"),artist:el("player-artist"),provider:el("player-provider"),embed:el("player-embed"),count:el("player-queue-count"),size:el("player-queue-size"),list:el("player-queue-list"),panel:el("player-queue-panel"),backdrop:el("player-queue-backdrop"),toggle:el("player-queue-toggle"),source:el("player-source-mode"),summary:el("player-queue-summary"),searchResults:el("player-search-results"),transport:el("player-transport"),trackTransport:el("player-track-transport"),play:el("player-play-pause"),repeat:el("player-repeat"),shuffle:el("player-shuffle"),progress:el("player-progress"),currentTime:el("player-current-time"),duration:el("player-duration"),status:el("player-status"),volume:el("player-volume"),mute:el("player-mute"),collapse:el("player-collapse"),expand:el("player-expand"),popout:el("player-popout"),eqOpen:el("player-eq-open"),eqPanel:el("player-eq-panel"),eqClose:el("player-eq-close"),eqEnabled:el("player-eq-enabled"),eqPreset:el("player-eq-preset"),eqPresetNote:el("player-eq-preset-note"),eqPresetName:el("player-eq-preset-name"),eqPresetSave:el("player-eq-preset-save"),eqPresetDelete:el("player-eq-preset-delete"),eqReset:el("player-eq-reset"),eqGraph:el("player-eq-graph"),eqCurve:el("player-eq-curve"),eqArea:el("player-eq-area"),eqPoints:el("player-eq-points"),eqNote:el("player-eq-note"),csrf:document.querySelector("#player-csrf-form input[name=csrfmiddlewaretoken]")};
