@@ -52,6 +52,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         provider_playlist_id="",
         status=LibraryTransfer.Status.QUEUED,
         stage="queued",
+        stage_detail="Ожидает свободного обработчика",
         progress=0,
         total=track_count,
     )
@@ -64,8 +65,9 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         )
         review.status = LibraryTransfer.Status.FAILED
         review.stage = "failed"
+        review.stage_detail = "Не удалось запустить фоновую задачу"
         review.error = "Не удалось поставить перенос в очередь. Попробуй ещё раз."
-        review.save(update_fields=["status", "stage", "error"])
+        review.save(update_fields=["status", "stage", "stage_detail", "error"])
         enqueued = False
 
     target_label = dict(LibraryPlaylist.Provider.choices).get(target, target)
