@@ -83,15 +83,6 @@ def transfer_review(request, transfer_id):
         "skipped_count": skipped_count,
         "processed_count": processed_count,
         "progress_percent": progress_percent,
-        "stage_labels": {
-            "queued": "Ожидает запуска",
-            "preparing": "Подготовка подключения",
-            "matching": "Поиск совпадений",
-            "publishing": "Создание плейлиста и добавление треков",
-            "review": "Ожидает ручной проверки",
-            "completed": "Завершено",
-            "failed": "Ошибка",
-        },
     })
 
 
