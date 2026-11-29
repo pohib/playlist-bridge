@@ -323,6 +323,22 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(context["security_events"], [matching])
         self.assertEqual(context["security_filters"]["activity_user_agent"], "Chrome/154")
 
+    def test_user_activity_pagination_preserves_user_agent_filter(self):
+        for index in range(21):
+            UserSecurityEvent.objects.create(
+                user=self.target, username_snapshot=self.target.get_username(),
+                event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+                user_agent=f"Chrome/154 test-client-{index}",
+            )
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse("admin_console_user_detail", args=[self.target.pk]),
+            {"activity_user_agent": "Chrome/154"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Страница 1 из 2")
+        self.assertContains(response, "activity_user_agent=Chrome%2F154")
+
     def test_user_activity_can_be_filtered_by_request_id(self):
         request_id = "12345678-1234-5678-1234-567812345678"
         matching = UserSecurityEvent.objects.create(
