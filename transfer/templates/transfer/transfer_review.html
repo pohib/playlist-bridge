@@ -14,7 +14,7 @@
 
 <section class="content-panel transfer-progress-panel">
   <div class="transfer-progress-heading">
-    <div><span class="section-kicker">ОБЩИЙ РЕЗУЛЬТАТ</span><h2>{% if transfer.status == 'queued' %}Перенос ожидает свободного обработчика{% elif transfer.status == 'running' %}{{ stage_labels|default_if_none:'' }}{% elif transfer.status == 'failed' %}Не удалось завершить перенос{% elif pending_count %}Нужно разобрать оставшиеся треки{% else %}Все композиции обработаны{% endif %}</h2></div>
+    <div><span class="section-kicker">ОБЩИЙ РЕЗУЛЬТАТ</span><h2>{% if transfer.status == 'queued' %}Перенос ожидает свободного обработчика{% elif transfer.status == 'running' %}{{ transfer.progress }}% — выполнение задачи{% elif transfer.status == 'failed' %}Не удалось завершить перенос{% elif pending_count %}Нужно разобрать оставшиеся треки{% else %}Все композиции обработаны{% endif %}</h2></div>
     <span class="transfer-progress-percent">{{ progress_percent }}%</span>
   </div>
   <div class="transfer-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress_percent }}" aria-label="Обработано композиций"><span style="width:{{ progress_percent }}%"></span></div>
