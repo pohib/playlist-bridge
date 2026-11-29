@@ -78,28 +78,42 @@ def apply_review_candidate_to_provider(
 
         playlist_id = review.provider_playlist_id
         target_url = review.target_url
+        playlist_created_with_tracks = False
         if not playlist_id:
             result = client.create_playlist(
                 token,
                 review.source_playlist.title,
-                ordered_ids,
+                [] if operation is not None else ordered_ids,
             )
             playlist_id = str(result["id"])
             target_url = (
                 safe_candidate_url(result.get("permalink_url"), "soundcloud")
                 or "https://soundcloud.com"
             )
-        else:
+            playlist_created_with_tracks = operation is None
             if operation is not None:
-                operation.refresh_from_db()
                 operation.result = {
-                    **operation.result,
+                    **(operation.result if isinstance(operation.result, dict) else {}),
                     "candidate_id": candidate_id,
                     "playlist_id": str(playlist_id),
                     "target_url": target_url,
-                    "stage": "provider_mutation_pending",
+                    "created_by_operation": True,
+                    "stage": "playlist_created",
                 }
                 operation.save(update_fields=["result", "updated_at"])
+
+        if operation is not None:
+            operation.refresh_from_db()
+            operation.result = {
+                **(operation.result if isinstance(operation.result, dict) else {}),
+                "candidate_id": candidate_id,
+                "playlist_id": str(playlist_id),
+                "target_url": target_url,
+                "stage": "provider_mutation_pending",
+            }
+            operation.save(update_fields=["result", "updated_at"])
+
+        if not playlist_created_with_tracks:
             client.update_playlist_tracks(token, playlist_id, ordered_ids)
         return playlist_id, target_url
 

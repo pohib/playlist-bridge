@@ -81,6 +81,45 @@ class LibraryTransferReviewProviderTests(TestCase):
             ["111", "222"],
         )
 
+    def test_new_soundcloud_playlist_is_checkpointed_before_track_mutation(self):
+        self.provider.create_playlist.return_value = {
+            "id": 999,
+            "permalink_url": "https://soundcloud.com/user/source",
+        }
+        operation = Mock()
+        operation.result = {}
+
+        def assert_checkpoint_before_update(token, playlist_id, track_ids):
+            self.assertEqual(token, "token")
+            self.assertEqual(playlist_id, "999")
+            self.assertEqual(track_ids, ["111", "222"])
+            self.assertEqual(operation.result["playlist_id"], "999")
+            self.assertTrue(operation.result["created_by_operation"])
+            self.assertEqual(operation.result["stage"], "provider_mutation_pending")
+
+        self.provider.update_playlist_tracks.side_effect = assert_checkpoint_before_update
+
+        playlist_id, target_url = apply_review_candidate_to_provider(
+            review=self.review,
+            item=self.second_item,
+            candidate={"id": "222"},
+            candidate_id="222",
+            spotify_access=Mock(),
+            soundcloud_access=lambda: (self.provider, "token"),
+            safe_candidate_url=self.safe_url,
+            operation=operation,
+        )
+
+        self.assertEqual(playlist_id, "999")
+        self.assertEqual(target_url, "https://soundcloud.com/user/source")
+        self.provider.create_playlist.assert_called_once_with("token", "Source", [])
+        self.provider.update_playlist_tracks.assert_called_once_with(
+            "token",
+            "999",
+            ["111", "222"],
+        )
+        self.assertEqual(operation.save.call_count, 2)
+
     def test_updates_existing_soundcloud_playlist_in_source_order(self):
         self.review.provider_playlist_id = "existing-playlist"
         self.review.target_url = "https://soundcloud.com/user/source"
