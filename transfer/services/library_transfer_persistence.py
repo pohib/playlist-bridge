@@ -16,23 +16,36 @@ def persist_library_transfer(
     unmatched,
     target_id,
     target_url,
+    review=None,
 ):
     """Persist transfer history and review items without mirroring the target playlist."""
     pending_by_id = {track.pk: candidates for track, candidates in unmatched}
-    review = LibraryTransfer.objects.create(
-        profile=playlist.profile,
-        source_playlist=playlist,
-        target_provider=target_provider,
-        provider_playlist_id=str(target_id),
-        target_url=target_url,
-        status=(
+    values = {
+        "provider_playlist_id": str(target_id),
+        "target_url": target_url,
+        "status": (
             LibraryTransfer.Status.REVIEW
             if unmatched else LibraryTransfer.Status.COMPLETED
         ),
-        total=len(tracks),
-        matched=len(matched),
-        completed_at=timezone.now() if not unmatched else None,
-    )
+        "stage": "review" if unmatched else "completed",
+        "progress": 100,
+        "error": "",
+        "heartbeat_at": timezone.now(),
+        "total": len(tracks),
+        "matched": len(matched),
+        "completed_at": timezone.now() if not unmatched else None,
+    }
+    if review is None:
+        review = LibraryTransfer.objects.create(
+            profile=playlist.profile,
+            source_playlist=playlist,
+            target_provider=target_provider,
+            **values,
+        )
+    else:
+        for field, value in values.items():
+            setattr(review, field, value)
+        review.save(update_fields=[*values.keys()])
     LibraryTransferItem.objects.bulk_create([
         LibraryTransferItem(
             transfer=review,
