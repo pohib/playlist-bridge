@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="LibraryTransferOperation",
             fields=[
-                ("id", models.BigAutoField(primary_key=True, serialize=False)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("operation_key", models.CharField(max_length=64)),
                 (
                     "operation_type",
@@ -68,7 +68,7 @@ class Migration(migrations.Migration):
             model_name="librarytransferoperation",
             index=models.Index(
                 fields=["transfer", "status"],
-                name="lib_transfer_operation_status_idx",
+                name="lib_xfer_op_status_idx",
             ),
         ),
     ]
