@@ -1891,3 +1891,125 @@ select[multiple]:focus { outline:0; border-color:rgba(105,226,157,.68); box-shad
   padding-left: 10px;
   font-size: 10px;
 }
+
+
+/* Yandex Music connection card and device authorization flow. */
+.connection-card-yandex {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  gap: 0;
+  border-color: rgba(111, 190, 255, .22);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(104, 132, 255, .14), transparent 48%),
+    radial-gradient(ellipse at 0% 100%, rgba(76, 207, 165, .08), transparent 42%),
+    linear-gradient(145deg, rgba(24, 34, 55, .96), rgba(11, 17, 30, .96));
+  box-shadow: 0 20px 60px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.035);
+}
+.connection-card-yandex:before {
+  position: absolute;
+  z-index: -1;
+  top: -75px;
+  right: -65px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(105,151,255,.13), transparent 70%);
+  content: "";
+  pointer-events: none;
+}
+.connection-card-yandex h2 { margin-top: 20px; }
+.connection-card-yandex > p { min-height: 0; margin: 0 0 20px; }
+.connection-card-yandex > .muted-copy { display: block; margin-top: 15px; }
+.connection-card-yandex .connection-actions {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  margin-top: auto;
+}
+.connection-card-yandex .connection-actions form { width: 100%; margin: 0; }
+.connection-card-yandex .connection-actions .primary-button,
+.connection-card-yandex .connection-actions .danger-button { width: 100%; justify-content: center; margin: 0; }
+.connection-token-form {
+  display: grid;
+  width: 100%;
+  gap: 15px;
+  margin: 2px 0 0;
+  padding: 17px;
+  border: 1px solid rgba(151,183,226,.14);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(8,15,28,.58), rgba(16,25,42,.58));
+  box-shadow: inset 0 1px rgba(255,255,255,.025);
+}
+.yandex-auth-step { display: flex; align-items: flex-start; gap: 12px; }
+.yandex-step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(117,190,255,.28);
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(93,157,255,.18), rgba(84,206,176,.1));
+  color: #a9d8ff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .04em;
+}
+.yandex-step-copy { display: grid; min-width: 0; gap: 5px; padding-top: 1px; }
+.yandex-step-copy strong { color: #edf4ff; font-size: 12px; font-weight: 850; }
+.yandex-step-copy span { color: #91a1b9; font-size: 10px; line-height: 1.65; }
+.connection-card-yandex .yandex-login-link,
+.connection-card-yandex .yandex-poll-form .primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  text-align: center;
+}
+.yandex-code-step { margin-top: 3px; }
+.device-code-panel {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 18px 14px 16px;
+  border: 1px solid rgba(112,222,180,.28);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(87,218,168,.14), transparent 72%),
+    linear-gradient(145deg, rgba(11,35,34,.88), rgba(10,24,33,.94));
+  box-shadow: 0 0 0 3px rgba(92,214,171,.045), inset 0 1px rgba(255,255,255,.045), 0 12px 30px rgba(0,0,0,.16);
+}
+.device-code-label { color: #80dcb9; font-size: 9px; font-weight: 900; letter-spacing: .2em; }
+.connection-card-yandex .device-user-code {
+  display: block;
+  max-width: 100%;
+  padding: 4px 8px;
+  color: #c5ffe4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(27px, 3.2vw, 36px);
+  font-weight: 900;
+  letter-spacing: .19em;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 0 22px rgba(100,245,184,.3);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.device-code-hint { color: #8ca99f; font-size: 9px; line-height: 1.5; text-align: center; }
+.yandex-poll-form { width: 100%; margin: 0; }
+.yandex-cancel-form { display: flex; justify-content: center; width: 100%; margin: -2px 0 0; }
+.connection-card-yandex .yandex-cancel-form .subtle-link {
+  padding: 5px 10px;
+  color: #8d9bb0;
+  font-size: 10px;
+}
+.connection-card-yandex .yandex-cancel-form .subtle-link:hover { color: #ff9ca8; }
+@media(max-width:560px) {
+  .connection-card-yandex { padding: 17px; }
+  .connection-token-form { gap: 13px; padding: 14px; }
+  .connection-card-yandex .device-user-code { font-size: clamp(25px, 8vw, 32px); letter-spacing: .14em; }
+}
