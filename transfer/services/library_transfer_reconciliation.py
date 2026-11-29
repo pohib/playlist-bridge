@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.db import transaction
 
-from ..models import LibraryTransfer, LibraryTransferItem, LibraryTransferOperation
+from ..models import LibraryPlaylist, LibraryTransfer, LibraryTransferItem, LibraryTransferOperation
 from .common import TransferError
 from .credential_service import get_access_token, load_payload
 from .library_transfer_review import _persist_selected_match
@@ -95,7 +95,7 @@ def reconcile_uncertain_manual_match(operation_id):
 
     candidate = next(
         (
-            item for item in operation.item.candidates
+            item for item in (operation.item.candidates or [])
             if str(item.get("id", "")) == candidate_id
         ),
         None,
