@@ -20,7 +20,7 @@
 </div>
 <section class="admin-panel">
   <div class="admin-panel-heading"><div><span class="admin-overline">ЖУРНАЛ</span><h2>События интеграций</h2></div></div>
-  <form method="get" class="admin-filter">
+  <form method="get" class="admin-filter admin-filter-wrap">
     <label>Сервис<select name="provider"><option value="">Все сервисы</option>{% for value,label in providers %}<option value="{{ value }}" {% if provider == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label>Категория<select name="category"><option value="">Все категории</option>{% for value,label in categories %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label>Важность<select name="severity"><option value="">Любая</option>{% for value,label in severities %}<option value="{{ value }}" {% if severity == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
