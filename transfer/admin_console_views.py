@@ -1119,6 +1119,10 @@ def console_audit(request):
             | Q(target_type__icontains=query)
             | Q(action__icontains=query)
         )
+        # Full audit metadata may contain network identifiers. Only superusers,
+        # who can already view those fields, may search inside it.
+        if request.user.is_superuser:
+            query_filter |= Q(metadata__icontains=query)
         try:
             query_filter |= Q(request_id=UUID(query))
         except (TypeError, ValueError, AttributeError):

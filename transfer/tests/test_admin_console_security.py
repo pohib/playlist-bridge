@@ -202,6 +202,41 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(staff_metadata["before"]["ip_address"], "[скрыто]")
         self.assertEqual(staff_metadata["after"]["access_token"], "[скрыто]")
 
+    def test_audit_log_superuser_can_search_metadata(self):
+        matching = AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.updated", target_type="account",
+            target_id="42", metadata={"after": {"email": "searchable@example.test"}},
+        )
+        AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.updated", target_type="account",
+            target_id="43", metadata={"after": {"email": "other@example.test"}},
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(
+                reverse("admin_console_audit"), {"q": "searchable@example.test"}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(renderer.call_args.args[2]["page"].object_list), [matching])
+
+    def test_staff_audit_search_does_not_match_hidden_network_metadata(self):
+        AdminAuditEvent.objects.create(
+            actor=self.superuser, action="security.ip_banned", target_type="security",
+            target_id="1", metadata={"ip_address": "203.0.113.77"},
+        )
+        audit_permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff.user_permissions.add(audit_permission)
+        self.client.force_login(self.staff)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(
+                reverse("admin_console_audit"), {"q": "203.0.113.77"}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(renderer.call_args.args[2]["page"].paginator.count, 0)
+
     def test_audit_log_filters_by_operator_and_target_type(self):
         operator = self.user_model.objects.create_user(
             username="audit-operator", password="test-password", is_staff=True
