@@ -168,7 +168,7 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(renderer.call_args.args[2]["security_events"], [])
 
     def test_audit_metadata_redacts_secrets_for_superusers_and_network_for_staff(self):
-        event = AdminAuditEvent.objects.create(
+        AdminAuditEvent.objects.create(
             actor=self.superuser, action="user.updated", target_type="account",
             target_id="42",
             metadata={
