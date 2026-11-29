@@ -14,6 +14,7 @@ class AdminAuditEvent(models.Model):
     target_type = models.CharField(max_length=100, blank=True)
     target_id = models.CharField(max_length=80, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
+    request_id = models.UUIDField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:

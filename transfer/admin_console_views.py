@@ -76,6 +76,12 @@ def _redact_audit_metadata(value):
     return value
 
 
+def _record_admin_audit(request, **fields):
+    """Attach the middleware request ID to every privileged audit event."""
+    fields.setdefault("request_id", getattr(request, "security_audit_id", None))
+    return _record_admin_audit(request, **fields)
+
+
 def _safe_admin_error(error):
     """Redact common credential formats before showing provider errors to staff."""
     if not error:
@@ -567,7 +573,7 @@ def console_user_detail(request, user_id):
         security_events = list(security_page.object_list)
         security_filters["activity_count"] = security_page.paginator.count
         security_filters["event_types"] = UserSecurityEvent.EventType.choices
-        AdminAuditEvent.objects.create(
+        _record_admin_audit(request, 
             actor=request.user,
             action="security.user_events_viewed",
             target_type=user_model._meta.label,
@@ -622,7 +628,7 @@ def console_toggle_user(request, user_id):
         raise PermissionDenied("Нельзя менять состояние собственной или superuser-учётной записи.")
     target.is_active = not target.is_active
     target.save(update_fields=["is_active"])
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="user.activated" if target.is_active else "user.deactivated",
         target_type=get_user_model()._meta.label,
@@ -663,7 +669,7 @@ def console_create_account_ban(request, user_id):
             messages.error(request, "Срок блокировки должен быть от 1 до 8760 часов.")
             return redirect("admin_console_user_detail", user_id=target.pk)
     ban = UserAccountBan.objects.create(user=target, reason=reason, created_by=request.user, expires_at=expires_at)
-    AdminAuditEvent.objects.create(actor=request.user, action="user.account_banned", target_type=get_user_model()._meta.label, target_id=str(target.pk), metadata={"ban_id": str(ban.pk), "expires_at": expires_at.isoformat() if expires_at else None})
+    _record_admin_audit(request, actor=request.user, action="user.account_banned", target_type=get_user_model()._meta.label, target_id=str(target.pk), metadata={"ban_id": str(ban.pk), "expires_at": expires_at.isoformat() if expires_at else None})
     messages.success(request, f"Доступ для {target.get_username()} ограничен.")
     return redirect("admin_console_user_detail", user_id=target.pk)
 
@@ -679,7 +685,7 @@ def console_revoke_account_ban(request, user_id, ban_id):
     ban = get_object_or_404(UserAccountBan.objects.select_for_update(), pk=ban_id, user=target, revoked_at__isnull=True)
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
-    AdminAuditEvent.objects.create(actor=request.user, action="user.account_ban_revoked", target_type=get_user_model()._meta.label, target_id=str(target.pk), metadata={"ban_id": str(ban.pk)})
+    _record_admin_audit(request, actor=request.user, action="user.account_ban_revoked", target_type=get_user_model()._meta.label, target_id=str(target.pk), metadata={"ban_id": str(ban.pk)})
     messages.success(request, "Ограничение снято.")
     return redirect("admin_console_user_detail", user_id=target.pk)
 
@@ -711,7 +717,7 @@ def console_ban_ip(request, user_id):
             messages.error(request, "Срок блокировки должен быть от 1 до 8760 часов.")
             return redirect("admin_console_user_detail", user_id=target.pk)
     ban = UserIPBan.objects.create(ip_address=address, reason=reason, created_by=request.user, expires_at=expires_at)
-    AdminAuditEvent.objects.create(actor=request.user, action="security.ip_banned", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"ip_address": address, "user_id": target.pk})
+    _record_admin_audit(request, actor=request.user, action="security.ip_banned", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"ip_address": address, "user_id": target.pk})
     messages.success(request, f"IP-адрес {address} заблокирован.")
     return redirect("admin_console_user_detail", user_id=target.pk)
 
@@ -726,7 +732,7 @@ def console_revoke_ip_ban(request, user_id, ban_id):
     ban = get_object_or_404(UserIPBan.objects.select_for_update(), pk=ban_id, revoked_at__isnull=True)
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
-    AdminAuditEvent.objects.create(actor=request.user, action="security.ip_ban_revoked", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"ip_address": str(ban.ip_address), "user_id": target.pk})
+    _record_admin_audit(request, actor=request.user, action="security.ip_ban_revoked", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"ip_address": str(ban.ip_address), "user_id": target.pk})
     messages.success(request, f"Блокировка IP {ban.ip_address} снята.")
     return redirect("admin_console_user_detail", user_id=target.pk)
 
@@ -770,7 +776,7 @@ def console_ip_bans(request):
         "expired_count": UserIPBan.objects.filter(expired_filter).count(),
         "revoked_count": UserIPBan.objects.filter(revoked_at__isnull=False).count(),
     }
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="security.ip_bans_viewed",
         target_type="transfer.UserIPBan",
@@ -811,7 +817,7 @@ def console_create_ip_ban(request):
         created_by=request.user,
         expires_at=expires_at,
     )
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="security.ip_banned",
         target_type="transfer.UserIPBan",
@@ -831,7 +837,7 @@ def console_revoke_ip_ban_global(request, ban_id):
     ban = get_object_or_404(UserIPBan.objects.select_for_update(), pk=ban_id, revoked_at__isnull=True)
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="security.ip_ban_revoked",
         target_type="transfer.UserIPBan",
@@ -1122,6 +1128,11 @@ def console_audit(request):
             if event.target_type == user_model._meta.label and event.target_id.isdigit()
             else ""
         )
+        event.request_id_url = (
+            f"{reverse('admin_console_security')}?q={event.request_id}"
+            if request.user.is_superuser and event.request_id
+            else ""
+        )
         event.display_metadata = (
             event.metadata if request.user.is_superuser
             else _redact_audit_metadata(event.metadata)
@@ -1190,7 +1201,7 @@ def console_security(request):
         if date_to:
             events = events.filter(created_at__date__lte=date_to)
     page = Paginator(events, 50).get_page(request.GET.get("page"))
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="security.events_viewed",
         target_type="transfer.UserSecurityEvent",
@@ -1383,7 +1394,7 @@ def console_events(request):
             ]
     events.sort(key=lambda event: event["occurred_at"], reverse=True)
     page = Paginator(events, 50).get_page(request.GET.get("page"))
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="events.center_viewed",
         target_type="transfer.AdminEventFeed",
@@ -1457,7 +1468,7 @@ def console_acknowledge_event(request):
         if already_acknowledged:
             messages.info(request, "Это событие уже подтверждено.")
         else:
-            AdminAuditEvent.objects.create(
+            _record_admin_audit(request, 
                 actor=request.user,
                 action="events.acknowledged",
                 target_type=target_type,
@@ -1532,7 +1543,7 @@ def console_update_privilege(request, user_id):
             messages.info(request, "Указанные привилегии уже имеют выбранное состояние.")
             return redirect("admin_console_privileges")
         target.save(update_fields=["is_staff", "is_superuser"])
-        AdminAuditEvent.objects.create(
+        _record_admin_audit(request, 
             actor=request.user,
             action="privilege.updated",
             target_type=user_model._meta.label,
@@ -1683,7 +1694,7 @@ def console_create_group(request):
         return redirect("admin_console_groups")
     group = Group.objects.create(name=name)
     group.permissions.set(selected)
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="role.created",
         target_type=Group._meta.label,
@@ -1749,7 +1760,7 @@ def console_update_group(request, group_id):
                 for item in selected.select_related("content_type")
             ),
         }
-        AdminAuditEvent.objects.create(
+        _record_admin_audit(request, 
             actor=request.user,
             action="role.updated",
             target_type=Group._meta.label,
@@ -1780,7 +1791,7 @@ def console_delete_group(request, group_id):
         return redirect("admin_console_groups")
 
     group_name = group.name
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="role.deleted",
         target_type=Group._meta.label,
@@ -1832,7 +1843,7 @@ def console_update_user_groups(request, user_id):
         key=lambda item: item["id"],
     )
     account.groups.set(selected)
-    AdminAuditEvent.objects.create(
+    _record_admin_audit(request, 
         actor=request.user,
         action="user.groups_updated",
         target_type=user_model._meta.label,

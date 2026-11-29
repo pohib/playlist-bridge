@@ -204,6 +204,46 @@ class AdminConsoleSecurityTests(TestCase):
         event = renderer.call_args.args[2]["page"].object_list[0]
         self.assertEqual(event.target_url, reverse("admin_console_user_detail", args=[self.target.pk]))
 
+    def test_audit_log_links_request_id_to_security_search_for_superuser(self):
+        from uuid import uuid4
+
+        request_id = uuid4()
+        AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.activated",
+            target_type=self.user_model._meta.label,
+            target_id=str(self.target.pk), request_id=request_id, metadata={},
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"))
+        self.assertEqual(response.status_code, 200)
+        event = renderer.call_args.args[2]["page"].object_list[0]
+        self.assertEqual(
+            event.request_id_url,
+            f"{reverse('admin_console_security')}?q={request_id}",
+        )
+
+    def test_audit_log_does_not_expose_request_id_link_to_staff(self):
+        from uuid import uuid4
+
+        request_id = uuid4()
+        AdminAuditEvent.objects.create(
+            actor=self.superuser, action="user.activated",
+            target_type=self.user_model._meta.label,
+            target_id=str(self.target.pk), request_id=request_id, metadata={},
+        )
+        audit_permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff.user_permissions.add(audit_permission)
+        self.client.force_login(self.staff)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"))
+        self.assertEqual(response.status_code, 200)
+        event = renderer.call_args.args[2]["page"].object_list[0]
+        self.assertEqual(event.request_id_url, "")
+
     def test_audit_log_ignores_unknown_target_type_filter(self):
         AdminAuditEvent.objects.create(
             actor=self.superuser, action="user.activated", target_type="auth.User",
