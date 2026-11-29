@@ -893,6 +893,35 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Не запускай повторную публикацию или добавление трека")
         self.assertNotContains(response, "spotify-private-playlist-id")
 
+    def test_library_transfer_detail_preserves_operation_filters_when_filtering_items(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="uncertain-op",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk]),
+            {
+                "operation_status": LibraryTransferOperation.Status.UNCERTAIN,
+                "operation_type": LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="operation_status" value="uncertain"', html=False)
+        self.assertContains(response, 'name="operation_type" value="initial_publish"', html=False)
+
     def test_library_transfer_detail_reports_age_of_running_activity(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile,

@@ -104,6 +104,8 @@
   {% if filtered_operation_count > 30 %}<p class="admin-muted">Показаны последние 30 операций из отфильтрованного списка.</p>{% endif %}
 </section>
 <form class="admin-filter admin-filter-wrap" method="get">
+  {% if operation_status %}<input type="hidden" name="operation_status" value="{{ operation_status }}">{% endif %}
+  {% if operation_type %}<input type="hidden" name="operation_type" value="{{ operation_type }}">{% endif %}
   <label>Статус трека
     <select name="status">
       <option value="">Все треки</option>
@@ -114,7 +116,7 @@
     <input name="q" value="{{ query }}" placeholder="Название, исполнитель или альбом" maxlength="100">
   </label>
   <button type="submit">Применить</button>
-  {% if item_status or query %}<a href="{% url 'admin_console_library_transfer_detail' transfer.id %}">Сбросить</a>{% endif %}
+  {% if item_status or query %}<a href="{% url 'admin_console_library_transfer_detail' transfer.id %}{% if operation_status or operation_type %}?{% if operation_status %}operation_status={{ operation_status|urlencode }}{% endif %}{% if operation_status and operation_type %}&{% endif %}{% if operation_type %}operation_type={{ operation_type|urlencode }}{% endif %}{% endif %}">Сбросить</a>{% endif %}
 </form>
 <div class="admin-panel admin-table-wrap">
   <table class="admin-table admin-library-transfer-table">
