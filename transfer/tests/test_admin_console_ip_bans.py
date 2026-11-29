@@ -75,9 +75,14 @@ class AdminConsoleIPBanRegistryTests(TestCase):
         ban = UserIPBan.objects.get(ip_address="203.0.113.25")
         self.assertEqual(ban.created_by, self.root)
         self.assertGreater(ban.expires_at, timezone.now())
-        self.assertTrue(AdminAuditEvent.objects.filter(
+        event = AdminAuditEvent.objects.get(
             actor=self.root, action="security.ip_banned", target_id=str(ban.pk)
-        ).exists())
+        )
+        self.assertIsNone(event.metadata["before"])
+        self.assertEqual(event.metadata["after"]["ip_address"], "203.0.113.25")
+        self.assertEqual(event.metadata["after"]["reason"], "Подозрительная активность")
+        self.assertTrue(event.metadata["after"]["active"])
+        self.assertEqual(event.metadata["after"]["created_by_id"], self.root.pk)
 
     def test_revoke_ip_ban_records_actor_and_timestamp(self):
         ban = UserIPBan.objects.create(
@@ -91,9 +96,13 @@ class AdminConsoleIPBanRegistryTests(TestCase):
         ban.refresh_from_db()
         self.assertEqual(ban.revoked_by, self.root)
         self.assertIsNotNone(ban.revoked_at)
-        self.assertTrue(AdminAuditEvent.objects.filter(
+        event = AdminAuditEvent.objects.get(
             actor=self.root, action="security.ip_ban_revoked", target_id=str(ban.pk)
-        ).exists())
+        )
+        self.assertTrue(event.metadata["before"]["active"])
+        self.assertFalse(event.metadata["after"]["active"])
+        self.assertEqual(event.metadata["before"]["reason"], "Тест")
+        self.assertEqual(event.metadata["after"]["revoked_by_id"], self.root.pk)
 
     def test_ip_ban_creation_rolls_back_when_audit_write_fails(self):
         self.client.force_login(self.root)

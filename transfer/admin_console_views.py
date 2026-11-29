@@ -756,7 +756,7 @@ def console_ban_ip(request, user_id):
             messages.error(request, "Срок блокировки должен быть от 1 до 8760 часов.")
             return redirect("admin_console_user_detail", user_id=target.pk)
     ban = UserIPBan.objects.create(ip_address=address, reason=reason, created_by=request.user, expires_at=expires_at)
-    _record_admin_audit(request, actor=request.user, action="security.ip_banned", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"ip_address": address, "user_id": target.pk})
+    _record_admin_audit(request, actor=request.user, action="security.ip_banned", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"before": None, "after": {"ip_address": address, "reason": reason, "expires_at": expires_at.isoformat() if expires_at else None, "created_by_id": request.user.pk, "user_id": target.pk, "active": True}})
     messages.success(request, f"IP-адрес {address} заблокирован.")
     return redirect("admin_console_user_detail", user_id=target.pk)
 
@@ -771,7 +771,7 @@ def console_revoke_ip_ban(request, user_id, ban_id):
     ban = get_object_or_404(UserIPBan.objects.select_for_update(), pk=ban_id, revoked_at__isnull=True)
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
-    _record_admin_audit(request, actor=request.user, action="security.ip_ban_revoked", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"ip_address": str(ban.ip_address), "user_id": target.pk})
+    _record_admin_audit(request, actor=request.user, action="security.ip_ban_revoked", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"before": {"ip_address": str(ban.ip_address), "reason": ban.reason, "expires_at": ban.expires_at.isoformat() if ban.expires_at else None, "active": True}, "after": {"ip_address": str(ban.ip_address), "reason": ban.reason, "expires_at": ban.expires_at.isoformat() if ban.expires_at else None, "revoked_by_id": request.user.pk, "active": False}, "user_id": target.pk})
     messages.success(request, f"Блокировка IP {ban.ip_address} снята.")
     return redirect("admin_console_user_detail", user_id=target.pk)
 
@@ -861,7 +861,7 @@ def console_create_ip_ban(request):
         action="security.ip_banned",
         target_type="transfer.UserIPBan",
         target_id=str(ban.pk),
-        metadata={"ip_address": address, "source": "ip_ban_registry", "created": True},
+        metadata={"before": None, "after": {"ip_address": address, "reason": reason, "expires_at": expires_at.isoformat() if expires_at else None, "created_by_id": request.user.pk, "active": True}, "source": "ip_ban_registry"},
     )
     messages.success(request, f"IP-адрес {address} заблокирован.")
     return redirect("admin_console_ip_bans")
@@ -881,7 +881,7 @@ def console_revoke_ip_ban_global(request, ban_id):
         action="security.ip_ban_revoked",
         target_type="transfer.UserIPBan",
         target_id=str(ban.pk),
-        metadata={"ip_address": str(ban.ip_address), "source": "ip_ban_registry"},
+        metadata={"before": {"ip_address": str(ban.ip_address), "reason": ban.reason, "expires_at": ban.expires_at.isoformat() if ban.expires_at else None, "active": True}, "after": {"ip_address": str(ban.ip_address), "reason": ban.reason, "expires_at": ban.expires_at.isoformat() if ban.expires_at else None, "revoked_by_id": request.user.pk, "active": False}, "source": "ip_ban_registry"},
     )
     messages.success(request, f"Блокировка IP {ban.ip_address} снята.")
     return redirect("admin_console_ip_bans")
