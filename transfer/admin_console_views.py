@@ -32,7 +32,6 @@ from .models import (
     LibraryPlaylist,
     LibraryProfile,
     LibraryTransfer,
-    LibraryTransferEvent,
     LibraryTransferItem,
     ProviderIntegrationEvent,
     TransferJob,
