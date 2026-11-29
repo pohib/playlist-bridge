@@ -2,7 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.crypto import get_random_string
 
@@ -101,6 +101,13 @@ class YandexMusicPlaylistSelectionServiceTests(TestCase):
         client.my_playlists.assert_not_called()
 
 
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    },
+    WHITENOISE_MANIFEST_STRICT=False,
+)
 class YandexMusicPlaylistSelectionViewTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(
