@@ -9,6 +9,7 @@ from transfer.models import (
     LibraryTransfer,
     LibraryTransferEvent,
     LibraryTransferItem,
+    LibraryTransferOperation,
 )
 from transfer.services import TransferError
 from transfer.services.library_transfer_review import (
@@ -97,6 +98,52 @@ class LibraryTransferReviewServiceTests(TestCase):
             ["spotify:track:" + "A" * 22],
         )
         self.assertFalse(self.target.tracks.exists())
+
+
+    def test_uncertain_provider_mutation_is_never_replayed(self):
+        self.spotify.add_items.side_effect = TransferError("provider timeout")
+
+        with self.assertRaisesMessage(TransferError, "provider timeout"):
+            self._select()
+
+        operation = LibraryTransferOperation.objects.get(
+            transfer=self.review,
+            operation_key=f"manual-match:{self.item.pk}",
+        )
+        self.assertEqual(operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(self.spotify.create_playlist.call_count, 1)
+        self.assertEqual(self.spotify.add_items.call_count, 1)
+
+        with self.assertRaisesMessage(TransferError, "Повторная отправка заблокирована"):
+            self._select()
+
+        self.assertEqual(self.spotify.create_playlist.call_count, 1)
+        self.assertEqual(self.spotify.add_items.call_count, 1)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+
+    def test_confirmed_provider_operation_can_finish_local_persistence_without_replay(self):
+        from unittest.mock import patch
+
+        with patch(
+            "transfer.services.library_transfer_review._persist_selected_match",
+            side_effect=[RuntimeError("local database unavailable"), None],
+        ):
+            with self.assertRaisesMessage(RuntimeError, "local database unavailable"):
+                self._select()
+
+            operation = LibraryTransferOperation.objects.get(
+                transfer=self.review,
+                operation_key=f"manual-match:{self.item.pk}",
+            )
+            self.assertEqual(operation.status, LibraryTransferOperation.Status.SUCCEEDED)
+
+            review, item, _candidate = self._select()
+
+        self.assertEqual(item.status, LibraryTransferItem.Status.MATCHED)
+        self.assertEqual(review.provider_playlist_id, "new-playlist")
+        self.spotify.create_playlist.assert_called_once_with("token", "Source")
+        self.spotify.add_items.assert_called_once()
 
     def test_selection_rejects_another_profiles_transfer(self):
         with self.assertRaises(TransferError):
