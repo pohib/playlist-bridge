@@ -350,7 +350,6 @@
 }
 @media (max-width: 700px) {
   .admin-table { min-width: 760px; }
-  .admin-groups-table { min-width: 900px; }
 }
 
 
@@ -593,6 +592,7 @@
 .admin-library-transfer-detail .admin-detail-list dd {
   max-width: 100%;
   text-align: left;
+  line-height: 1.5;
 }
 .admin-transfer-item-title {
   display: grid;
@@ -643,9 +643,6 @@
   color: var(--muted);
   font-size: 11px;
   line-height: 1.4;
-}
-.admin-library-transfer-detail .admin-detail-list dd {
-  line-height: 1.5;
 }
 @media (max-width: 700px) {
   .admin-transfer-detail-progress {
