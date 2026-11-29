@@ -162,3 +162,44 @@ class AdminConsoleRoleManagementTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'class="admin-panel-heading"')
         self.assertContains(response, 'class="admin-table admin-groups-table"')
+
+    def test_role_creation_audit_records_exact_permission_snapshot(self):
+        content_type = ContentType.objects.get_for_model(Group)
+        self.operator.user_permissions.add(
+            Permission.objects.get(content_type=content_type, codename="add_group")
+        )
+        response = self.client.post(
+            reverse("admin_console_create_group"),
+            {"name": "Снимок роли", "permissions": [str(self.safe_permission.pk)]},
+        )
+        self.assertEqual(response.status_code, 302)
+        group = Group.objects.get(name="Снимок роли")
+        event = AdminAuditEvent.objects.get(action="role.created", target_id=str(group.pk))
+        self.assertIsNone(event.metadata["before"])
+        self.assertEqual(
+            event.metadata["after"],
+            {
+                "name": "Снимок роли",
+                "permissions": [f"{self.safe_permission.content_type.app_label}.{self.safe_permission.codename}"],
+            },
+        )
+
+    def test_role_deletion_audit_preserves_permission_snapshot(self):
+        root = self.user_model.objects.create_superuser(
+            username="role-snapshot-root", email="snapshot-root@example.test",
+            password="test-password",
+        )
+        role = Group.objects.create(name="Удаляемая роль")
+        role.permissions.add(self.safe_permission)
+        self.client.force_login(root)
+        response = self.client.post(
+            reverse("admin_console_delete_group", args=[role.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        event = AdminAuditEvent.objects.get(action="role.deleted", target_id=str(role.pk))
+        self.assertEqual(event.metadata["before"]["name"], "Удаляемая роль")
+        self.assertEqual(
+            event.metadata["before"]["permissions"],
+            [f"{self.safe_permission.content_type.app_label}.{self.safe_permission.codename}"],
+        )
+        self.assertIsNone(event.metadata["after"])

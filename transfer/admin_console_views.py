@@ -634,14 +634,16 @@ def console_toggle_user(request, user_id):
     target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя менять состояние собственной или superuser-учётной записи.")
+    before = {"is_active": target.is_active}
     target.is_active = not target.is_active
     target.save(update_fields=["is_active"])
-    _record_admin_audit(request, 
+    _record_admin_audit(
+        request,
         actor=request.user,
         action="user.activated" if target.is_active else "user.deactivated",
         target_type=get_user_model()._meta.label,
         target_id=str(target.pk),
-        metadata={"username": target.get_username(), "is_active": target.is_active},
+        metadata={"username": target.get_username(), "before": before, "after": {"is_active": target.is_active}},
     )
     messages.success(
         request,
@@ -1712,12 +1714,22 @@ def console_create_group(request):
         return redirect("admin_console_groups")
     group = Group.objects.create(name=name)
     group.permissions.set(selected)
-    _record_admin_audit(request, 
+    _record_admin_audit(
+        request,
         actor=request.user,
         action="role.created",
         target_type=Group._meta.label,
         target_id=str(group.pk),
-        metadata={"name": group.name, "permission_count": selected.count()},
+        metadata={
+            "before": None,
+            "after": {
+                "name": group.name,
+                "permissions": sorted(
+                    f"{item.content_type.app_label}.{item.codename}"
+                    for item in selected.select_related("content_type")
+                ),
+            },
+        },
     )
     messages.success(request, f"Роль «{group.name}» создана.")
     return redirect("admin_console_groups")
@@ -1809,12 +1821,22 @@ def console_delete_group(request, group_id):
         return redirect("admin_console_groups")
 
     group_name = group.name
-    _record_admin_audit(request, 
+    _record_admin_audit(
+        request,
         actor=request.user,
         action="role.deleted",
         target_type=Group._meta.label,
         target_id=str(group.pk),
-        metadata={"name": group_name, "permission_count": group.permissions.count()},
+        metadata={
+            "before": {
+                "name": group_name,
+                "permissions": sorted(
+                    f"{item.content_type.app_label}.{item.codename}"
+                    for item in group.permissions.select_related("content_type")
+                ),
+            },
+            "after": None,
+        },
     )
     group.delete()
     messages.success(request, f"Роль «{group_name}» удалена.")
