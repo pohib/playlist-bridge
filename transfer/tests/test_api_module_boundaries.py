@@ -100,7 +100,7 @@ class ApiModuleBoundaryTests(TestCase):
         response = self.client.post(reverse("api_create_transfer"), data="source_url=x", content_type="application/x-www-form-urlencoded")
         self.assertEqual(response.status_code, 415)
         self.assertEqual(response.json(), {
-            "error": {"message": "Используй Content-Type: application/json."}
+            "error": {"message": "Используйте Content-Type: application/json."}
         })
 
     def test_create_endpoint_rejects_malformed_json(self):
