@@ -5,7 +5,8 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import LibraryTransfer, LibraryTransferItem
+from ..models import LibraryTransfer, LibraryTransferEvent, LibraryTransferItem
+from .library_transfer_events import record_library_transfer_event
 from .common import TransferError
 from .library_transfer_review_provider import apply_review_candidate_to_provider
 
@@ -82,6 +83,7 @@ def select_transfer_candidate(
         yandex_music_access=yandex_music_access,
         safe_candidate_url=safe_candidate_url,
     )
+    previous_status = review.status
     review.provider_playlist_id = playlist_id
     review.target_url = target_url
 
@@ -99,6 +101,21 @@ def select_transfer_candidate(
         review.status = LibraryTransfer.Status.COMPLETED
         review.completed_at = timezone.now()
     review.save(update_fields=["matched", "status", "completed_at"])
+    record_library_transfer_event(
+        transfer=review,
+        event_type=LibraryTransferEvent.Type.TRACK_MATCHED,
+        from_status=previous_status,
+        to_status=review.status,
+        stage=review.stage,
+    )
+    if previous_status != review.status and review.status == LibraryTransfer.Status.COMPLETED:
+        record_library_transfer_event(
+            transfer=review,
+            event_type=LibraryTransferEvent.Type.COMPLETED,
+            from_status=previous_status,
+            to_status=review.status,
+            stage="completed",
+        )
 
     logger.info(
         "Manual track match selected transfer_id=%s item_id=%s",
@@ -118,6 +135,7 @@ def skip_transfer_item(*, profile, transfer_id, item_id):
     )
     _ensure_item_is_next(review, item)
 
+    previous_status = review.status
     item.status = LibraryTransferItem.Status.SKIPPED
     item.save(update_fields=["status", "updated_at"])
     review.skipped += 1
@@ -127,6 +145,21 @@ def skip_transfer_item(*, profile, transfer_id, item_id):
         review.status = LibraryTransfer.Status.COMPLETED
         review.completed_at = timezone.now()
     review.save(update_fields=["skipped", "status", "completed_at"])
+    record_library_transfer_event(
+        transfer=review,
+        event_type=LibraryTransferEvent.Type.TRACK_SKIPPED,
+        from_status=previous_status,
+        to_status=review.status,
+        stage=review.stage,
+    )
+    if previous_status != review.status and review.status == LibraryTransfer.Status.COMPLETED:
+        record_library_transfer_event(
+            transfer=review,
+            event_type=LibraryTransferEvent.Type.COMPLETED,
+            from_status=previous_status,
+            to_status=review.status,
+            stage="completed",
+        )
 
     logger.info("Manual track skipped transfer_id=%s item_id=%s", review.pk, item.pk)
     return review, item
