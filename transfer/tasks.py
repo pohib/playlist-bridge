@@ -16,7 +16,6 @@ from .models import LibraryTransfer, TransferJob
 logger = logging.getLogger(__name__)
 
 
-
 @shared_task(bind=True, max_retries=0)
 def run_library_transfer(self, transfer_id):
     """Run a library-to-provider transfer outside the request/response cycle."""
