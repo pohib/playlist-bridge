@@ -62,6 +62,56 @@ class AdminConsoleIntegrationEventTests(TestCase):
         self.assertContains(response, "Spotify authorization failed")
         self.assertNotContains(response, "VK connection timed out")
 
+    def test_superuser_can_filter_integration_events_by_severity_and_http_status(self):
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.SPOTIFY,
+            operation="search",
+            category=ProviderIntegrationEvent.Category.AUTH,
+            severity=ProviderIntegrationEvent.Severity.ERROR,
+            status_code=401,
+            message="Spotify authorization rejected",
+        )
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.VK,
+            operation="audio_search",
+            category=ProviderIntegrationEvent.Category.RATE_LIMIT,
+            severity=ProviderIntegrationEvent.Severity.WARNING,
+            status_code=429,
+            message="VK rate limit reached",
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("admin_console_integrations"), {
+            "severity": "warning",
+            "status_code": "429",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 1)
+        event = response.context["page"].object_list[0]
+        self.assertEqual(event.provider, ProviderIntegrationEvent.Provider.VK)
+        self.assertEqual(event.status_code, 429)
+        self.assertEqual(response.context["severity"], "warning")
+        self.assertEqual(response.context["status_code"], "429")
+        self.assertNotContains(response, "Spotify authorization rejected")
+
+    def test_integration_filter_ignores_out_of_range_http_status(self):
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.VK,
+            operation="audio_search",
+            category=ProviderIntegrationEvent.Category.NETWORK,
+            message="VK timed out",
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("admin_console_integrations"), {
+            "status_code": "999",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 1)
+        self.assertEqual(response.context["status_code"], "")
+
     def test_integration_event_view_redacts_legacy_secret_values(self):
         ProviderIntegrationEvent.objects.create(
             provider=ProviderIntegrationEvent.Provider.VK,
