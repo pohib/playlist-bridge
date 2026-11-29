@@ -119,7 +119,6 @@ def create_library_transfer(
         report("matching", progress, f"Проверено {done} из {total} треков")
 
     report("matching", 8, "Подготавливаем поиск совпадений")
-    operation = None
     target_id = ""
     target_url = ""
 
