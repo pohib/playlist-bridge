@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 def _run_journaled_publish(*, review, callback):
     """Persist an operation intent before any non-idempotent provider mutation."""
     if review is None:
-        return None, callback()
+        return None, callback(None)
 
     operation_key = "initial-publish"
     if LibraryTransferOperation.objects.filter(
@@ -38,7 +38,7 @@ def _run_journaled_publish(*, review, callback):
         status=LibraryTransferOperation.Status.IN_PROGRESS,
     )
     try:
-        result = callback()
+        result = callback(operation)
     except Exception:
         LibraryTransferOperation.objects.filter(pk=operation.pk).update(
             status=LibraryTransferOperation.Status.UNCERTAIN,
@@ -102,8 +102,13 @@ def create_library_transfer(
             if track.pk in matched and matched[track.pk].get("uri")
         ]
         if target_ids:
-            def publish_spotify_playlist():
+            def publish_spotify_playlist(operation_record):
                 created_id = client.create_playlist(token, playlist.title)
+                if operation_record is not None:
+                    LibraryTransferOperation.objects.filter(pk=operation_record.pk).update(
+                        result={"target_playlist_id": str(created_id)},
+                        updated_at=timezone.now(),
+                    )
                 client.add_items(token, created_id, target_ids)
                 return created_id
 
@@ -131,7 +136,7 @@ def create_library_transfer(
         if target_ids:
             operation, result = _run_journaled_publish(
                 review=review,
-                callback=lambda: client.create_playlist(
+                callback=lambda _operation: client.create_playlist(
                     token,
                     playlist.title,
                     target_ids,
@@ -152,9 +157,17 @@ def create_library_transfer(
         report("publishing", 80, "Совпадения найдены, готовим целевой плейлист")
         target_ids = [matched[track.pk] for track in tracks if track.pk in matched]
         if target_ids:
-            def publish_yandex_playlist():
+            def publish_yandex_playlist(operation_record):
                 created = client.create_playlist(playlist.title)
                 created_id = str(created["id"])
+                if operation_record is not None:
+                    LibraryTransferOperation.objects.filter(pk=operation_record.pk).update(
+                        result={
+                            "target_playlist_id": created_id,
+                            "target_url": created["url"],
+                        },
+                        updated_at=timezone.now(),
+                    )
                 batch_tracks = [
                     {"id": candidate["id"], "album_id": candidate["album_id"]}
                     for candidate in target_ids
