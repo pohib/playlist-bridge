@@ -1060,6 +1060,13 @@ def console_jobs(request):
             library_oldest_running_heartbeat_age = _format_admin_duration(
                 (now - oldest_library_running.heartbeat_at).total_seconds()
             )
+        uncertain_operation_statuses = (LibraryTransferOperation.Status.UNCERTAIN,)
+        uncertain_operation_count = LibraryTransferOperation.objects.filter(
+            status__in=uncertain_operation_statuses,
+        ).count()
+        transfers_with_uncertain_operations = all_library_transfers.filter(
+            operations__status__in=uncertain_operation_statuses,
+        ).distinct().count()
         library_transfer_summary = all_library_transfers.aggregate(
             queued=Count("id", filter=Q(status=LibraryTransfer.Status.QUEUED)),
             running=Count("id", filter=Q(status=LibraryTransfer.Status.RUNNING)),
@@ -1075,7 +1082,13 @@ def console_jobs(request):
                 ),
             ),
         )
-        library_transfers_query = all_library_transfers
+        library_transfers_query = all_library_transfers.annotate(
+            uncertain_operation_count=Count(
+                "operations",
+                filter=Q(operations__status__in=uncertain_operation_statuses),
+                distinct=True,
+            )
+        )
         valid_library_statuses = {
             value for value, _label in LibraryTransfer.Status.choices
         }
@@ -1096,6 +1109,10 @@ def console_jobs(request):
                 status=LibraryTransfer.Status.FAILED,
                 heartbeat_at__gte=now - timedelta(hours=24),
             )
+        elif library_attention == "needs_reconciliation":
+            library_transfers_query = library_transfers_query.filter(
+                operations__status__in=uncertain_operation_statuses,
+            ).distinct()
         else:
             library_attention = ""
         if library_query:
@@ -1151,6 +1168,10 @@ def console_jobs(request):
         "job_summary": job_summary,
         "can_view_library_transfers": can_view_library_transfers,
         "library_transfer_summary": library_transfer_summary,
+        "uncertain_operation_count": uncertain_operation_count if can_view_library_transfers else 0,
+        "transfers_with_uncertain_operations": (
+            transfers_with_uncertain_operations if can_view_library_transfers else 0
+        ),
         "library_transfers": library_transfers,
         "library_statuses": LibraryTransfer.Status.choices,
         "library_status": library_status,

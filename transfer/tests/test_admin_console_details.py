@@ -110,6 +110,77 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Ожидают отправки")
 
 
+    def test_library_queue_highlights_and_filters_uncertain_provider_operations(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={"stage": "provider_mutation_pending"},
+        )
+        self.grant("view_transferjob", TransferJob)
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("admin_console_jobs"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["uncertain_operation_count"], 1)
+        self.assertEqual(response.context["transfers_with_uncertain_operations"], 1)
+        self.assertEqual(
+            response.context["library_transfers"][0].uncertain_operation_count,
+            1,
+        )
+        self.assertContains(response, "Операции требуют сверки")
+        self.assertContains(response, "1 · требуется сверка")
+
+        filtered = self.client.get(
+            reverse("admin_console_jobs"),
+            {"library_attention": "needs_reconciliation"},
+        )
+
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(len(filtered.context["library_transfers"]), 1)
+        self.assertEqual(
+            filtered.context["library_transfers"][0].pk,
+            transfer.pk,
+        )
+
+    def test_library_queue_reconciliation_filter_excludes_confirmed_operations(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.COMPLETED,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={"stage": "provider_confirmed"},
+        )
+        self.grant("view_transferjob", TransferJob)
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_jobs"),
+            {"library_attention": "needs_reconciliation"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["uncertain_operation_count"], 0)
+        self.assertEqual(response.context["library_transfers"], [])
+
     def test_library_queue_metrics_report_oldest_queued_and_running_activity(self):
         now = timezone.now()
         oldest = LibraryTransfer.objects.create(
