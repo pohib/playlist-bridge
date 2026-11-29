@@ -32,6 +32,7 @@ from .models import (
     LibraryPlaylist,
     LibraryProfile,
     LibraryTransfer,
+    LibraryTransferEvent,
     LibraryTransferItem,
     ProviderIntegrationEvent,
     TransferJob,
@@ -1264,6 +1265,11 @@ def console_library_transfer_detail(request, transfer_id):
             | Q(source_track__album__icontains=query)
         )
     page = Paginator(items, 50).get_page(request.GET.get("page"))
+    transfer_event_count = transfer.events.count()
+    transfer_events = list(
+        transfer.events.order_by("-created_at", "-pk")[:50]
+    )
+    transfer_events.reverse()
     duration_display = _format_admin_duration(
         ((transfer.completed_at or now) - transfer.created_at).total_seconds()
     )
@@ -1276,6 +1282,8 @@ def console_library_transfer_detail(request, transfer_id):
         "transfer": transfer,
         "page": page,
         "item_summary": item_summary,
+        "transfer_events": transfer_events,
+        "transfer_event_count": transfer_event_count,
         "item_status": item_status,
         "item_statuses": LibraryTransferItem.Status.choices,
         "query": query,
