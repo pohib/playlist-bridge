@@ -226,15 +226,32 @@ def import_selected_yandex_music_playlists(profile, client, selected_ids):
 
 
 def import_yandex_music_library(profile, client):
-    """Backward-compatible import of every available account playlist."""
-    resources = client.my_playlists() or []
-    selected_ids = [
-        str(_resource_value(resource, "kind"))
-        for resource in resources
-        if _resource_value(resource, "kind") is not None
-        and re.fullmatch(r"[0-9]{1,20}", str(_resource_value(resource, "kind")))
-    ]
-    imported, track_count, _skipped = import_selected_yandex_music_playlists(
-        profile, client, selected_ids,
-    ) if selected_ids else (0, 0, 0)
+    """Import every available account playlist once, without an arbitrary cap."""
+    imported = track_count = 0
+    for resource in client.my_playlists() or []:
+        kind = _resource_value(resource, "kind")
+        if kind is None:
+            continue
+        owner_data = _resource_value(resource, "owner", {}) or {}
+        owner = _resource_value(resource, "uid")
+        if owner is None:
+            owner = _resource_value(owner_data, "uid", client.account_uid)
+        if owner is None:
+            owner = client.account_uid
+        if not isinstance(owner, (str, int)) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(owner)):
+            continue
+        source_url = f"https://music.yandex.ru/users/{owner}/playlists/{kind}"
+        if LibraryPlaylist.objects.filter(
+            profile=profile,
+            provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            external_url=source_url,
+        ).exists():
+            continue
+
+        tracks = client.playlist_tracks(resource)
+        _playlist, count = save_yandex_music_playlist(
+            profile, resource, tracks, source_url, allow_empty=True,
+        )
+        imported += 1
+        track_count += count
     return imported, track_count
