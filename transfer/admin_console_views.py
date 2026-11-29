@@ -1042,8 +1042,17 @@ def console_jobs(request):
                 )
             )
         )
+        failure_event_cutoff = now - timedelta(hours=24)
         all_library_transfers = LibraryTransfer.objects.select_related(
             "profile", "source_playlist"
+        ).annotate(
+            has_recent_failure_event=Exists(
+                LibraryTransferEvent.objects.filter(
+                    transfer_id=OuterRef("pk"),
+                    event_type=LibraryTransferEvent.Type.FAILED,
+                    created_at__gte=failure_event_cutoff,
+                )
+            )
         )
         oldest_library_queued = all_library_transfers.filter(
             status=LibraryTransfer.Status.QUEUED
@@ -1078,10 +1087,8 @@ def console_jobs(request):
                 "id",
                 filter=Q(
                     status=LibraryTransfer.Status.FAILED,
-                    events__event_type=LibraryTransferEvent.Type.FAILED,
-                    events__created_at__gte=now - timedelta(hours=24),
+                    has_recent_failure_event=True,
                 ),
-                distinct=True,
             ),
         )
         library_transfers_query = all_library_transfers.annotate(
@@ -1109,9 +1116,8 @@ def console_jobs(request):
         elif library_attention == "failed_24h":
             library_transfers_query = library_transfers_query.filter(
                 status=LibraryTransfer.Status.FAILED,
-                events__event_type=LibraryTransferEvent.Type.FAILED,
-                events__created_at__gte=now - timedelta(hours=24),
-            ).distinct()
+                has_recent_failure_event=True,
+            )
         elif library_attention == "needs_reconciliation":
             library_transfers_query = library_transfers_query.filter(
                 operations__status__in=uncertain_operation_statuses,
