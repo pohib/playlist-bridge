@@ -300,6 +300,29 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(context["latest_ip_event"], latest_ip)
         self.assertEqual(context["latest_activity_event"], latest_activity)
 
+    def test_user_activity_can_be_filtered_by_user_agent(self):
+        matching = UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            http_method="GET", route_name="library",
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/154.0",
+        )
+        UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS)",
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(
+                reverse("admin_console_user_detail", args=[self.target.pk]),
+                {"activity_user_agent": "Chrome/154"},
+            )
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["security_events"], [matching])
+        self.assertEqual(context["security_filters"]["activity_user_agent"], "Chrome/154")
+
     def test_user_activity_can_be_filtered_by_request_id(self):
         request_id = "12345678-1234-5678-1234-567812345678"
         matching = UserSecurityEvent.objects.create(

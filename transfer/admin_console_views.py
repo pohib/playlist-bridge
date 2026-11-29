@@ -477,6 +477,7 @@ def console_user_detail(request, user_id):
         "activity_type": "",
         "activity_ip": "",
         "activity_route": "",
+        "activity_user_agent": "",
         "activity_status": "",
         "activity_request_id": "",
         "activity_date_from": request.GET.get("activity_date_from", ""),
@@ -525,6 +526,10 @@ def console_user_detail(request, user_id):
                 route_name=activity_route,
             )
             security_filters["activity_route"] = activity_route
+        activity_user_agent = (request.GET.get("activity_user_agent") or "").strip()[:160]
+        if activity_user_agent:
+            activity_queryset = activity_queryset.filter(user_agent__icontains=activity_user_agent)
+            security_filters["activity_user_agent"] = activity_user_agent
         raw_activity_status = (request.GET.get("activity_status") or "").strip()
         activity_status = None
         if raw_activity_status.isdigit():
@@ -571,7 +576,8 @@ def console_user_detail(request, user_id):
                 "event_count": len(security_events),
                 "filters_applied": bool(
                     security_filters["activity_type"] or security_filters["activity_ip"]
-                    or security_filters["activity_route"] or security_filters["activity_status"]
+                    or security_filters["activity_route"] or security_filters["activity_user_agent"]
+                    or security_filters["activity_status"]
                     or security_filters["activity_request_id"] or activity_date_from or activity_date_to
                 ),
             },
