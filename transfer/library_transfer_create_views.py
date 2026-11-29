@@ -90,11 +90,15 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
                 operations__status=LibraryTransferOperation.Status.SUCCEEDED,
                 operations__item__status=LibraryTransferItem.Status.PENDING,
             )
+            | Q(
+                operations__operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+                operations__status=LibraryTransferOperation.Status.SUCCEEDED,
+            )
         ).distinct().order_by("-created_at").first()
         if uncertain:
             messages.error(
                 request,
-                "Для этого переноса уже есть внешняя операция без завершённой локальной сверки. "
+                "Для этого плейлиста и сервиса уже есть опубликованный или несверенный перенос. "
                 "Повторная публикация заблокирована, открой существующую задачу.",
             )
             return redirect("transfer_review", transfer_id=uncertain.pk)
