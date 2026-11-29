@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -423,6 +424,27 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(response.context["transfer_event_count"], 1)
         self.assertNotContains(response, "private-provider-playlist")
         self.assertNotContains(response, "private-session-fingerprint")
+
+    def test_library_transfer_events_are_immutable(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED,
+        )
+        event = LibraryTransferEvent.objects.create(
+            transfer=transfer,
+            event_type=LibraryTransferEvent.Type.QUEUED,
+            to_status=LibraryTransfer.Status.QUEUED,
+            stage="queued",
+        )
+
+        event.stage = "failed"
+        with self.assertRaisesMessage(ValidationError, "Историю переноса нельзя изменять."):
+            event.save()
+        with self.assertRaisesMessage(ValidationError, "Историю переноса нельзя удалять вручную."):
+            event.delete()
 
     def test_library_transfer_detail_reports_age_of_running_activity(self):
         transfer = LibraryTransfer.objects.create(
