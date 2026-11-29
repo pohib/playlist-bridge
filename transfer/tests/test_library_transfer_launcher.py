@@ -278,4 +278,12 @@ class TransferStatusPresentationTests(TestCase):
         self.assertEqual(self.transfer.stage, "review")
         self.assertEqual(self.transfer.stage_detail, "Проверено 2 из 3 треков")
         self.assertEqual(self.transfer.progress, 100)
+        self.assertEqual(
+            list(self.transfer.events.values_list("event_type", flat=True)),
+            [
+                LibraryTransferEvent.Type.STARTED,
+                LibraryTransferEvent.Type.STAGE_CHANGED,
+                LibraryTransferEvent.Type.REVIEW_REQUIRED,
+            ],
+        )
         self.assertEqual(workflow.call_args.kwargs["review"].pk, self.transfer.pk)
