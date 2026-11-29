@@ -1078,8 +1078,10 @@ def console_jobs(request):
                 "id",
                 filter=Q(
                     status=LibraryTransfer.Status.FAILED,
-                    heartbeat_at__gte=now - timedelta(hours=24),
+                    events__event_type=LibraryTransferEvent.Type.FAILED,
+                    events__created_at__gte=now - timedelta(hours=24),
                 ),
+                distinct=True,
             ),
         )
         library_transfers_query = all_library_transfers.annotate(
@@ -1107,8 +1109,9 @@ def console_jobs(request):
         elif library_attention == "failed_24h":
             library_transfers_query = library_transfers_query.filter(
                 status=LibraryTransfer.Status.FAILED,
-                heartbeat_at__gte=now - timedelta(hours=24),
-            )
+                events__event_type=LibraryTransferEvent.Type.FAILED,
+                events__created_at__gte=now - timedelta(hours=24),
+            ).distinct()
         elif library_attention == "needs_reconciliation":
             library_transfers_query = library_transfers_query.filter(
                 operations__status__in=uncertain_operation_statuses,
