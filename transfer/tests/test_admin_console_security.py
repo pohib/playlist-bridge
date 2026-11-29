@@ -300,6 +300,42 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(context["latest_ip_event"], latest_ip)
         self.assertEqual(context["latest_activity_event"], latest_activity)
 
+    def test_user_activity_can_be_filtered_by_request_id(self):
+        request_id = "12345678-1234-5678-1234-567812345678"
+        matching = UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            http_method="POST", route_name="library_import_vk",
+            request_id=request_id, response_status=422,
+        )
+        UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            request_id="87654321-4321-8765-4321-876543218765",
+        )
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(
+                reverse("admin_console_user_detail", args=[self.target.pk]),
+                {"activity_request_id": request_id},
+            )
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["security_events"], [matching])
+        self.assertEqual(context["security_filters"]["activity_request_id"], request_id)
+
+    def test_invalid_user_activity_request_id_is_ignored(self):
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(
+                reverse("admin_console_user_detail", args=[self.target.pk]),
+                {"activity_request_id": "not-a-uuid"},
+            )
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["security_filters"]["activity_request_id"], "")
+        self.assertEqual(context["security_filters"]["activity_count"], 0)
+
     def test_user_detail_rejects_reversed_activity_date_range(self):
         UserSecurityEvent.objects.create(
             user=self.target, username_snapshot=self.target.get_username(),

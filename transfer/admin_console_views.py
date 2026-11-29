@@ -478,6 +478,7 @@ def console_user_detail(request, user_id):
         "activity_ip": "",
         "activity_route": "",
         "activity_status": "",
+        "activity_request_id": "",
         "activity_date_from": request.GET.get("activity_date_from", ""),
         "activity_date_to": request.GET.get("activity_date_to", ""),
     }
@@ -535,6 +536,15 @@ def console_user_detail(request, user_id):
                     response_status=activity_status,
                 )
                 security_filters["activity_status"] = str(activity_status)
+        raw_request_id = (request.GET.get("activity_request_id") or "").strip()
+        if raw_request_id:
+            try:
+                request_id = UUID(raw_request_id)
+            except (TypeError, ValueError, AttributeError):
+                security_filters["activity_request_id"] = ""
+            else:
+                activity_queryset = activity_queryset.filter(request_id=request_id)
+                security_filters["activity_request_id"] = str(request_id)
         activity_date_from = _safe_parse_admin_date(security_filters["activity_date_from"])
         activity_date_to = _safe_parse_admin_date(security_filters["activity_date_to"])
         if security_filters["activity_date_from"] and not activity_date_from:
@@ -562,7 +572,7 @@ def console_user_detail(request, user_id):
                 "filters_applied": bool(
                     security_filters["activity_type"] or security_filters["activity_ip"]
                     or security_filters["activity_route"] or security_filters["activity_status"]
-                    or activity_date_from or activity_date_to
+                    or security_filters["activity_request_id"] or activity_date_from or activity_date_to
                 ),
             },
         )
