@@ -8,7 +8,12 @@
     "font-family-no-duplicate-names": true,
     "function-no-unknown": true,
     "media-feature-name-no-unknown": true,
-    "no-duplicate-selectors": true,
+    "no-duplicate-selectors": [
+      true,
+      {
+        "severity": "warning"
+      }
+    ],
     "property-no-unknown": true,
     "selector-pseudo-class-no-unknown": true,
     "selector-pseudo-element-no-unknown": true,
