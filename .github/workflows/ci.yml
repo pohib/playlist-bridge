@@ -27,10 +27,7 @@ jobs:
             requirements-dev.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Lint
-        run: |
-          ruff check --fix transfer/services/library_transfer_workflow.py
-          git diff -- transfer/services/library_transfer_workflow.py
-          ruff check .
+        run: ruff check .
       - name: JavaScript syntax check
         run: node --check transfer/static/transfer/js/app.js
       - name: Django system checks
