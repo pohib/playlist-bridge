@@ -90,6 +90,7 @@
       <div>
         <strong>{{ operation.get_operation_type_display }}{% if operation.related_track_title %} · {{ operation.related_track_title }}{% endif %}</strong>
         <span>{{ operation.get_status_display }} · {{ operation.stage_display }}</span>
+        {% if operation.is_stale %}<small class="admin-transfer-operation-warning">Нет обновлений {{ operation.age_display }}. Не повторяй запрос без сверки у провайдера.</small>{% endif %}
         {% if operation.has_remote_checkpoint %}<small>Контрольный ID: …{{ operation.checkpoint_suffix }}</small>{% endif %}
         {% if operation.display_error != "—" %}<small>{{ operation.display_error }}</small>{% endif %}
       </div>

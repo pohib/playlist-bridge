@@ -810,6 +810,49 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(response.context["operation_type"], "")
         self.assertEqual(response.context["filtered_operation_count"], 1)
 
+    def test_library_transfer_detail_marks_only_old_in_progress_operations_as_stale(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        old_in_progress = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="old-in-progress",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.IN_PROGRESS,
+        )
+        LibraryTransferOperation.objects.filter(pk=old_in_progress.pk).update(
+            updated_at=timezone.now() - timedelta(minutes=12)
+        )
+        old_uncertain = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="old-uncertain",
+            operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+        )
+        LibraryTransferOperation.objects.filter(pk=old_uncertain.pk).update(
+            updated_at=timezone.now() - timedelta(minutes=12)
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        operations = {
+            operation.operation_key: operation
+            for operation in response.context["transfer_operations"]
+        }
+        self.assertTrue(operations["old-in-progress"].is_stale)
+        self.assertFalse(operations["old-uncertain"].is_stale)
+        self.assertContains(response, "Не повторяй запрос без сверки у провайдера")
+        self.assertEqual(operations["old-in-progress"].age_display, "12 мин 00 сек")
+
     def test_library_transfer_detail_reports_age_of_running_activity(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile,

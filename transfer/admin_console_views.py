@@ -1369,8 +1369,16 @@ def console_library_transfer_detail(request, transfer_id):
         "provider_mutation_pending": "Ожидается подтверждение изменения",
         "provider_confirmed": "Провайдер подтвердил изменение",
     }
+    stale_operation_cutoff = now - timedelta(minutes=5)
     for operation in transfer_operations:
         operation.display_error = _safe_admin_error(operation.error_message)
+        operation.is_stale = bool(
+            operation.status == LibraryTransferOperation.Status.IN_PROGRESS
+            and operation.updated_at < stale_operation_cutoff
+        )
+        operation.age_display = _format_admin_duration(
+            (now - operation.updated_at).total_seconds()
+        )
         result = operation.result if isinstance(operation.result, dict) else {}
         provider_result = result.get("provider_result")
         checkpoint = (
