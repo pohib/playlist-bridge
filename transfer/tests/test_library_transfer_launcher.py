@@ -149,6 +149,42 @@ class LibraryTransferLauncherTests(TestCase):
         )
         enqueue.assert_not_called()
 
+
+    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    def test_confirmed_publish_with_failed_local_state_blocks_new_transfer(self, enqueue):
+        previous = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=previous,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={"target_playlist_id": "remote-playlist"},
+        )
+
+        response = self.client.post(
+            reverse("library_transfer_from_library"),
+            {"playlist_id": str(self.playlist.pk), "target_provider": "spotify"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(
+            response,
+            reverse("transfer_review", kwargs={"transfer_id": previous.pk}),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(
+            LibraryTransfer.objects.filter(source_playlist=self.playlist).count(),
+            1,
+        )
+        enqueue.assert_not_called()
+
     def test_library_launcher_rejects_malformed_playlist_id(self):
         response = self.client.post(
             reverse("library_transfer_from_library"),
