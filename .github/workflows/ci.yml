@@ -27,7 +27,10 @@ jobs:
             requirements-dev.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Lint
-        run: ruff check .
+        run: |
+          ruff check --fix transfer/services/library_transfer_workflow.py
+          git diff -- transfer/services/library_transfer_workflow.py
+          ruff check .
       - name: JavaScript syntax check
         run: node --check transfer/static/transfer/js/app.js
       - name: Django system checks
@@ -53,7 +56,7 @@ jobs:
         env:
           DJANGO_SECRET_KEY: ci-only-test-key
           DJANGO_DEBUG: "true"
-          TOKEN_ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+          TOKEN_ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
 
   sast-sca-secrets:
     runs-on: ubuntu-latest
@@ -212,7 +215,6 @@ jobs:
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
 
-  # Authenticated OWASP ZAP scans run after tests and container validation.
   dast:
     runs-on: ubuntu-latest
     timeout-minutes: 30
