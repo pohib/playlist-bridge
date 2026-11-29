@@ -66,7 +66,7 @@ class VKClient:
             error = payload["error"]
             code = error.get("error_code", "unknown") if isinstance(error, dict) else "unknown"
             if code in {5, 15, 18, 203}:
-                raise TransferError("VK не разрешил доступ к аудио. Проверь, что плейлист публичный.")
+                raise TransferError("VK не разрешил доступ к аудио. Проверьте, что плейлист публичный.")
             raise TransferError(f"VK API вернул ошибку {code}.")
         return payload
 
@@ -136,7 +136,7 @@ class VKClient:
             and len(item["audio_id"]) <= 200
         ]
         if not audio_ids:
-            raise TransferError("VK не вернул доступные композиции. Проверь публичность плейлиста.")
+            raise TransferError("VK не вернул доступные композиции. Проверьте публичность плейлиста.")
         audio_id_by_track = {"_".join(value.split("_")[:2]): value for value in audio_ids}
         tracks = []
         for start in range(0, len(audio_ids), self.AUDIO_BATCH_SIZE):

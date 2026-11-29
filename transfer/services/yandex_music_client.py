@@ -11,7 +11,7 @@ class YandexMusicClient:
 
     def __init__(self, token):
         if not isinstance(token, str) or not token.strip():
-            raise TransferError("Укажи действующий токен Яндекс Музыки.")
+            raise TransferError("Укажите действующий токен Яндекс Музыки.")
         try:
             from yandex_music import Client
 
@@ -21,7 +21,7 @@ class YandexMusicClient:
                 raise ValueError("Account identifier is missing")
         except Exception as exc:
             raise TransferError(
-                "Не удалось проверить токен Яндекс Музыки. Проверь токен и попробуй снова."
+                "Не удалось проверить токен Яндекс Музыки. Проверьте токен и попробуйте снова."
             ) from exc
 
     @staticmethod
@@ -93,7 +93,7 @@ class YandexMusicClient:
             return playlist
         except Exception as exc:
             raise TransferError(
-                "Не удалось получить плейлист Яндекс Музыки. Проверь ссылку и доступность плейлиста."
+                "Не удалось получить плейлист Яндекс Музыки. Проверьте ссылку и доступность плейлиста."
             ) from exc
 
     def playlist_tracks(self, playlist):
@@ -169,7 +169,7 @@ class YandexMusicClient:
             return response
         except Exception as exc:
             raise TransferError(
-                "Не удалось получить аудиопоток Яндекс Музыки. Проверь подписку и доступность композиции."
+                "Не удалось получить аудиопоток Яндекс Музыки. Проверьте подписку и доступность композиции."
             ) from exc
 
     def get_track(self, track_id, album_id):

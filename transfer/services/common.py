@@ -43,7 +43,7 @@ def _validated_vk_url(value, error_message):
 
 
 def parse_vk_playlist_url(value):
-    parsed = _validated_vk_url(value, "Укажи ссылку на плейлист VK.")
+    parsed = _validated_vk_url(value, "Укажите ссылку на плейлист VK.")
     match = re.fullmatch(r"/music/playlist/(-?\d+)_(\d+)(?:_([A-Za-z0-9]+))?/?", parsed.path)
     if not match:
         raise ValueError("Формат ссылки на плейлист VK не распознан.")
@@ -53,7 +53,7 @@ def parse_vk_playlist_url(value):
 
 def parse_vk_track_reference(value):
     """Parse a VK audio URL, including its optional per-track access key."""
-    parsed = _validated_vk_url(value, "Укажи ссылку на аудиозапись VK.")
+    parsed = _validated_vk_url(value, "Укажите ссылку на аудиозапись VK.")
     match = re.fullmatch(r"/audio(-?\d+)_(\d+)(?:_([A-Za-z0-9]+))?/?", parsed.path)
     if not match:
         raise ValueError("Формат ссылки на аудиозапись VK не распознан.")

@@ -123,7 +123,7 @@ class SpotifyClient:
                     )
                 if response.status_code == 403:
                     raise TransferError(
-                        "Spotify запретил запрос к каталогу. Проверь Premium у владельца "
+                        "Spotify запретил запрос к каталогу. Проверьте Premium у владельца "
                         "приложения и доступ приложения в Spotify Developer Dashboard."
                     )
                 response.raise_for_status()
@@ -132,7 +132,7 @@ class SpotifyClient:
                 raise
             except (requests.RequestException, ValueError) as exc:
                 raise TransferError(
-                    "Spotify API вернул ошибку. Проверь доступ и разрешения аккаунта."
+                    "Spotify API вернул ошибку. Проверьте доступ и разрешения аккаунта."
                 ) from exc
         raise TransferError("Spotify временно ограничил частоту запросов. Повтори перенос позже.")
 

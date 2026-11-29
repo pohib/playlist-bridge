@@ -2,11 +2,11 @@
 {% block title %}Привилегированный доступ{% endblock %}
 {% block page_heading %}Привилегированный доступ{% endblock %}
 {% block content %}
-<div class="admin-page-intro"><div><span class="admin-overline">ТОЛЬКО ГЛАВНЫЙ АДМИНИСТРАТОР</span><h1>Привилегии сотрудников</h1><p>Здесь назначается доступ сотрудника к панели или полный административный доступ. Перед выдачей всегда проверяй описание: каждое изменение требует текущий пароль и записывается в журнал аудита.</p></div><span class="admin-tag tag-danger">Особо важные действия</span></div>
+<div class="admin-page-intro"><div><span class="admin-overline">ТОЛЬКО ГЛАВНЫЙ АДМИНИСТРАТОР</span><h1>Привилегии сотрудников</h1><p>Здесь назначается доступ сотрудника к панели или полный административный доступ. Перед выдачей всегда проверяйте описание: каждое изменение требует текущий пароль и записывается в журнал аудита.</p></div><span class="admin-tag tag-danger">Особо важные действия</span></div>
 <div class="admin-stat-grid admin-privilege-stats"><article class="admin-stat"><span>Активных главных администраторов</span><strong>{{ active_superuser_count }}</strong><small>В системе должен оставаться хотя бы один активный главный администратор</small></article></div>
 <div class="admin-privilege-legend">
 <article><span class="admin-tag tag-success">Доступ сотрудника</span><strong>Работа в панели управления</strong><p>Разрешает вход в раздел управления. Конкретные разделы и действия доступны только при наличии соответствующих разрешений и ролей. Сам по себе статус сотрудника не даёт полного доступа к данным.</p></article>
-<article><span class="admin-tag tag-danger">Главный администратор</span><strong>Полные административные права</strong><p>Даёт все разрешения Django, включая управление пользователями, ролями, системными настройками, журналами безопасности и привилегиями. Выдавай только доверенным лицам.</p></article>
+<article><span class="admin-tag tag-danger">Главный администратор</span><strong>Полные административные права</strong><p>Даёт все разрешения Django, включая управление пользователями, ролями, системными настройками, журналами безопасности и привилегиями. Выдавайте только доверенным лицам.</p></article>
 </div>
 <form class="admin-filter admin-filter-wrap" method="get">
 <label>Поиск пользователя<input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Логин или почта"></label>

@@ -29,7 +29,7 @@ def create_library_transfer_workflow(
         LibraryPlaylist.Provider.SOUNDCLOUD,
         LibraryPlaylist.Provider.YANDEX_MUSIC,
     }:
-        raise TransferError("Выбери поддерживаемый целевой сервис.")
+        raise TransferError("Выберите поддерживаемый целевой сервис.")
 
     track_count = playlist.tracks.count()
     if not track_count:

@@ -63,7 +63,7 @@ def resolve_vk_track_stream(api, playlist, external_id, stream_format):
             if attempt == 0:
                 time.sleep(0.35)
     raise VKPlaybackError(
-        "VK временно не предоставил аудиопоток. Попробуй запустить трек позже."
+        "VK временно не предоставил аудиопоток. Попробуйте запустить трек позже."
     ) from last_error
 
 
@@ -90,7 +90,7 @@ def open_vk_track_audio(api, playlist, external_id, range_header="", stream_form
     except requests.RequestException as exc:
         logger.exception("VK CDN stream request failed")
         raise VKPlaybackError(
-            "Не удалось подключиться к CDN VK. Попробуй запустить трек ещё раз.",
+            "Не удалось подключиться к CDN VK. Попробуйте запустить трек ещё раз.",
             502,
         ) from exc
 

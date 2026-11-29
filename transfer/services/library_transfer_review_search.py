@@ -40,10 +40,10 @@ def search_pending_transfer_item(
         position__lt=item.position,
     ).exists():
         raise TransferError(
-            "Сначала разберись с предыдущими треками, чтобы сохранить порядок."
+            "Сначала разберитесь с предыдущими треками, чтобы сохранить порядок."
         )
     if not query or len(query) > 180:
-        raise TransferError("Введи поисковый запрос длиной до 180 символов.")
+        raise TransferError("Введите поисковый запрос длиной до 180 символов.")
 
     if review.target_provider == LibraryPlaylist.Provider.SPOTIFY:
         client, token = spotify_access()

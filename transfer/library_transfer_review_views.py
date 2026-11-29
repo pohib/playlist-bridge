@@ -144,7 +144,7 @@ def search_transfer_item(request, transfer_id, item_id):
 
     messages.success(
         request,
-        f"Найдено вариантов: {len(candidates)}. Выбери правильную композицию.",
+        f"Найдено вариантов: {len(candidates)}. Выберите правильную композицию.",
     )
     return redirect("transfer_review", transfer_id=review.pk)
 

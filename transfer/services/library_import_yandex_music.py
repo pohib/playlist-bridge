@@ -19,9 +19,9 @@ def _validated_url(value):
     try:
         port = parsed.port
     except ValueError as exc:
-        raise ValueError("Укажи корректную HTTPS-ссылку на Яндекс Музыку.") from exc
+        raise ValueError("Укажите корректную HTTPS-ссылку на Яндекс Музыку.") from exc
     if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_HOSTS or port not in (None, 443) or parsed.username or parsed.password:
-        raise ValueError("Укажи корректную HTTPS-ссылку на Яндекс Музыку.")
+        raise ValueError("Укажите корректную HTTPS-ссылку на Яндекс Музыку.")
     return parsed
 
 
@@ -182,7 +182,7 @@ def import_selected_yandex_music_playlists(profile, client, selected_ids):
             selected.append(value)
             seen.add(value)
     if not selected:
-        raise TransferError("Отметь хотя бы один плейлист для импорта.")
+        raise TransferError("Отметьте хотя бы один плейлист для импорта.")
     if len(selected) > 200:
         raise TransferError("За один раз можно выбрать не более 200 плейлистов.")
 
@@ -194,7 +194,7 @@ def import_selected_yandex_music_playlists(profile, client, selected_ids):
     unavailable = [kind for kind in selected if kind not in resources_by_kind]
     if unavailable:
         raise TransferError(
-            "Некоторые плейлисты больше недоступны в аккаунте. Обнови список и выбери их заново."
+            "Некоторые плейлисты больше недоступны в аккаунте. Обновите список и выберите их заново."
         )
 
     imported = track_count = skipped = 0

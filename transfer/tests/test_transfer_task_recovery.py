@@ -83,7 +83,7 @@ class FailStaleTransfersCommandTests(TestCase):
         self.assertEqual(recoverable.error, "")
         self.assertIsNone(recoverable.finished_at)
         self.assertEqual(unsafe.status, TransferJob.Status.FAILED)
-        self.assertIn("проверь целевой плейлист Spotify", unsafe.error)
+        self.assertIn("проверьте целевой плейлист Spotify", unsafe.error)
         self.assertEqual(legacy_stale.status, TransferJob.Status.FAILED)
         self.assertEqual(fresh.status, TransferJob.Status.RUNNING)
         self.assertEqual(queued.status, TransferJob.Status.QUEUED)
@@ -232,6 +232,6 @@ class TransferJobSerializerSafetyTests(TestCase):
 
         payload = serialize_job(job)
 
-        self.assertIn("проверь целевой плейлист", payload["error"])
+        self.assertIn("проверьте целевой плейлист", payload["error"])
         self.assertIsNone(payload["target_playlist_id"])
         self.assertEqual(job.checkpoint["target_playlist_id"], "A" * 22)

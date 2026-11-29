@@ -17,7 +17,7 @@ def parse_library_source_search_request(payload):
     artist = str(payload.get("artist") or "").strip()
     requested = payload.get("providers", ["auto"])
     if not title or len(title) > 180 or len(artist) > 180:
-        raise LibrarySourceSearchError("Укажи название трека и корректного исполнителя.")
+        raise LibrarySourceSearchError("Укажите название трека и корректного исполнителя.")
     if not isinstance(requested, list) or not requested or any(
         not isinstance(item, str) or item not in ALLOWED_SEARCH_PROVIDERS for item in requested
     ):

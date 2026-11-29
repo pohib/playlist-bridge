@@ -41,7 +41,7 @@ def request_yandex_device_code():
         }
     except Exception as exc:
         raise TransferError(
-            "Не удалось начать вход в Яндекс Музыку. Проверь доступность oauth.yandex.ru и попробуй ещё раз."
+            "Не удалось начать вход в Яндекс Музыку. Проверьте доступность oauth.yandex.ru и попробуйте ещё раз."
         ) from exc
 
 
@@ -65,7 +65,7 @@ def poll_yandex_device_token(device_code):
         return payload
     except Exception as exc:
         raise TransferError(
-            "Не удалось завершить вход в Яндекс Музыку. Код мог истечь или вход был отменён. Начни подключение заново."
+            "Не удалось завершить вход в Яндекс Музыку. Код мог истечь или вход был отменён. Начните подключение заново."
         ) from exc
 
 
@@ -78,7 +78,7 @@ def refresh_yandex_music_token(refresh_token):
     """Exchange a Yandex Music refresh token for the current OAuth token pair."""
     if not isinstance(refresh_token, str) or not refresh_token or len(refresh_token) > 4096:
         raise ReauthorizationRequired(
-            "Авторизация Яндекс Музыки больше недействительна. Подключи аккаунт повторно."
+            "Авторизация Яндекс Музыки больше недействительна. Подключите аккаунт повторно."
         )
 
     try:
@@ -95,7 +95,7 @@ def refresh_yandex_music_token(refresh_token):
         )
     except requests.RequestException as exc:
         raise TransferError(
-            "Не удалось связаться с Яндекс OAuth для продления авторизации. Попробуй ещё раз."
+            "Не удалось связаться с Яндекс OAuth для продления авторизации. Попробуйте ещё раз."
         ) from exc
 
     try:
@@ -111,11 +111,11 @@ def refresh_yandex_music_token(refresh_token):
         and payload.get("error") == "invalid_grant"
     ):
         raise ReauthorizationRequired(
-            "Яндекс отозвал или срок действия авторизации истёк. Подключи аккаунт повторно."
+            "Яндекс отозвал или срок действия авторизации истёк. Подключите аккаунт повторно."
         )
     if response.status_code != 200 or not isinstance(payload, dict):
         raise TransferError(
-            "Не удалось продлить авторизацию Яндекс Музыки. Попробуй ещё раз позже."
+            "Не удалось продлить авторизацию Яндекс Музыки. Попробуйте ещё раз позже."
         )
 
     access_token = payload.get("access_token")

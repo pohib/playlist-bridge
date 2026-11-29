@@ -1397,14 +1397,14 @@ def console_library_transfer_detail(request, transfer_id):
         if operation.status == LibraryTransferOperation.Status.UNCERTAIN:
             operation.recovery_guidance = (
                 "Сверь состав целевого плейлиста у провайдера. "
-                "Не запускай повторную публикацию или добавление трека."
+                "Не запускайте повторную публикацию или добавление трека."
                 if checkpoint else
-                "Проверь целевой аккаунт и плейлисты по времени создания и названию. "
+                "Проверьте целевой аккаунт и плейлисты по времени создания и названию. "
                 "Без подтверждения результата повторный запуск запрещён."
             )
         elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS and operation.is_stale:
             operation.recovery_guidance = (
-                "Проверь состояние worker и журнал интеграций. "
+                "Проверьте состояние worker и журнал интеграций. "
                 "Сначала установи, завершился ли внешний запрос."
             )
         elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS:
@@ -1992,7 +1992,7 @@ def console_update_privilege(request, user_id):
         messages.error(request, "Не удалось подтвердить пароль суперпользователя.")
         return redirect("admin_console_privileges")
     if privilege == "superuser" and confirmation != "ПОДТВЕРЖДАЮ":
-        messages.error(request, "Для изменения прав суперпользователя введи фразу «ПОДТВЕРЖДАЮ».")
+        messages.error(request, "Для изменения прав суперпользователя введите фразу «ПОДТВЕРЖДАЮ».")
         return redirect("admin_console_privileges")
     if str(user_id) == str(request.user.pk):
         messages.error(request, "Нельзя изменять собственные привилегии.")

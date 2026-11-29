@@ -85,5 +85,5 @@ class TransferRequestValidationTests(SimpleTestCase):
 
                 self.assertEqual(
                     str(error.exception),
-                    "Укажи корректную ссылку на плейлист VK.",
+                    "Укажите корректную ссылку на плейлист VK.",
                 )

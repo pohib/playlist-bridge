@@ -369,7 +369,7 @@ class VersionedApiTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.json()["error"]["message"], "Сначала подключи Spotify.")
+        self.assertEqual(response.json()["error"]["message"], "Сначала подключите Spotify.")
 
 
 

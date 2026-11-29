@@ -25,7 +25,7 @@
     <section class="hero hero-dashboard">
       <div class="eyebrow"><span class="pulse"></span> YOUR MUSIC WORKSPACE</div>
       <h1>Вся музыка<br><span>В одном пространстве</span></h1>
-      <p class="lead">Собирай плейлисты из разных музыкальных сервисов, храни каталог композиций и переноси коллекции туда, где тебе удобно.</p>
+      <p class="lead">Собирайте плейлисты из разных музыкальных сервисов, храните каталог композиций и переносите коллекции туда, где вам удобно.</p>
     </section>
 
     <nav class="section-nav" aria-label="Навигация по библиотеке">
@@ -43,7 +43,7 @@
     <section class="dashboard-grid" id="profile">
       <article class="panel profile-panel">
         <div class="panel-heading">
-          <div><span class="step">01 / PROFILE</span><h2>Твой профиль</h2></div>
+          <div><span class="step">01 / PROFILE</span><h2>Ваш профиль</h2></div>
           <span class="status-pill is-ok"><i></i>Активен</span>
         </div>
         <div class="profile-identity">
@@ -104,13 +104,13 @@
           <div class="service-copy"><strong>Apple Music</strong><span>Провайдер запланирован · подключение появится позже</span></div><span class="coming-label">SOON</span>
         </div>
         {% if not spotify_configured %}
-          <div class="inline-help"><strong>Spotify OAuth не настроен.</strong> Добавь Client ID и Client Secret приложения в серверный <code>.env</code>, а Redirect URI — в Spotify Developer Dashboard.</div>
+          <div class="inline-help"><strong>Spotify OAuth не настроен.</strong> Добавьте Client ID и Client Secret приложения в серверный <code>.env</code>, а Redirect URI — в Spotify Developer Dashboard.</div>
         {% endif %}
         {% if not vk_configured %}
-          <div class="inline-help warning"><strong>VK ID OAuth не настроен.</strong> Укажи <code>VK_ID_CLIENT_ID</code> и необходимые параметры приложения в <code>.env</code>.</div>
+          <div class="inline-help warning"><strong>VK ID OAuth не настроен.</strong> Укажите <code>VK_ID_CLIENT_ID</code> и необходимые параметры приложения в <code>.env</code>.</div>
         {% endif %}
         {% if not encryption_key_configured %}
-          <div class="inline-help warning"><strong>Не настроено шифрование токенов.</strong> Добавь ключ Fernet в <code>TOKEN_ENCRYPTION_KEY</code>.</div>
+          <div class="inline-help warning"><strong>Не настроено шифрование токенов.</strong> Добавьте ключ Fernet в <code>TOKEN_ENCRYPTION_KEY</code>.</div>
         {% endif %}
       </article>
     </section>
@@ -120,7 +120,7 @@
         <div><span class="step">03 / COLLECTION</span><h2>Моя музыкальная библиотека</h2></div>
         <span class="status-pill is-off">{{ library_playlist_count }} коллекций</span>
       </div>
-      <p class="section-description">Собирай плейлисты и треки из подключённых сервисов в единой библиотеке. Исходные ID, ссылки и порядок композиций сохраняются.</p>
+      <p class="section-description">Собирайте плейлисты и треки из подключённых сервисов в единой библиотеке. Исходные ID, ссылки и порядок композиций сохраняются.</p>
       <div class="import-provider-grid">
         <form method="post" action="{% url "library_import_vk" %}" class="create-playlist-form">
           {% csrf_token %}<label for="vk-import-url">ВКонтакте · плейлист по ссылке</label>
@@ -161,7 +161,7 @@
             <label>Исполнитель<input name="artist" maxlength="100" required></label>
           </div>
           <label>Описание<input name="description" maxlength="4000"></label>
-          <p class="field-hint">До 100 МБ. Загружай только аудио, на которое у тебя есть права или разрешение.</p>
+          <p class="field-hint">До 100 МБ. Загружайте только аудио, на которое у вас есть права или разрешение.</p>
           <button class="primary-button compact-button" type="submit" {% if not soundcloud_connected %}disabled{% endif %}>Загрузить в SoundCloud</button>
         </form>
       </div>
@@ -198,7 +198,7 @@
                     <form method="post" action="{% url 'library_delete_track' track.id %}">{% csrf_token %}<button class="remove-track" type="submit" aria-label="Удалить композицию">×</button></form>
                   </div>
                 {% empty %}
-                  <div class="empty-tracks">Пока нет композиций. Добавь первую ниже.</div>
+                  <div class="empty-tracks">Пока нет композиций. Добавьте первую ниже.</div>
                 {% endfor %}
               </div>
               <form method="post" action="{% url "library_transfer_playlist" playlist.id %}" class="playlist-transfer-form">
@@ -232,7 +232,7 @@
           {% endfor %}
         </div>
       {% else %}
-        <div class="empty-library"><div class="empty-icon">♫</div><strong>Твоя библиотека пока пуста</strong><span>Создай первый плейлист — сюда будут собираться музыкальные коллекции из разных сервисов.</span></div>
+        <div class="empty-library"><div class="empty-icon">♫</div><strong>Ваша библиотека пока пуста</strong><span>Создайте первый плейлист — сюда будут собираться музыкальные коллекции из разных сервисов.</span></div>
       {% endif %}
     </section>
 
@@ -247,7 +247,7 @@
         <label for="source_url">Ссылка на плейлист VK</label>
         <div class="input-wrap"><span class="input-prefix">VK</span><input id="source_url" name="source_url" type="url" maxlength="2048" required placeholder="https://vk.ru/music/playlist/..." autocomplete="url"></div>
         <label for="target_playlist">Целевой плейлист Spotify <span class="optional">необязательно</span></label>
-        <input id="target_playlist" name="target_playlist" maxlength="2048" placeholder="Вставь ссылку или ID — либо оставь пустым">
+        <input id="target_playlist" name="target_playlist" maxlength="2048" placeholder="Вставьте ссылку или ID — либо оставьте пустым">
         <p class="field-hint">Если поле пустое, будет создан новый приватный плейлист. Для существующего проверяется владелец.</p>
         <button class="primary-button" type="submit" {% if not connected or not vk_connected or not encryption_key_configured %}disabled{% endif %}><span>Начать перенос</span><span class="button-arrow">→</span></button>
       </form>
@@ -260,7 +260,7 @@
       {% if result %}<div class="notice">Перенесено {{ result.matched }} из {{ result.total }} треков. Не найдено: {{ result.not_found }}, неоднозначных: {{ result.ambiguous }}.</div>{% endif %}
     </section>
 
-    <footer><span>PLAYLIST BRIDGE</span><span>Один каталог · разные музыкальные сервисы · твои правила</span></footer>
+    <footer><span>PLAYLIST BRIDGE</span><span>Один каталог · разные музыкальные сервисы · ваши правила</span></footer>
   </main>
 </body>
 </html>

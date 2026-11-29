@@ -68,7 +68,7 @@ class SoundCloudClient:
                 error = None
             if error == "invalid_grant":
                 raise ReauthorizationRequired(
-                    "Разрешение SoundCloud истекло. Подключи SoundCloud повторно."
+                    "Разрешение SoundCloud истекло. Подключите SoundCloud повторно."
                 ) from exc
             raise TransferError("Не удалось получить OAuth-токен SoundCloud.") from exc
         except (requests.RequestException, ValueError) as exc:
@@ -121,7 +121,7 @@ class SoundCloudClient:
         except TransferError:
             raise
         except (requests.RequestException, ValueError) as exc:
-            raise TransferError("Ошибка обращения к SoundCloud API. Проверь доступ и разрешения.") from exc
+            raise TransferError("Ошибка обращения к SoundCloud API. Проверьте доступ и разрешения.") from exc
 
     def current_user(self, token):
         return self._request("GET", "/me", token)

@@ -28,7 +28,7 @@ def create_playlist(profile, *, title, provider, description="", external_url=""
     description = (description or "").strip()
     external_url = _safe_optional_url(external_url)
     if not title or len(title) > 120 or len(description) > 240:
-        raise LibraryManagementError("Укажи название плейлиста (до 120 символов).")
+        raise LibraryManagementError("Укажите название плейлиста (до 120 символов).")
     if provider not in LibraryPlaylist.Provider.values:
         raise LibraryManagementError("Неизвестный музыкальный сервис.")
     return LibraryPlaylist.objects.create(
@@ -89,7 +89,7 @@ def merge_playlists(profile, playlist_ids, title):
     title = (title or "").strip()
     if len(playlist_ids) < 2:
         raise LibraryManagementError(
-            "Выбери минимум два плейлиста для объединения."
+            "Выберите минимум два плейлиста для объединения."
         )
     if len(playlist_ids) > 30:
         raise LibraryManagementError(
@@ -97,7 +97,7 @@ def merge_playlists(profile, playlist_ids, title):
         )
     if not title or len(title) > 120:
         raise LibraryManagementError(
-            "Укажи название новой коллекции (до 120 символов)."
+            "Укажите название новой коллекции (до 120 символов)."
         )
     owned = {
         str(item.pk): item

@@ -4,14 +4,14 @@
 <section class="page-heading">
   <div>
     <span class="section-kicker">ЯНДЕКС МУЗЫКА</span>
-    <h1>Выбери <span>плейлисты</span></h1>
-    <p>Отметь только те коллекции, которые хочешь добавить в свою библиотеку Playlist Bridge.</p>
+    <h1>Выберите <span>плейлисты</span></h1>
+    <p>Отметьте только те коллекции, которые хочешь добавить в свою библиотеку Playlist Bridge.</p>
   </div>
   <a class="secondary-button" href="{% url 'library' %}">← Назад в библиотеку</a>
 </section>
 <section class="content-panel yandex-selection-panel">
   <div class="panel-title-row">
-    <div><span class="section-kicker">ТВОЙ АККАУНТ</span><h2>Доступные плейлисты</h2></div>
+    <div><span class="section-kicker">ВАШ АККАУНТ</span><h2>Доступные плейлисты</h2></div>
     <span class="count-chip">{{ yandex_playlists|length }} плейлистов</span>
   </div>
   {% if yandex_playlists %}

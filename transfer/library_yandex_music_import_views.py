@@ -32,7 +32,7 @@ def connect_yandex_music(request):
         "next_poll_at": 0,
     }
     request.session.modified = True
-    messages.info(request, "Открой страницу Яндекса, подтверди вход и вернись сюда для проверки.")
+    messages.info(request, "Откройте страницу Яндекса, подтвердите вход и вернитесь сюда для проверки.")
     return redirect("connections")
 
 
@@ -59,12 +59,12 @@ def poll_yandex_music_connection(request):
             auth["next_poll_at"] = now + max(2, int(auth.get("interval", 5)))
             request.session["yandex_music_device_auth"] = auth
             request.session.modified = True
-            messages.info(request, "Подтверждение пока не получено. Заверши вход на странице Яндекса и проверь ещё раз.")
+            messages.info(request, "Подтверждение пока не получено. Завершите вход на странице Яндекса и проверьте ещё раз.")
             return redirect("connections")
 
         access_token = token.get("access_token")
         if not isinstance(access_token, str) or not access_token:
-            raise TransferError("Яндекс не вернул данные авторизации. Попробуй подключить сервис ещё раз.")
+            raise TransferError("Яндекс не вернул данные авторизации. Попробуйте подключить сервис ещё раз.")
 
         from .services.yandex_music_client import YandexMusicClient
 
@@ -128,7 +128,7 @@ def import_yandex_music_track(request):
             try:
                 playlist_uuid = UUID(playlist_id)
             except (AttributeError, TypeError, ValueError, OverflowError):
-                messages.error(request, "Выбери корректный плейлист для добавления композиции.")
+                messages.error(request, "Выберите корректный плейлист для добавления композиции.")
                 return redirect("library")
             playlist = get_object_or_404(LibraryPlaylist, pk=playlist_uuid, profile=profile)
         playlist = import_track(

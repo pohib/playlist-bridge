@@ -20,7 +20,7 @@ def add_track(
         duration_ms = int(float(duration_seconds) * 1000) if duration_seconds else None
     except (LibraryManagementError, ValueError, OverflowError) as exc:
         raise LibraryManagementError(
-            "Проверь ссылку и длительность композиции."
+            "Проверьте ссылку и длительность композиции."
         ) from exc
     if (
         not title or not artist or len(title) > 180

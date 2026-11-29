@@ -25,7 +25,7 @@ from .serializers import serialize_job
 @require_POST
 def api_create_transfer(request):
     if not request.content_type or "application/json" not in request.content_type:
-        return api_error("Используй Content-Type: application/json.", 415)
+        return api_error("Используйте Content-Type: application/json.", 415)
     try:
         payload = json.loads(request.body or b"{}")
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -38,7 +38,7 @@ def api_create_transfer(request):
         return api_error("Шифрование OAuth-токенов не настроено на сервере.", 503)
     fingerprint = get_session_fingerprint(request)
     if not has_spotify_connection(fingerprint):
-        return api_error("Сначала подключи Spotify.", 401)
+        return api_error("Сначала подключите Spotify.", 401)
     job, status, error = create_or_reuse_transfer_job(
         session_fingerprint=fingerprint,
         source_url=source_url,

@@ -30,7 +30,7 @@ def upload_local_track(profile, *, title, artist, uploaded):
         or len(artist) > 180 or not uploaded
     ):
         raise LibraryManagementError(
-            "Укажи название, исполнителя и аудиофайл."
+            "Укажите название, исполнителя и аудиофайл."
         )
     suffix = Path(uploaded.name).suffix.lower()
     if suffix not in allowed or uploaded.size > 100 * 1024 * 1024:

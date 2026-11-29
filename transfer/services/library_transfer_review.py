@@ -132,7 +132,7 @@ def select_transfer_candidate(
         )
         if not candidate:
             raise TransferError(
-                "Выбранный вариант отсутствует в результатах поиска. Выполни поиск повторно."
+                "Выбранный вариант отсутствует в результатах поиска. Выполните поиск повторно."
             )
         if (
             review.target_provider == "spotify"

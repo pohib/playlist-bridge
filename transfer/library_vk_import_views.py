@@ -36,7 +36,7 @@ def import_vk_playlist(request):
         )
     except (ValueError, TransferError) as exc:
         logger.warning("VK public playlist import rejected: %s", str(exc)[:240])
-        messages.error(request, str(exc) if isinstance(exc, TransferError) else "Укажи корректную ссылку на публичный плейлист VK.")
+        messages.error(request, str(exc) if isinstance(exc, TransferError) else "Укажите корректную ссылку на публичный плейлист VK.")
         return redirect("library")
     except Exception:
         logger.exception("Unexpected error during VK public playlist import")

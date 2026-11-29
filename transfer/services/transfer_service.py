@@ -52,7 +52,7 @@ def execute_transfer(
 
     if checkpoint.get("source_track_count") not in (None, len(tracks)):
         raise TransferError(
-            "Исходный плейлист изменился после прерывания. Создай новый перенос."
+            "Исходный плейлист изменился после прерывания. Создайте новый перенос."
         )
 
     saved_target = checkpoint.get("target_playlist_id")
@@ -63,7 +63,7 @@ def execute_transfer(
         if parsed:
             parts = [part for part in parsed.path.split("/") if part]
             if parsed.hostname not in {"open.spotify.com", "www.open.spotify.com"} or len(parts) < 2 or parts[-2] != "playlist":
-                raise TransferError("Укажи корректную ссылку на плейлист Spotify.")
+                raise TransferError("Укажите корректную ссылку на плейлист Spotify.")
             target_playlist = parts[-1]
         if not isinstance(target_playlist, str) or not re.fullmatch(r"[A-Za-z0-9]{22}", target_playlist):
             raise TransferError("ID плейлиста Spotify имеет неверный формат.")
@@ -74,7 +74,7 @@ def execute_transfer(
     if not isinstance(report, list) or not isinstance(matched_uris, list):
         report, matched_uris = [], []
     if len(report) > len(tracks) or len(matched_uris) > len(report):
-        raise TransferError("Контрольная точка переноса повреждена. Создай новый перенос.")
+        raise TransferError("Контрольная точка переноса повреждена. Создайте новый перенос.")
     for uri in matched_uris:
         if not isinstance(uri, str) or not re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", uri):
             raise TransferError("Контрольная точка содержит некорректный Spotify URI.")

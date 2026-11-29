@@ -42,9 +42,9 @@ def decrypt_payload(value):
     try:
         payload = json.loads(_fernet().decrypt(value.encode()).decode())
     except (InvalidToken, ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise TransferError("Не удалось расшифровать OAuth-токен. Переподключи аккаунт.") from exc
+        raise TransferError("Не удалось расшифровать OAuth-токен. Переподключите аккаунт.") from exc
     if not isinstance(payload, dict) or not payload.get("access_token"):
-        raise TransferError("Сохранённые OAuth-данные повреждены. Переподключи аккаунт.")
+        raise TransferError("Сохранённые OAuth-данные повреждены. Переподключите аккаунт.")
     return payload
 
 
@@ -73,7 +73,7 @@ def load_payload(fingerprint, provider):
         session_fingerprint=fingerprint, provider=provider
     ).first()
     if not credential:
-        raise TransferError(f"Сначала подключи {provider.capitalize()}.")
+        raise TransferError(f"Сначала подключите {provider.capitalize()}.")
     return credential, decrypt_payload(credential.encrypted_payload)
 
 
@@ -91,7 +91,7 @@ def get_access_token(fingerprint, provider, client):
         if now >= authorized_at + 180 * 24 * 60 * 60:
             delete_credential(fingerprint, provider)
             raise ReauthorizationRequired(
-                "Разрешение Spotify старше шести месяцев. Подключи Spotify повторно."
+                "Разрешение Spotify старше шести месяцев. Подключите Spotify повторно."
             )
 
     expires_at = float(payload.get("obtained_at", 0)) + int(payload.get("expires_in", 3600))
@@ -100,7 +100,7 @@ def get_access_token(fingerprint, provider, client):
         if not refresh_token:
             delete_credential(fingerprint, provider)
             raise ReauthorizationRequired(
-                f"Сессия {provider.capitalize()} истекла. Подключи аккаунт повторно."
+                f"Сессия {provider.capitalize()} истекла. Подключите аккаунт повторно."
             )
         try:
             if provider == "spotify":

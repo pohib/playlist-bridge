@@ -890,7 +890,7 @@ class AdminConsoleDetailTests(TestCase):
         self.assertIn("по времени создания и названию", operations["uncertain-without-checkpoint"].recovery_guidance)
         self.assertEqual(with_checkpoint.status, LibraryTransferOperation.Status.UNCERTAIN)
         self.assertEqual(without_checkpoint.status, LibraryTransferOperation.Status.UNCERTAIN)
-        self.assertContains(response, "Не запускай повторную публикацию или добавление трека")
+        self.assertContains(response, "Не запускайте повторную публикацию или добавление трека")
         self.assertNotContains(response, "spotify-private-playlist-id")
 
     def test_library_transfer_detail_preserves_operation_filters_when_filtering_items(self):

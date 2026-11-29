@@ -73,7 +73,7 @@ def get_yandex_music_client(fingerprint):
             .first()
         )
         if credential is None:
-            raise TransferError("Сначала подключи Яндекс Музыку.")
+            raise TransferError("Сначала подключите Яндекс Музыку.")
 
         payload = decrypt_payload(credential.encrypted_payload)
         try:
@@ -96,7 +96,7 @@ def get_yandex_music_client(fingerprint):
             if not refresh_token:
                 credential.delete()
                 reauthorization_error = ReauthorizationRequired(
-                    "Срок действия авторизации Яндекс Музыки истёк. Подключи аккаунт повторно."
+                    "Срок действия авторизации Яндекс Музыки истёк. Подключите аккаунт повторно."
                 )
             else:
                 try:

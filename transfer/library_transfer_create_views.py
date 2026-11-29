@@ -31,7 +31,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         LibraryPlaylist.Provider.YANDEX_MUSIC,
     }
     if target not in supported:
-        messages.error(request, "Выбери поддерживаемый целевой сервис.")
+        messages.error(request, "Выберите поддерживаемый целевой сервис.")
         if error_redirect == "library":
             return redirect("library")
         return redirect("playlist_detail", playlist_id=playlist.pk)
@@ -68,7 +68,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
             messages.info(
                 request,
                 "Перенос этого плейлиста в выбранный сервис уже выполняется. "
-                "Открой существующую задачу, чтобы не создать дубликат.",
+                "Откройте существующую задачу, чтобы не создать дубликат.",
             )
             return redirect("transfer_review", transfer_id=existing.pk)
 
@@ -88,7 +88,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
             messages.error(
                 request,
                 "Для этого плейлиста и сервиса уже есть опубликованный или несверенный перенос. "
-                "Повторная публикация заблокирована, открой существующую задачу.",
+                "Повторная публикация заблокирована, откройте существующую задачу.",
             )
             return redirect("transfer_review", transfer_id=uncertain.pk)
 
@@ -118,7 +118,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         review.status = LibraryTransfer.Status.FAILED
         review.stage = "failed"
         review.stage_detail = "Не удалось запустить фоновую задачу"
-        review.error = "Не удалось поставить перенос в очередь. Попробуй ещё раз."
+        review.error = "Не удалось поставить перенос в очередь. Попробуйте ещё раз."
         review.save(update_fields=["status", "stage", "stage_detail", "error"])
         record_library_transfer_event(
             transfer=review,

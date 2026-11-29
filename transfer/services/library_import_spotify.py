@@ -16,7 +16,7 @@ def spotify_resource_id(value, resource_type):
     try:
         port = parsed.port
     except ValueError as exc:
-        raise ValueError("Укажи ссылку на Spotify.") from exc
+        raise ValueError("Укажите ссылку на Spotify.") from exc
     if (
         parsed.scheme != "https"
         or parsed.hostname not in {"open.spotify.com", "www.open.spotify.com"}
@@ -24,7 +24,7 @@ def spotify_resource_id(value, resource_type):
         or parsed.username
         or parsed.password
     ):
-        raise ValueError("Укажи ссылку на Spotify.")
+        raise ValueError("Укажите ссылку на Spotify.")
     parts = [part for part in parsed.path.split("/") if part]
     if (
         len(parts) < 2

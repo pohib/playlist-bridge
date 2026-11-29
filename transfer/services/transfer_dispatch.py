@@ -128,7 +128,7 @@ def recover_stale_transfers(*, older_than_minutes=60, dry_run=False):
         status=TransferJob.Status.FAILED,
         error=(
             "Задача прервана: worker перестал отправлять heartbeat. "
-            "Перед повтором проверь целевой плейлист Spotify — часть треков могла уже добавиться."
+            "Перед повтором проверьте целевой плейлист Spotify — часть треков могла уже добавиться."
         ),
         finished_at=now,
     )

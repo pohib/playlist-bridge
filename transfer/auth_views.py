@@ -30,7 +30,7 @@ def register(request):
                 current_fingerprint=get_session_fingerprint(request),
             )
             logger.info("New user account created: user_id=%s", user.pk)
-            messages.success(request, "Аккаунт создан. Твоя библиотека теперь привязана к профилю.")
+            messages.success(request, "Аккаунт создан. Ваша библиотека теперь привязана к профилю.")
             return redirect("dashboard")
     else:
         form = AccountCreationForm()
@@ -92,5 +92,5 @@ def sign_out(request):
     logout(request)
     if user_id is not None:
         logger.info("User signed out: user_id=%s", user_id)
-    messages.success(request, "Ты вышел из аккаунта.")
+    messages.success(request, "Вы вышли из аккаунта.")
     return redirect("home")

@@ -39,7 +39,7 @@ def validate_transfer_request_payload(payload):
         parse_vk_playlist_url(source_url)
     except (ValidationError, ValueError) as exc:
         raise TransferRequestValidationError(
-            "Укажи корректную ссылку на плейлист VK."
+            "Укажите корректную ссылку на плейлист VK."
         ) from exc
 
     return source_url, normalized_target

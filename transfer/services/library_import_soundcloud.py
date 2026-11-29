@@ -14,7 +14,7 @@ def validate_soundcloud_permalink(value):
     try:
         port = parsed.port
     except ValueError as exc:
-        raise ValueError("Укажи публичную HTTPS-ссылку на soundcloud.com.") from exc
+        raise ValueError("Укажите публичную HTTPS-ссылку на soundcloud.com.") from exc
     if (
         parsed.scheme != "https"
         or parsed.hostname not in {
@@ -25,7 +25,7 @@ def validate_soundcloud_permalink(value):
         or parsed.username
         or parsed.password
     ):
-        raise ValueError("Укажи публичную HTTPS-ссылку на soundcloud.com.")
+        raise ValueError("Укажите публичную HTTPS-ссылку на soundcloud.com.")
     return parsed.geturl()
 
 

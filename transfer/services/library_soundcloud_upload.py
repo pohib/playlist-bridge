@@ -16,7 +16,7 @@ _MAX_UPLOAD_SIZE = 100 * 1024 * 1024
 
 def _validate_upload(uploaded, title, artist):
     if not uploaded or not title or not artist or len(title) > 100 or len(artist) > 100:
-        raise TransferError("Выбери аудиофайл и укажи название и исполнителя.")
+        raise TransferError("Выберите аудиофайл и укажите название и исполнителя.")
 
     extension = Path(uploaded.name).suffix.lower()
     if extension not in SOUNDCLOUD_AUDIO_EXTENSIONS or uploaded.size > _MAX_UPLOAD_SIZE:

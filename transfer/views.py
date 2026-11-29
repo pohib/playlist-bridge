@@ -62,7 +62,7 @@ from .services import SpotifyClient
 
 @require_POST
 def transfer_playlist(request):
-    return JsonResponse({"error": "Используй POST /api/v1/transfers/."}, status=410)
+    return JsonResponse({"error": "Используйте POST /api/v1/transfers/."}, status=410)
 
 
 @require_GET

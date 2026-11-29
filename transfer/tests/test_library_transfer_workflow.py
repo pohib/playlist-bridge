@@ -80,7 +80,7 @@ class LibraryTransferWorkflowTests(TestCase):
     def test_invalid_provider_is_rejected_before_authorization(self):
         with (
             patch("transfer.services.library_transfer_workflow.get_access_token") as get_token,
-            self.assertRaisesMessage(TransferError, "Выбери поддерживаемый целевой сервис."),
+            self.assertRaisesMessage(TransferError, "Выберите поддерживаемый целевой сервис."),
         ):
             create_library_transfer_workflow(
                 playlist=self.playlist,

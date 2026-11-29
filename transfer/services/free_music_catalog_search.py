@@ -143,5 +143,5 @@ def search_free_music_catalogs(query, providers):
             results.extend(provider_results)
             statuses[provider] = f"Найдено: {len(provider_results)}" if provider_results else "Совпадений не найдено."
         except (requests.RequestException, ValueError, ImportError, OSError, TimeoutError, TypeError, KeyError):
-            statuses[provider] = "Бесплатный каталог временно недоступен. Попробуй позже."
+            statuses[provider] = "Бесплатный каталог временно недоступен. Попробуйте позже."
     return results[:24], statuses

@@ -50,7 +50,7 @@
   {% if transfer.status == 'queued' or transfer.status == 'running' %}
     <div class="transfer-running-empty"><span class="transfer-running-spinner" aria-hidden="true"></span><strong>Обрабатываем {{ transfer.total }} композиций</strong><p>Поиск и добавление выполняются на сервере. Можно оставить эту страницу открытой — статус обновляется без перезагрузки страницы.</p></div>
   {% elif transfer.status == 'failed' %}
-    <div class="transfer-failed-panel"><strong>Что произошло?</strong><p>{{ transfer.error|default:"Не удалось завершить перенос." }}</p><p>Если целевой плейлист уже появился в сервисе, проверь его содержимое перед повторным запуском, чтобы избежать дублей.</p></div>
+    <div class="transfer-failed-panel"><strong>Что произошло?</strong><p>{{ transfer.error|default:"Не удалось завершить перенос." }}</p><p>Если целевой плейлист уже появился в сервисе, проверьте его содержимое перед повторным запуском, чтобы избежать дублей.</p></div>
   {% else %}
   <div class="review-list">
   {% for item in items %}
@@ -87,7 +87,7 @@
   </div>
   {% endif %}
   {% if transfer.status == 'completed' %}
-    <div class="review-complete"><span>✓</span><strong>Перенос обработан полностью</strong><p>Все треки имеют итоговый статус. Ты можешь открыть целевой плейлист или вернуться к библиотеке.</p><a class="secondary-button" href="{% url 'library' %}">Вернуться в библиотеку</a></div>
+    <div class="review-complete"><span>✓</span><strong>Перенос обработан полностью</strong><p>Все треки имеют итоговый статус. Вы можете открыть целевой плейлист или вернуться к библиотеке.</p><a class="secondary-button" href="{% url 'library' %}">Вернуться в библиотеку</a></div>
   {% endif %}
 </section>
 {% if transfer.status == 'queued' or transfer.status == 'running' %}
