@@ -105,6 +105,8 @@ class LibraryTransferReconciliationTests(TestCase):
     def test_operation_without_provider_checkpoint_is_not_sent_to_provider(self):
         self.operation.result = {"candidate_id": "spotify-track-id"}
         self.operation.save(update_fields=["result"])
+        self.transfer.provider_playlist_id = ""
+        self.transfer.save(update_fields=["provider_playlist_id"])
 
         with patch(
             "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities"
