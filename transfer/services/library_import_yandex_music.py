@@ -143,7 +143,7 @@ def list_yandex_music_playlists(profile, client):
             owner = _resource_value(owner_data, "uid", client.account_uid)
         if owner is None:
             owner = client.account_uid
-        if not isinstance(owner, (str, int)) or not re.fullmatch(r"[0-9]{1,20}", str(owner)):
+        if not isinstance(owner, (str, int)) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(owner)):
             continue
         source_url = f"https://music.yandex.ru/users/{owner}/playlists/{kind}"
         tracks = _resource_value(resource, "tracks", []) or []
