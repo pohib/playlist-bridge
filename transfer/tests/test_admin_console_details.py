@@ -850,7 +850,7 @@ class AdminConsoleDetailTests(TestCase):
         }
         self.assertTrue(operations["old-in-progress"].is_stale)
         self.assertFalse(operations["old-uncertain"].is_stale)
-        self.assertContains(response, "Не повторяй запрос без сверки у провайдера")
+        self.assertContains(response, "Сначала установи, завершился ли внешний запрос.")
         self.assertEqual(operations["old-in-progress"].age_display, "12 мин 00 сек")
 
     def test_library_transfer_detail_provides_non_mutating_recovery_guidance(self):
