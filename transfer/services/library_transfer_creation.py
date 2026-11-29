@@ -79,13 +79,25 @@ def create_library_transfer(
         if target_ids:
             created = client.create_playlist(playlist.title)
             target_id, target_url = str(created["id"]), created["url"]
-            client.add_tracks(
-                target_id,
-                [
-                    {"id": candidate["id"], "album_id": candidate["album_id"]}
-                    for candidate in target_ids
-                ],
-            )
+            try:
+                client.add_tracks(
+                    target_id,
+                    [
+                        {"id": candidate["id"], "album_id": candidate["album_id"]}
+                        for candidate in target_ids
+                    ],
+                )
+            except TransferError:
+                # The remote playlist is private and not yet persisted locally.
+                # Remove it if a later batch fails, preventing partial orphan playlists.
+                try:
+                    client.delete_playlist(target_id)
+                except TransferError:
+                    logger.exception(
+                        "Could not clean up incomplete Yandex playlist id=%s",
+                        target_id,
+                    )
+                raise
     else:
         raise TransferError("Неизвестный целевой музыкальный сервис.")
 

@@ -243,6 +243,17 @@ class YandexMusicClient:
             ) from exc
         return len(normalized)
 
+    def delete_playlist(self, playlist_id):
+        """Delete a newly created remote playlist when its transfer cannot finish."""
+        try:
+            self.client.users_playlists_delete(
+                playlist_id, user_id=self.account_uid,
+            )
+        except Exception as exc:
+            raise TransferError(
+                "Не удалось удалить незавершённый плейлист Яндекс Музыки."
+            ) from exc
+
     def add_track(self, playlist_id, track_id, album_id, position):
         return self.add_tracks(
             playlist_id,

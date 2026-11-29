@@ -142,6 +142,50 @@ class LibraryTransferCreationServiceTests(TestCase):
         )
         client.add_track.assert_not_called()
 
+    def test_yandex_partial_batch_failure_deletes_incomplete_remote_playlist(self):
+        client = Mock()
+        client.search_tracks.return_value = [{
+            "id": "9001",
+            "album_id": "8001",
+            "title": "Matched track",
+            "artists": ["Artist"],
+            "duration_ms": 180000,
+            "url": "https://music.yandex.ru/album/8001/track/9001",
+        }]
+        client.create_playlist.return_value = {
+            "id": "123",
+            "url": "https://music.yandex.ru/users/1/playlists/123",
+        }
+        client.add_tracks.side_effect = TransferError("batch failed")
+
+        from unittest.mock import patch
+
+        with (
+            patch(
+                "transfer.services.library_transfer_matching.score_candidate",
+                return_value=0.99,
+            ),
+            self.assertRaisesMessage(TransferError, "batch failed"),
+        ):
+            create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+                tracks=[self.first],
+                client=client,
+                token=None,
+                safe_candidate_url=self.safe_url,
+            )
+
+        client.delete_playlist.assert_called_once_with("123")
+        self.assertEqual(LibraryTransfer.objects.count(), 0)
+        self.assertEqual(
+            LibraryPlaylist.objects.filter(
+                profile=self.profile,
+                provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            ).count(),
+            0,
+        )
+
     def test_unknown_provider_is_rejected_without_persistence(self):
         before = LibraryPlaylist.objects.count()
 
