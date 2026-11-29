@@ -5,6 +5,7 @@ import uuid
 
 from django.contrib import messages
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
@@ -75,16 +76,21 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
             profile=locked_playlist.profile,
             source_playlist=locked_playlist,
             target_provider=target,
-            operations__status__in=[
+        ).filter(
+            Q(operations__status__in=[
                 LibraryTransferOperation.Status.IN_PROGRESS,
                 LibraryTransferOperation.Status.UNCERTAIN,
-            ],
+            ])
+            | Q(
+                status=LibraryTransfer.Status.FAILED,
+                operations__status=LibraryTransferOperation.Status.SUCCEEDED,
+            )
         ).distinct().order_by("-created_at").first()
         if uncertain:
             messages.error(
                 request,
-                "Предыдущая внешняя операция могла выполниться, но её результат не подтверждён. "
-                "Повторный перенос заблокирован до сверки в админке.",
+                "Для этого переноса уже есть внешняя операция без завершённой локальной сверки. "
+                "Повторная публикация заблокирована, открой существующую задачу.",
             )
             return redirect("transfer_review", transfer_id=uncertain.pk)
 
