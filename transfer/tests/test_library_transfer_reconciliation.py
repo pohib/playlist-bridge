@@ -225,3 +225,86 @@ class LibraryTransferReconciliationTests(TestCase):
         self.item.refresh_from_db()
         self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
         self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+
+    def test_missing_saved_candidate_stops_before_provider_snapshot(self):
+        self.item.candidates = []
+        self.item.save(update_fields=["candidates"])
+
+        from transfer.services.common import TransferError
+
+        with patch(
+            "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities"
+        ) as fetch_tracks:
+            with self.assertRaises(TransferError):
+                reconcile_uncertain_manual_match(self.operation.pk)
+
+        fetch_tracks.assert_not_called()
+        self.operation.refresh_from_db()
+        self.item.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+
+    def test_provider_snapshot_error_keeps_operation_uncertain(self):
+        from transfer.services.common import TransferError
+
+        with patch(
+            "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
+            side_effect=TransferError("provider unavailable"),
+        ):
+            with self.assertRaisesRegex(TransferError, "не удалось получить полный"):
+                reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.operation.refresh_from_db()
+        self.item.refresh_from_db()
+        self.transfer.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+        self.assertEqual(self.transfer.matched, 0)
+
+    def test_operation_status_change_during_snapshot_prevents_local_recovery(self):
+        from transfer.services.common import TransferError
+
+        def change_status_then_return_snapshot(*_args):
+            LibraryTransferOperation.objects.filter(pk=self.operation.pk).update(
+                status=LibraryTransferOperation.Status.SUCCEEDED,
+            )
+            return {"spotify-track-id"}
+
+        with patch(
+            "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
+            side_effect=change_status_then_return_snapshot,
+        ):
+            with self.assertRaisesRegex(TransferError, "статус операции изменился"):
+                reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.operation.refresh_from_db()
+        self.item.refresh_from_db()
+        self.transfer.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.SUCCEEDED)
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+        self.assertEqual(self.transfer.matched, 0)
+
+    @patch("transfer.services.library_transfer_reconciliation._fetch_provider_track_identities")
+    def test_already_matched_item_only_repairs_transfer_checkpoint(self, fetch_tracks):
+        self.item.status = LibraryTransferItem.Status.MATCHED
+        self.item.target_external_id = "spotify-track-id"
+        self.item.save(update_fields=["status", "target_external_id"])
+        self.transfer.provider_playlist_id = ""
+        self.transfer.target_url = ""
+        self.transfer.save(update_fields=["provider_playlist_id", "target_url"])
+        fetch_tracks.return_value = {"spotify-track-id"}
+
+        result = reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.assertEqual(result["outcome"], "confirmed_present")
+        self.item.refresh_from_db()
+        self.transfer.refresh_from_db()
+        self.operation.refresh_from_db()
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.MATCHED)
+        self.assertEqual(self.transfer.provider_playlist_id, "spotify-playlist-id")
+        self.assertEqual(
+            self.transfer.target_url,
+            "https://open.spotify.com/playlist/spotify-playlist-id",
+        )
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.SUCCEEDED)
+
