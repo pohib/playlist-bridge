@@ -11,12 +11,23 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="LibraryTransferOperation",
             fields=[
-                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
                 ("operation_key", models.CharField(max_length=64)),
                 (
                     "operation_type",
                     models.CharField(
-                        choices=[("initial_publish", "Первичная публикация плейлиста"), ("manual_match", "Ручное добавление трека")],
+                        choices=[
+                            ("initial_publish", "Первичная публикация плейлиста"),
+                            ("manual_match", "Ручное добавление трека"),
+                        ],
                         max_length=32,
                     ),
                 ),
