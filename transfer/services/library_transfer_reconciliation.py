@@ -132,6 +132,15 @@ def reconcile_uncertain_manual_match(operation_id):
             ),
         }
 
+    if not result.get("created_by_operation"):
+        return {
+            "outcome": "inconclusive",
+            "message": (
+                "Композиция найдена в существующем плейлисте, но без снимка до операции "
+                "нельзя доказать, что её добавил именно этот запрос. Статус не изменён."
+            ),
+        }
+
     with transaction.atomic():
         locked_operation = (
             LibraryTransferOperation.objects.select_for_update()
@@ -152,26 +161,27 @@ def reconcile_uncertain_manual_match(operation_id):
         if item.status == LibraryTransferItem.Status.MATCHED:
             if item.target_external_id != candidate_id:
                 raise TransferError("Композиция уже сопоставлена с другим вариантом.")
-        elif item.status == LibraryTransferItem.Status.PENDING:
-            transfer.provider_playlist_id = str(playlist_id)
-            transfer.target_url = (
-                result.get("target_url")
-                or transfer.target_url
-                or candidate.get("playlist_url", "")
+        elif item.status != LibraryTransferItem.Status.PENDING:
+            raise TransferError(
+                "Состояние композиции изменилось; автоматическая сверка остановлена."
             )
-            transfer.save(
-                update_fields=["provider_playlist_id", "target_url", "updated_at"]
-            )
+
+        transfer.provider_playlist_id = str(playlist_id)
+        transfer.target_url = (
+            result.get("target_url")
+            or transfer.target_url
+            or candidate.get("playlist_url", "")
+        )
+        transfer.save(
+            update_fields=["provider_playlist_id", "target_url", "updated_at"]
+        )
+        if item.status == LibraryTransferItem.Status.PENDING:
             _persist_selected_match(
                 profile=transfer.profile,
                 transfer_id=transfer.pk,
                 item_id=item.pk,
                 candidate=candidate,
                 candidate_id=candidate_id,
-            )
-        else:
-            raise TransferError(
-                "Состояние композиции изменилось; автоматическая сверка остановлена."
             )
 
         locked_operation.result = {

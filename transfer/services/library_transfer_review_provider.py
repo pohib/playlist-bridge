@@ -33,6 +33,7 @@ def apply_review_candidate_to_provider(
                     "candidate_id": candidate_id,
                     "playlist_id": str(playlist_id),
                     "target_url": target_url,
+                    "created_by_operation": True,
                     "stage": "playlist_created",
                 }
                 operation.save(update_fields=["result", "updated_at"])
@@ -117,6 +118,7 @@ def apply_review_candidate_to_provider(
                     "candidate_id": candidate_id,
                     "playlist_id": playlist_id,
                     "target_url": target_url,
+                    "created_by_operation": True,
                     "stage": "playlist_created",
                 }
                 operation.save(update_fields=["result", "updated_at"])

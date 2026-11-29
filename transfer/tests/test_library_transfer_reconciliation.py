@@ -63,6 +63,7 @@ class LibraryTransferReconciliationTests(TestCase):
                 "candidate_id": "spotify-track-id",
                 "playlist_id": "spotify-playlist-id",
                 "target_url": self.transfer.target_url,
+                "created_by_operation": True,
                 "stage": "provider_mutation_pending",
             },
         )
@@ -204,3 +205,21 @@ class LibraryTransferReconciliationTests(TestCase):
         )
         yandex_client.return_value.add_track.assert_not_called()
         yandex_client.return_value.add_tracks.assert_not_called()
+
+    @patch("transfer.services.library_transfer_reconciliation._fetch_provider_track_identities")
+    def test_existing_playlist_presence_is_not_mistaken_for_operation_success(self, fetch_tracks):
+        self.operation.result = {
+            **self.operation.result,
+            "created_by_operation": False,
+        }
+        self.operation.save(update_fields=["result"])
+        fetch_tracks.return_value = {"spotify-track-id"}
+
+        result = reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.assertEqual(result["outcome"], "inconclusive")
+        self.assertIn("нельзя доказать", result["message"])
+        self.operation.refresh_from_db()
+        self.item.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
