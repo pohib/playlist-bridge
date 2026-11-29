@@ -102,9 +102,15 @@ class YandexMusicAudioResolutionTests(TestCase):
             {"id": str(index + 1), "album_id": "99"}
             for index in range(205)
         ]
-        added = adapter.add_tracks("456", tracks)
+        progress = []
+        added = adapter.add_tracks(
+            "456",
+            tracks,
+            progress_callback=lambda done, total: progress.append((done, total)),
+        )
 
         self.assertEqual(added, 205)
+        self.assertEqual(progress, [(100, 205), (200, 205), (205, 205)])
         self.assertEqual(client.users_playlists.call_count, 3)
         self.assertEqual(client.users_playlists_change.call_count, 3)
         self.assertEqual(
