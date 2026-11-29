@@ -59,6 +59,28 @@
   </ol>
   {% if transfer_event_count > 50 %}<p class="admin-muted">Показаны последние 50 событий.</p>{% endif %}
 </section>
+<section class="admin-panel admin-transfer-operation-panel">
+  <div class="admin-panel-heading">
+    <div><span class="admin-overline">ВНЕШНИЕ ИЗМЕНЕНИЯ</span><h2>Операции у провайдера</h2></div>
+    <span class="admin-tag">{{ transfer_operation_count }} всего</span>
+  </div>
+  <p class="admin-muted">Журнал не показывает payload, токены и внешние ID. Неопределённые операции заблокированы от автоматического повтора, пока результат не будет сверен.</p>
+  <ol class="admin-transfer-operation-list">
+    {% for operation in transfer_operations %}
+    <li class="admin-transfer-operation {% if operation.status == 'uncertain' %}is-uncertain{% elif operation.status == 'succeeded' %}is-succeeded{% endif %}">
+      <div>
+        <strong>{{ operation.get_operation_type_display }}</strong>
+        <span>{{ operation.get_status_display }}</span>
+        {% if operation.display_error != "—" %}<small>{{ operation.display_error }}</small>{% endif %}
+      </div>
+      <time datetime="{{ operation.created_at|date:'c' }}">{{ operation.created_at|date:"d.m.Y H:i:s" }}</time>
+    </li>
+    {% empty %}
+    <li class="admin-empty">Внешние операции ещё не запускались.</li>
+    {% endfor %}
+  </ol>
+  {% if transfer_operation_count > 30 %}<p class="admin-muted">Показаны последние 30 операций.</p>{% endif %}
+</section>
 <form class="admin-filter admin-filter-wrap" method="get">
   <label>Статус трека
     <select name="status">
