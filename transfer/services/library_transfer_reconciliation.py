@@ -173,7 +173,7 @@ def reconcile_uncertain_manual_match(operation_id):
             or candidate.get("playlist_url", "")
         )
         transfer.save(
-            update_fields=["provider_playlist_id", "target_url", "updated_at"]
+            update_fields=["provider_playlist_id", "target_url"]
         )
         if item.status == LibraryTransferItem.Status.PENDING:
             _persist_selected_match(
