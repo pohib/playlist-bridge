@@ -170,6 +170,97 @@ class LibraryTransferCreationServiceTests(TestCase):
         self.assertEqual(operation.status, LibraryTransferOperation.Status.SUCCEEDED)
         self.assertEqual(operation.result["target_playlist_id"], "B" * 22)
 
+
+    def test_confirmed_initial_publish_resumes_local_persistence_without_provider_replay(self):
+        client = Mock()
+        client.search.return_value = [{
+            "id": "A" * 22,
+            "uri": "spotify:track:" + "A" * 22,
+            "name": "Matched track",
+            "artists": [{"name": "Artist"}],
+            "duration_ms": 180000,
+            "external_urls": {"spotify": "https://open.spotify.com/track/" + "A" * 22},
+        }]
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="publishing",
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=review,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={
+                "provider": LibraryPlaylist.Provider.SPOTIFY,
+                "intended_track_ids": ["spotify:track:" + "A" * 22],
+                "provider_result": "B" * 22,
+                "target_playlist_id": "B" * 22,
+                "stage": "provider_confirmed",
+            },
+        )
+
+        persisted, _matched, _unmatched = create_library_transfer(
+            playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            tracks=[self.first],
+            client=client,
+            token="access-token",
+            safe_candidate_url=self.safe_url,
+            review=review,
+        )
+
+        self.assertEqual(persisted.status, LibraryTransfer.Status.COMPLETED)
+        self.assertEqual(persisted.provider_playlist_id, "B" * 22)
+        operation.refresh_from_db()
+        self.assertEqual(operation.status, LibraryTransferOperation.Status.SUCCEEDED)
+        client.create_playlist.assert_not_called()
+        client.add_items.assert_not_called()
+
+    def test_uncertain_initial_publish_is_not_replayed(self):
+        client = Mock()
+        client.search.return_value = [{
+            "id": "A" * 22,
+            "uri": "spotify:track:" + "A" * 22,
+            "name": "Matched track",
+            "artists": [{"name": "Artist"}],
+            "duration_ms": 180000,
+            "external_urls": {"spotify": "https://open.spotify.com/track/" + "A" * 22},
+        }]
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="publishing",
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=review,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={"stage": "playlist_created", "target_playlist_id": "B" * 22},
+        )
+
+        with self.assertRaisesMessage(TransferError, "повторная отправка заблокирована"):
+            create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                tracks=[self.first],
+                client=client,
+                token="access-token",
+                safe_candidate_url=self.safe_url,
+                review=review,
+            )
+
+        client.create_playlist.assert_not_called()
+        client.add_items.assert_not_called()
+        self.assertEqual(review.items.count(), 0)
+
     def test_soundcloud_transfer_without_matches_does_not_create_remote_playlist(self):
         client = Mock()
         client.search_tracks.return_value = []
