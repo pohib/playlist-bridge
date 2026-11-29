@@ -1419,6 +1419,7 @@ def console_library_transfer_detail(request, transfer_id):
         operation.can_record_reconciliation = (
             operation.status == LibraryTransferOperation.Status.UNCERTAIN
             and request.user.has_perm("transfer.add_adminauditevent")
+            and request.user.has_perm("transfer.view_adminauditevent")
         )
 
     can_view_operation_audit = request.user.has_perm("transfer.view_adminauditevent")
