@@ -2134,3 +2134,96 @@ select[multiple]:focus { outline:0; border-color:rgba(105,226,157,.68); box-shad
   .transfer-review-item .review-search-form{grid-template-columns:minmax(0,1fr)}
   .transfer-review-item .review-search-form button{width:100%}
 }
+
+
+/* Transfer workspace: contained controls and explicit background-job feedback. */
+.library-transfer-form,
+.library-transfer-form > *,
+.transfer-progress-panel,
+.transfer-review-list-panel,
+.transfer-review-heading > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.library-transfer-form :is(input, select, button) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.transfer-progress-heading > * {
+  min-width: 0;
+}
+.transfer-progress-panel .transfer-stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+.transfer-stage-indicator {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  min-width: 0;
+  margin-top: 16px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+}
+.transfer-stage-indicator small {
+  margin-left: auto;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.transfer-stage-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #75b9ff;
+  box-shadow: 0 0 12px currentColor;
+}
+.transfer-stage-indicator.status-queued .transfer-stage-dot { background: #e9c27c; }
+.transfer-stage-indicator.status-failed .transfer-stage-dot { background: #ff8296; }
+.transfer-running-empty,
+.transfer-failed-panel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  margin-top: 14px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(24,35,53,.76), rgba(11,17,28,.76));
+}
+.transfer-running-empty p,
+.transfer-failed-panel p {
+  max-width: 760px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.transfer-running-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(117,185,255,.16);
+  border-top-color: #75b9ff;
+  border-radius: 50%;
+  animation: transfer-spin .9s linear infinite;
+}
+.transfer-failed-panel {
+  border-color: rgba(255,127,150,.22);
+  background: linear-gradient(145deg, rgba(67,28,43,.32), rgba(19,17,29,.76));
+}
+.transfer-failed-panel strong { color: #ff9aab; }
+@keyframes transfer-spin { to { transform: rotate(360deg); } }
+@media (max-width: 640px) {
+  .transfer-stage-indicator { align-items: flex-start; }
+  .transfer-stage-indicator small { width: 100%; margin-left: 17px; }
+  .transfer-review-heading { align-items: stretch; }
+  .transfer-review-heading .transfer-target-link { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transfer-running-spinner { animation: none; }
+}
