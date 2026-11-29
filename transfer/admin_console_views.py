@@ -679,7 +679,21 @@ def console_create_account_ban(request, user_id):
             messages.error(request, "Срок блокировки должен быть от 1 до 8760 часов.")
             return redirect("admin_console_user_detail", user_id=target.pk)
     ban = UserAccountBan.objects.create(user=target, reason=reason, created_by=request.user, expires_at=expires_at)
-    _record_admin_audit(request, actor=request.user, action="user.account_banned", target_type=get_user_model()._meta.label, target_id=str(target.pk), metadata={"ban_id": str(ban.pk), "expires_at": expires_at.isoformat() if expires_at else None})
+    _record_admin_audit(
+        request,
+        actor=request.user,
+        action="user.account_banned",
+        target_type=get_user_model()._meta.label,
+        target_id=str(target.pk),
+        metadata={
+            "ban_id": str(ban.pk),
+            "before": None,
+            "after": {
+                "active": True,
+                "expires_at": expires_at.isoformat() if expires_at else None,
+            },
+        },
+    )
     messages.success(request, f"Доступ для {target.get_username()} ограничен.")
     return redirect("admin_console_user_detail", user_id=target.pk)
 
@@ -693,9 +707,24 @@ def console_revoke_account_ban(request, user_id, ban_id):
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя изменять собственную или superuser-учётную запись.")
     ban = get_object_or_404(UserAccountBan.objects.select_for_update(), pk=ban_id, user=target, revoked_at__isnull=True)
+    before = {
+        "active": ban.is_active,
+        "expires_at": ban.expires_at.isoformat() if ban.expires_at else None,
+    }
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
-    _record_admin_audit(request, actor=request.user, action="user.account_ban_revoked", target_type=get_user_model()._meta.label, target_id=str(target.pk), metadata={"ban_id": str(ban.pk)})
+    _record_admin_audit(
+        request,
+        actor=request.user,
+        action="user.account_ban_revoked",
+        target_type=get_user_model()._meta.label,
+        target_id=str(target.pk),
+        metadata={
+            "ban_id": str(ban.pk),
+            "before": before,
+            "after": {"active": False, "revoked": True},
+        },
+    )
     messages.success(request, "Ограничение снято.")
     return redirect("admin_console_user_detail", user_id=target.pk)
 

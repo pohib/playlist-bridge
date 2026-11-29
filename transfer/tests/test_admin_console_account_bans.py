@@ -37,7 +37,15 @@ class AdminConsoleAccountBanTests(TestCase):
         self.assertEqual(ban.created_by, self.admin)
         self.assertGreater(ban.expires_at, timezone.now())
         self.assertTrue(ban.is_active)
-        self.assertTrue(AdminAuditEvent.objects.filter(action="user.account_banned", target_id=str(self.target.pk)).exists())
+        created_event = AdminAuditEvent.objects.get(
+            action="user.account_banned", target_id=str(self.target.pk)
+        )
+        self.assertIsNone(created_event.metadata["before"])
+        self.assertTrue(created_event.metadata["after"]["active"])
+        self.assertEqual(
+            created_event.metadata["after"]["expires_at"],
+            ban.expires_at.isoformat(),
+        )
 
     def test_empty_reason_and_invalid_duration_are_rejected(self):
         url = reverse("admin_console_create_account_ban", args=[self.target.pk])
@@ -62,7 +70,13 @@ class AdminConsoleAccountBanTests(TestCase):
         self.assertIsNotNone(ban.revoked_at)
         self.assertFalse(ban.is_active)
         self.assertTrue(UserAccountBan.objects.filter(pk=ban.pk).exists())
-        self.assertTrue(AdminAuditEvent.objects.filter(action="user.account_ban_revoked", target_id=str(self.target.pk)).exists())
+        revoked_event = AdminAuditEvent.objects.get(
+            action="user.account_ban_revoked", target_id=str(self.target.pk)
+        )
+        self.assertTrue(revoked_event.metadata["before"]["active"])
+        self.assertEqual(
+            revoked_event.metadata["after"], {"active": False, "revoked": True}
+        )
 
     def test_active_ban_blocks_existing_sessions_and_revocation_restores_access(self):
         ban = UserAccountBan.objects.create(
