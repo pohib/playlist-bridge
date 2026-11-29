@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
 
@@ -8,7 +9,7 @@ from django.db.models.functions import Lower
 class AdminAuditEvent(models.Model):
     """Append-only record of privileged actions in the custom control panel."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="playlist_bridge_admin_events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="playlist_bridge_admin_events")
     action = models.CharField(max_length=80, db_index=True)
     target_type = models.CharField(max_length=100, blank=True)
     target_id = models.CharField(max_length=80, blank=True)
@@ -19,6 +20,14 @@ class AdminAuditEvent(models.Model):
         ordering = ("-created_at",)
         verbose_name = "событие панели управления"
         verbose_name_plural = "события панели управления"
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("События аудита нельзя изменять после создания.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("События аудита нельзя удалять.")
 
     def __str__(self):
         return f"{self.action} · {self.created_at:%Y-%m-%d %H:%M}"
