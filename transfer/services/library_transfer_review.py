@@ -6,8 +6,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from ..models import LibraryTransfer, LibraryTransferEvent, LibraryTransferItem
-from .library_transfer_events import record_library_transfer_event
 from .common import TransferError
+from .library_transfer_events import record_library_transfer_event
 from .library_transfer_review_provider import apply_review_candidate_to_provider
 
 logger = logging.getLogger(__name__)
@@ -99,8 +99,13 @@ def select_transfer_candidate(
         status=LibraryTransferItem.Status.PENDING,
     ).exclude(pk=item.pk).exists():
         review.status = LibraryTransfer.Status.COMPLETED
+        review.stage = "completed"
+        review.stage_detail = "Все треки обработаны"
+        review.progress = 100
         review.completed_at = timezone.now()
-    review.save(update_fields=["matched", "status", "completed_at"])
+    review.save(update_fields=[
+        "matched", "status", "stage", "stage_detail", "progress", "completed_at",
+    ])
     record_library_transfer_event(
         transfer=review,
         event_type=LibraryTransferEvent.Type.TRACK_MATCHED,
@@ -143,8 +148,13 @@ def skip_transfer_item(*, profile, transfer_id, item_id):
         status=LibraryTransferItem.Status.PENDING,
     ).exclude(pk=item.pk).exists():
         review.status = LibraryTransfer.Status.COMPLETED
+        review.stage = "completed"
+        review.stage_detail = "Все треки обработаны"
+        review.progress = 100
         review.completed_at = timezone.now()
-    review.save(update_fields=["skipped", "status", "completed_at"])
+    review.save(update_fields=[
+        "skipped", "status", "stage", "stage_detail", "progress", "completed_at",
+    ])
     record_library_transfer_event(
         transfer=review,
         event_type=LibraryTransferEvent.Type.TRACK_SKIPPED,
