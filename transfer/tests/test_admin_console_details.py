@@ -850,7 +850,7 @@ class AdminConsoleDetailTests(TestCase):
         }
         self.assertTrue(operations["old-in-progress"].is_stale)
         self.assertFalse(operations["old-uncertain"].is_stale)
-        self.assertContains(response, "Сначала установи, завершился ли внешний запрос.")
+        self.assertContains(response, "Сначала установите, завершился ли внешний запрос.")
         self.assertEqual(operations["old-in-progress"].age_display, "12 мин 00 сек")
 
     def test_library_transfer_detail_provides_non_mutating_recovery_guidance(self):
@@ -886,7 +886,7 @@ class AdminConsoleDetailTests(TestCase):
             operation.operation_key: operation
             for operation in response.context["transfer_operations"]
         }
-        self.assertIn("Сверь состав целевого плейлиста", operations["uncertain-with-checkpoint"].recovery_guidance)
+        self.assertIn("Сверьте состав целевого плейлиста", operations["uncertain-with-checkpoint"].recovery_guidance)
         self.assertIn("по времени создания и названию", operations["uncertain-without-checkpoint"].recovery_guidance)
         self.assertEqual(with_checkpoint.status, LibraryTransferOperation.Status.UNCERTAIN)
         self.assertEqual(without_checkpoint.status, LibraryTransferOperation.Status.UNCERTAIN)
