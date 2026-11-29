@@ -9,7 +9,8 @@ from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
 from .library_support import _profile
-from .models import LibraryPlaylist, LibraryTransfer
+from .models import LibraryPlaylist, LibraryTransfer, LibraryTransferEvent
+from .services.library_transfer_events import record_library_transfer_event
 from .tasks import run_library_transfer
 
 logger = logging.getLogger(__name__)
@@ -56,6 +57,12 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         progress=0,
         total=track_count,
     )
+    record_library_transfer_event(
+        transfer=review,
+        event_type=LibraryTransferEvent.Type.QUEUED,
+        to_status=LibraryTransfer.Status.QUEUED,
+        stage="queued",
+    )
     enqueued = True
     try:
         run_library_transfer.delay(str(review.pk))
@@ -68,6 +75,13 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
         review.stage_detail = "Не удалось запустить фоновую задачу"
         review.error = "Не удалось поставить перенос в очередь. Попробуй ещё раз."
         review.save(update_fields=["status", "stage", "stage_detail", "error"])
+        record_library_transfer_event(
+            transfer=review,
+            event_type=LibraryTransferEvent.Type.FAILED,
+            from_status=LibraryTransfer.Status.QUEUED,
+            to_status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+        )
         enqueued = False
 
     target_label = dict(LibraryPlaylist.Provider.choices).get(target, target)
