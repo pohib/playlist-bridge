@@ -125,6 +125,53 @@ class YandexMusicClient:
         except Exception as exc:
             raise TransferError("Не удалось загрузить композиции плейлиста Яндекс Музыки.") from exc
 
+    def open_track_audio(self, track_id, range_header=""):
+        """Resolve a fresh authorized MP3 link and open a bounded CDN response."""
+        import requests
+        from urllib.parse import urlparse
+
+        try:
+            variants = self.client.tracks_download_info(str(track_id), get_direct_links=False) or []
+            available = [
+                item for item in variants
+                if str(self._value(item, "codec", "")).lower() == "mp3"
+                and not self._value(item, "preview", False)
+            ]
+            if not available:
+                raise ValueError("No full MP3 stream")
+            variant = max(
+                available,
+                key=lambda item: int(self._value(item, "bitrate_in_kbps", 0) or 0),
+            )
+            direct_url = self._value(variant, "direct_link")
+            if not direct_url:
+                direct_url = variant.get_direct_link()
+            parsed = urlparse(str(direct_url or ""))
+            host = (parsed.hostname or "").lower()
+            if parsed.scheme != "https" or not (
+                host == "yandex.net" or host.endswith(".yandex.net")
+                or host == "yandex.ru" or host.endswith(".yandex.ru")
+            ):
+                raise ValueError("Unexpected Yandex CDN URL")
+            headers = {"Accept": "audio/mpeg,*/*;q=0.8", "User-Agent": "PlaylistBridge/1.0"}
+            if range_header:
+                headers["Range"] = range_header
+            response = requests.get(
+                direct_url, headers=headers, stream=True, timeout=(8, 45),
+                allow_redirects=False,
+            )
+            if response.status_code not in {200, 206}:
+                response.close()
+                raise ValueError("Yandex CDN rejected the audio request")
+            if response.status_code == 206 and not response.headers.get("Content-Range"):
+                response.close()
+                raise ValueError("Yandex CDN returned an invalid byte range")
+            return response
+        except Exception as exc:
+            raise TransferError(
+                "Не удалось получить аудиопоток Яндекс Музыки. Проверь подписку и доступность композиции."
+            ) from exc
+
     def get_track(self, track_id, album_id):
         try:
             tracks = self.client.tracks([f"{track_id}:{album_id}"])
