@@ -29,9 +29,11 @@ def apply_review_candidate_to_provider(
             target_url = f"https://open.spotify.com/playlist/{playlist_id}"
             if operation is not None:
                 operation.result = {
+                    **operation.result,
                     "candidate_id": candidate_id,
                     "playlist_id": str(playlist_id),
                     "target_url": target_url,
+                    "stage": "playlist_created",
                 }
                 operation.save(update_fields=["result", "updated_at"])
             client.add_items(token, playlist_id, [candidate["uri"]])
@@ -90,9 +92,11 @@ def apply_review_candidate_to_provider(
             playlist_id, target_url = str(created["id"]), created["url"]
             if operation is not None:
                 operation.result = {
+                    **operation.result,
                     "candidate_id": candidate_id,
                     "playlist_id": playlist_id,
                     "target_url": target_url,
+                    "stage": "playlist_created",
                 }
                 operation.save(update_fields=["result", "updated_at"])
         insert_position = review.items.filter(
