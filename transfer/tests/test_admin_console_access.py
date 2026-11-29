@@ -170,6 +170,88 @@ class AdminConsoleAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
     
+    def test_user_group_assignment_rejects_self_and_superuser_targets(self):
+        content_type = ContentType.objects.get_for_model(self.user_model)
+        self.staff_viewer.user_permissions.add(
+            Permission.objects.get(content_type=content_type, codename="change_user"),
+            Permission.objects.get(
+                content_type=ContentType.objects.get_for_model(Group), codename="view_group"
+            ),
+        )
+        role = Group.objects.create(name="Read-only assignment role")
+        self.client.force_login(self.staff_viewer)
+
+        self_response = self.client.post(
+            reverse("admin_console_update_user_groups", args=[self.staff_viewer.pk]),
+            {"groups": [str(role.pk)]},
+        )
+        root = self.user_model.objects.create_superuser(
+            username="protected-role-root", email="protected-role-root@example.test",
+            password="test-password",
+        )
+        root_response = self.client.post(
+            reverse("admin_console_update_user_groups", args=[root.pk]),
+            {"groups": [str(role.pk)]},
+        )
+
+        self.assertEqual(self_response.status_code, 403)
+        self.assertEqual(root_response.status_code, 403)
+        self.assertFalse(self.staff_viewer.groups.filter(pk=role.pk).exists())
+        self.assertFalse(root.groups.filter(pk=role.pk).exists())
+
+    def test_user_group_assignment_rejects_roles_with_mutating_permissions(self):
+        content_type = ContentType.objects.get_for_model(self.user_model)
+        self.staff_viewer.user_permissions.add(
+            Permission.objects.get(content_type=content_type, codename="change_user"),
+            Permission.objects.get(
+                content_type=ContentType.objects.get_for_model(Group), codename="view_group"
+            ),
+        )
+        dangerous_role = Group.objects.create(name="Unsafe assignment role")
+        dangerous_role.permissions.add(
+            Permission.objects.get(content_type=content_type, codename="change_user")
+        )
+        self.client.force_login(self.staff_viewer)
+
+        response = self.client.post(
+            reverse("admin_console_update_user_groups", args=[self.regular_user.pk]),
+            {"groups": [str(dangerous_role.pk)]},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.regular_user.groups.filter(pk=dangerous_role.pk).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.groups_updated", target_id=str(self.regular_user.pk)
+        ).exists())
+
+    def test_user_group_assignment_rolls_back_when_audit_write_fails(self):
+        content_type = ContentType.objects.get_for_model(self.user_model)
+        self.staff_viewer.user_permissions.add(
+            Permission.objects.get(content_type=content_type, codename="change_user"),
+            Permission.objects.get(
+                content_type=ContentType.objects.get_for_model(Group), codename="view_group"
+            ),
+        )
+        role = Group.objects.create(name="Atomic assignment role")
+        self.client.force_login(self.staff_viewer)
+
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(
+                reverse("admin_console_update_user_groups", args=[self.regular_user.pk]),
+                {"groups": [str(role.pk)]},
+            )
+
+        self.assertFalse(self.regular_user.groups.filter(pk=role.pk).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.groups_updated", target_id=str(self.regular_user.pk)
+        ).exists())
+
     def test_groups_page_requires_group_view_permission(self):
         self.client.force_login(self.staff_viewer)
         self.assertEqual(self.client.get(reverse("admin_console_groups")).status_code, 403)
