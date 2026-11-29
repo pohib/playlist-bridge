@@ -969,10 +969,11 @@ class UnifiedLibraryTransferTests(TestCase):
             {"target_provider": "soundcloud"},
         )
         self.assertEqual(response.status_code, 302)
-        target = LibraryPlaylist.objects.get(provider="soundcloud", title="Night Set · Soundcloud")
-        transferred = LibraryTrack.objects.get(playlist=target)
-        self.assertEqual(transferred.external_id, "987")
-        self.assertEqual(transferred.external_url, "https://soundcloud.com/artist/track")
+        review = LibraryTransfer.objects.get(source_playlist=source)
+        self.assertIsNone(review.target_playlist)
+        self.assertEqual(review.target_url, "https://soundcloud.com/me/night-set")
+        self.assertEqual(LibraryPlaylist.objects.filter(profile=profile).count(), 1)
+        self.assertEqual(LibraryTrack.objects.filter(playlist=source).count(), 1)
         client.create_playlist.assert_called_once_with("sc-token", "Night Set", ["987"])
 
     def test_vk_individual_track_url_parser(self):
