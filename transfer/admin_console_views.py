@@ -1394,6 +1394,23 @@ def console_library_transfer_detail(request, transfer_id):
         operation.checkpoint_suffix = str(checkpoint)[-4:] if checkpoint else ""
         stage = result.get("stage", "")
         operation.stage_display = operation_stage_labels.get(stage, stage or "Этап не зафиксирован")
+        if operation.status == LibraryTransferOperation.Status.UNCERTAIN:
+            operation.recovery_guidance = (
+                "Сверь состав целевого плейлиста у провайдера. "
+                "Не запускай повторную публикацию или добавление трека."
+                if checkpoint else
+                "Проверь целевой аккаунт и плейлисты по времени создания и названию. "
+                "Без подтверждения результата повторный запуск запрещён."
+            )
+        elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS and operation.is_stale:
+            operation.recovery_guidance = (
+                "Проверь состояние worker и журнал интеграций. "
+                "Сначала установи, завершился ли внешний запрос."
+            )
+        elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS:
+            operation.recovery_guidance = "Операция ещё выполняется. Дождись обновления статуса."
+        else:
+            operation.recovery_guidance = ""
         operation.related_track_title = (
             operation.item.source_track.title
             if operation.item_id and operation.item

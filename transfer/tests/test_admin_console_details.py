@@ -853,6 +853,46 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Не повторяй запрос без сверки у провайдера")
         self.assertEqual(operations["old-in-progress"].age_display, "12 мин 00 сек")
 
+    def test_library_transfer_detail_provides_non_mutating_recovery_guidance(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        with_checkpoint = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="uncertain-with-checkpoint",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={"playlist_id": "spotify-private-playlist-id"},
+        )
+        without_checkpoint = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="uncertain-without-checkpoint",
+            operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        operations = {
+            operation.operation_key: operation
+            for operation in response.context["transfer_operations"]
+        }
+        self.assertIn("Сверь состав целевого плейлиста", operations["uncertain-with-checkpoint"].recovery_guidance)
+        self.assertIn("по времени создания и названию", operations["uncertain-without-checkpoint"].recovery_guidance)
+        self.assertEqual(with_checkpoint.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(without_checkpoint.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertContains(response, "Не запускай повторную публикацию или добавление трека")
+        self.assertNotContains(response, "spotify-private-playlist-id")
+
     def test_library_transfer_detail_reports_age_of_running_activity(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile,
