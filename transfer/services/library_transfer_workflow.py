@@ -20,6 +20,8 @@ def create_library_transfer_workflow(
     target_provider,
     fingerprint,
     safe_candidate_url,
+    review=None,
+    progress_callback=None,
 ):
     """Validate a transfer request, authorize its provider and create its review."""
     if target_provider not in {
@@ -69,4 +71,6 @@ def create_library_transfer_workflow(
         client=client,
         token=token,
         safe_candidate_url=safe_candidate_url,
+        review=review,
+        progress_callback=progress_callback,
     )
