@@ -14,7 +14,7 @@ from .services.credential_service import get_session_fingerprint
 from .services.library_transfer_workflow import create_library_transfer_workflow
 
 
-def _start_playlist_transfer(request, playlist):
+def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_detail"):
     target = request.POST.get("target_provider", "").strip()
     fingerprint = get_session_fingerprint(request)
     try:
@@ -26,11 +26,13 @@ def _start_playlist_transfer(request, playlist):
         )
     except TransferError as exc:
         messages.error(request, str(exc))
+        if error_redirect == "library":
+            return redirect("library")
         return redirect("playlist_detail", playlist_id=playlist.pk)
 
     messages.success(
         request,
-        f"Создан плейлист {target.title()}: найдено {len(matched)} из {review.total}. "
+        f"Создан плейлист {dict(LibraryPlaylist.Provider.choices).get(target, target)}: найдено {len(matched)} из {review.total}. "
         f"Требуют ручного сопоставления: {len(unmatched)}.",
     )
     return redirect("transfer_review", transfer_id=review.pk)
@@ -58,4 +60,4 @@ def transfer_library_playlist_from_library(request):
         pk=playlist_id,
         profile=_profile(request),
     )
-    return _start_playlist_transfer(request, playlist)
+    return _start_playlist_transfer(request, playlist, error_redirect="library")
