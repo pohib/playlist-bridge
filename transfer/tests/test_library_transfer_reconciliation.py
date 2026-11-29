@@ -1,0 +1,117 @@
+"""Tests for safe, read-only reconciliation of uncertain manual operations."""
+
+from unittest.mock import patch
+
+from django.test import TestCase
+
+from transfer.models import (
+    LibraryPlaylist,
+    LibraryProfile,
+    LibraryTrack,
+    LibraryTransfer,
+    LibraryTransferItem,
+    LibraryTransferOperation,
+)
+from transfer.services.library_transfer_reconciliation import reconcile_uncertain_manual_match
+
+
+class LibraryTransferReconciliationTests(TestCase):
+    def setUp(self):
+        owner_profile = LibraryProfile.objects.create(
+            session_fingerprint="reconciliation-test-fingerprint",
+        )
+        playlist = LibraryPlaylist.objects.create(
+            profile=owner_profile,
+            title="Source playlist",
+            provider=LibraryPlaylist.Provider.VK,
+        )
+        track = LibraryTrack.objects.create(
+            playlist=playlist,
+            title="Track",
+            artist="Artist",
+            external_id="source-track-id",
+        )
+        self.transfer = LibraryTransfer.objects.create(
+            profile=owner_profile,
+            source_playlist=playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="spotify-playlist-id",
+            target_url="https://open.spotify.com/playlist/spotify-playlist-id",
+            status=LibraryTransfer.Status.REVIEW,
+            total=1,
+            matched=0,
+        )
+        self.item = LibraryTransferItem.objects.create(
+            transfer=self.transfer,
+            source_track=track,
+            position=0,
+            status=LibraryTransferItem.Status.PENDING,
+            candidates=[{
+                "id": "spotify-track-id",
+                "uri": "spotify:track:spotify-track-id",
+                "title": "Track",
+                "url": "https://open.spotify.com/track/spotify-track-id",
+            }],
+        )
+        self.operation = LibraryTransferOperation.objects.create(
+            transfer=self.transfer,
+            item=self.item,
+            operation_key=f"manual-match:{self.item.pk}",
+            operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={
+                "candidate_id": "spotify-track-id",
+                "playlist_id": "spotify-playlist-id",
+                "target_url": self.transfer.target_url,
+                "stage": "provider_mutation_pending",
+            },
+        )
+
+    @patch("transfer.services.library_transfer_reconciliation._fetch_provider_track_identities")
+    def test_confirmed_remote_track_restores_local_match_without_replaying_mutation(self, fetch_tracks):
+        fetch_tracks.return_value = {"spotify-track-id"}
+
+        result = reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.assertEqual(result["outcome"], "confirmed_present")
+        self.operation.refresh_from_db()
+        self.item.refresh_from_db()
+        self.transfer.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.SUCCEEDED)
+        self.assertEqual(
+            self.operation.result["stage"],
+            "provider_confirmed_by_read_only_reconciliation",
+        )
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.MATCHED)
+        self.assertEqual(self.item.target_external_id, "spotify-track-id")
+        self.assertEqual(self.transfer.matched, 1)
+        fetch_tracks.assert_called_once_with(self.transfer, "spotify-playlist-id")
+
+    @patch("transfer.services.library_transfer_reconciliation._fetch_provider_track_identities")
+    def test_missing_remote_track_stays_uncertain_and_never_retries(self, fetch_tracks):
+        fetch_tracks.return_value = set()
+
+        result = reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.assertEqual(result["outcome"], "inconclusive")
+        self.operation.refresh_from_db()
+        self.item.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+        self.assertEqual(self.transfer.items.count(), 1)
+        fetch_tracks.assert_called_once()
+
+    def test_operation_without_provider_checkpoint_is_not_sent_to_provider(self):
+        self.operation.result = {"candidate_id": "spotify-track-id"}
+        self.operation.save(update_fields=["result"])
+
+        with patch(
+            "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities"
+        ) as fetch_tracks:
+            result = reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.assertEqual(result["outcome"], "inconclusive")
+        fetch_tracks.assert_not_called()
+        self.operation.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+

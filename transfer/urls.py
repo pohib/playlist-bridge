@@ -47,6 +47,7 @@ urlpatterns = [
     path("control/jobs/", admin_console_views.console_jobs, name="admin_console_jobs"),
     path("control/jobs/<uuid:job_id>/", admin_console_views.console_job_detail, name="admin_console_job_detail"),
     path("control/library-transfers/<uuid:transfer_id>/", admin_console_views.console_library_transfer_detail, name="admin_console_library_transfer_detail"),
+    path("control/library-transfers/<uuid:transfer_id>/operations/<int:operation_id>/reconciliation/verify/", admin_console_views.console_verify_library_operation_reconciliation, name="admin_console_verify_library_operation_reconciliation"),
     path("control/library-transfers/<uuid:transfer_id>/operations/<int:operation_id>/reconciliation/", admin_console_views.console_record_library_operation_reconciliation, name="admin_console_record_library_operation_reconciliation"),
     path("control/library/", admin_console_views.console_library, name="admin_console_library"),
     path("control/library/<uuid:profile_id>/", admin_console_views.console_library_detail, name="admin_console_library_detail"),

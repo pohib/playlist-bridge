@@ -1421,6 +1421,13 @@ def console_library_transfer_detail(request, transfer_id):
             and request.user.has_perm("transfer.add_adminauditevent")
             and request.user.has_perm("transfer.view_adminauditevent")
         )
+        operation.can_verify_reconciliation = (
+            operation.status == LibraryTransferOperation.Status.UNCERTAIN
+            and operation.operation_type == LibraryTransferOperation.Type.MANUAL_MATCH
+            and operation.item_id is not None
+            and request.user.has_perm("transfer.add_adminauditevent")
+            and request.user.has_perm("transfer.view_adminauditevent")
+        )
 
     can_view_operation_audit = request.user.has_perm("transfer.view_adminauditevent")
     reconciliation_records = {}
@@ -1533,6 +1540,59 @@ def console_record_library_operation_reconciliation(request, transfer_id, operat
         request,
         "Результат сверки записан в аудит. Статус операции не изменён; повторная отправка по-прежнему заблокирована.",
     )
+    return redirect("admin_console_library_transfer_detail", transfer_id=transfer.pk)
+
+
+@_staff
+@permission_required("transfer.view_libraryprofile", raise_exception=True)
+@permission_required("transfer.add_adminauditevent", raise_exception=True)
+@permission_required("transfer.view_adminauditevent", raise_exception=True)
+@require_POST
+def console_verify_library_operation_reconciliation(request, transfer_id, operation_id):
+    """Run a read-only provider check for a checkpointed manual-match operation."""
+    transfer = get_object_or_404(LibraryTransfer, pk=transfer_id)
+    operation = get_object_or_404(
+        LibraryTransferOperation,
+        pk=operation_id,
+        transfer=transfer,
+    )
+    if (
+        operation.status != LibraryTransferOperation.Status.UNCERTAIN
+        or operation.operation_type != LibraryTransferOperation.Type.MANUAL_MATCH
+        or operation.item_id is None
+    ):
+        messages.error(request, "Автоматическая сверка для этой операции недоступна.")
+        return redirect("admin_console_library_transfer_detail", transfer_id=transfer.pk)
+
+    from .services.library_transfer_reconciliation import reconcile_uncertain_manual_match
+
+    try:
+        result = reconcile_uncertain_manual_match(operation.pk)
+    except Exception as exc:
+        result = {
+            "outcome": "inconclusive",
+            "message": _safe_admin_error(str(exc)) or "Не удалось завершить сверку.",
+        }
+
+    _record_admin_audit(
+        request,
+        actor=request.user,
+        action="library.operation_reconciliation_recorded",
+        target_type=LibraryTransferOperation._meta.label,
+        target_id=str(operation.pk),
+        metadata={
+            "outcome": result["outcome"],
+            "outcome_label": _RECONCILIATION_OUTCOMES[result["outcome"]],
+            "operation_type": operation.operation_type,
+            "note": _safe_admin_error(result["message"]),
+            "transfer_id": str(transfer.pk),
+            "verification_method": "read_only_provider_snapshot",
+        },
+    )
+    if result["outcome"] == "confirmed_present":
+        messages.success(request, result["message"])
+    else:
+        messages.warning(request, result["message"])
     return redirect("admin_console_library_transfer_detail", transfer_id=transfer.pk)
 
 

@@ -108,6 +108,13 @@
           </ul>
         </div>
         {% endif %}
+        {% if operation.can_verify_reconciliation %}
+        <form method="post" action="{% url 'admin_console_verify_library_operation_reconciliation' transfer.id operation.id %}">
+          {% csrf_token %}
+          <button type="submit">Проверить у провайдера без изменений</button>
+          <small>Будет выполнено только чтение состава плейлиста. Если результат неоднозначен, операция останется заблокированной.</small>
+        </form>
+        {% endif %}
         {% if operation.can_record_reconciliation %}
         <form class="admin-filter admin-filter-wrap" method="post" action="{% url 'admin_console_record_library_operation_reconciliation' transfer.id operation.id %}">
           {% csrf_token %}
