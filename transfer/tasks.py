@@ -1,0 +1,264 @@
+# ruff: noqa: I001
+import logging
+
+from celery import shared_task
+from django.conf import settings
+from django.utils import timezone
+
+from .services import SpotifyClient, TransferError, execute_transfer
+from .services.credential_service import get_access_token
+from .services.integration_event_recorder import (
+    record_transfer_failure,
+    sanitize_integration_message,
+)
+from .models import LibraryTransfer, TransferJob
+
+logger = logging.getLogger(__name__)
+
+
+@shared_task(bind=True, max_retries=0)
+def run_library_transfer(self, transfer_id):
+    """Run a library-to-provider transfer outside the request/response cycle."""
+    from .library_support import _safe_candidate_url
+    from .services.library_transfer_workflow import create_library_transfer_workflow
+
+    try:
+        transfer = LibraryTransfer.objects.select_related(
+            "source_playlist", "profile"
+        ).get(pk=transfer_id)
+    except LibraryTransfer.DoesNotExist:
+        logger.warning("Library transfer %s does not exist", transfer_id)
+        return
+
+    started_at = timezone.now()
+    claimed = LibraryTransfer.objects.filter(
+        pk=transfer_id,
+        status=LibraryTransfer.Status.QUEUED,
+    ).update(
+        status=LibraryTransfer.Status.RUNNING,
+        stage="preparing",
+        stage_detail="Подключаем целевой сервис",
+        progress=3,
+        heartbeat_at=started_at,
+        error="",
+    )
+    if claimed != 1:
+        return
+
+    def update_progress(stage, progress, detail=""):
+        LibraryTransfer.objects.filter(
+            pk=transfer.pk,
+            status=LibraryTransfer.Status.RUNNING,
+        ).update(
+            stage=stage,
+            stage_detail=str(detail or "")[:180],
+            progress=max(0, min(99, int(progress))),
+            heartbeat_at=timezone.now(),
+        )
+        if detail:
+            logger.info(
+                "Library transfer progress transfer_id=%s stage=%s progress=%s detail=%s",
+                transfer.pk,
+                stage,
+                progress,
+                detail[:160],
+            )
+
+    try:
+        update_progress("preparing", 5, "Подключаем целевой сервис")
+        create_library_transfer_workflow(
+            playlist=transfer.source_playlist,
+            target_provider=transfer.target_provider,
+            fingerprint=transfer.profile.session_fingerprint,
+            safe_candidate_url=_safe_candidate_url,
+            review=transfer,
+            progress_callback=update_progress,
+        )
+        transfer.refresh_from_db()
+        if transfer.status == LibraryTransfer.Status.REVIEW:
+            LibraryTransfer.objects.filter(pk=transfer.pk).update(
+                progress=100,
+                stage="review",
+                heartbeat_at=timezone.now(),
+            )
+        elif transfer.status == LibraryTransfer.Status.COMPLETED:
+            LibraryTransfer.objects.filter(pk=transfer.pk).update(
+                progress=100,
+                stage="completed",
+                heartbeat_at=timezone.now(),
+            )
+    except TransferError as exc:
+        logger.warning("Library transfer %s failed: %s", transfer_id, exc)
+        LibraryTransfer.objects.filter(
+            pk=transfer.pk,
+            status=LibraryTransfer.Status.RUNNING,
+        ).update(
+            status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+            error=str(exc)[:500],
+            heartbeat_at=timezone.now(),
+        )
+    except Exception:
+        logger.exception("Library transfer %s failed unexpectedly", transfer_id)
+        LibraryTransfer.objects.filter(
+            pk=transfer.pk,
+            status=LibraryTransfer.Status.RUNNING,
+        ).update(
+            status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+            error="Не удалось завершить перенос. Подробности сохранены в журнале сервера.",
+            heartbeat_at=timezone.now(),
+        )
+
+
+@shared_task(bind=True, max_retries=0)
+def run_transfer(self, job_id):
+    try:
+        job = TransferJob.objects.get(pk=job_id)
+    except TransferJob.DoesNotExist:
+        logger.warning("Transfer job %s does not exist", job_id)
+        return
+
+    # Claim atomically: duplicate Celery deliveries must never run the same job twice.
+    started_at = timezone.now()
+    claimed = TransferJob.objects.filter(
+        pk=job_id,
+        status=TransferJob.Status.QUEUED,
+    ).update(
+        status=TransferJob.Status.RUNNING,
+        started_at=started_at,
+        heartbeat_at=started_at,
+    )
+    if claimed != 1:
+        return
+
+    try:
+        spotify = SpotifyClient(
+            settings.SPOTIFY_CLIENT_ID,
+            settings.SPOTIFY_CLIENT_SECRET,
+            settings.SPOTIFY_REDIRECT_URI,
+        )
+
+        def spotify_token():
+            return get_access_token(job.session_fingerprint, "spotify", spotify)[0]
+
+        def update_progress(values):
+            update_values = dict(values)
+            update_values["heartbeat_at"] = timezone.now()
+            TransferJob.objects.filter(
+                pk=job.pk,
+                status=TransferJob.Status.RUNNING,
+            ).update(**update_values)
+
+        def save_checkpoint(values):
+            TransferJob.objects.filter(
+                pk=job.pk,
+                status=TransferJob.Status.RUNNING,
+            ).update(checkpoint=values, heartbeat_at=timezone.now())
+
+        result = execute_transfer(
+            vk_version=settings.VK_API_VERSION,
+            spotify=spotify,
+            spotify_token=spotify_token(),
+            token_provider=spotify_token,
+            source_url=job.source_url,
+            target_playlist=job.target_playlist or None,
+            progress_callback=update_progress,
+            checkpoint=job.checkpoint,
+            checkpoint_callback=save_checkpoint,
+        )
+
+        finished_at = timezone.now()
+        updated = TransferJob.objects.filter(
+            pk=job.pk,
+            status=TransferJob.Status.RUNNING,
+        ).update(
+            status=TransferJob.Status.SUCCEEDED,
+            progress=100,
+            total=result["total"],
+            matched=result["matched"],
+            not_found=result["not_found"],
+            ambiguous=result["ambiguous"],
+            result=result,
+            finished_at=finished_at,
+            heartbeat_at=finished_at,
+        )
+        if updated != 1:
+            logger.warning(
+                "Transfer job %s changed state before completion; preserving its current state",
+                job_id,
+            )
+    except TransferError as exc:
+        record_transfer_failure(job=job, error=exc)
+        finished_at = timezone.now()
+        updated = TransferJob.objects.filter(
+            pk=job.pk,
+            status=TransferJob.Status.RUNNING,
+        ).update(
+            status=TransferJob.Status.FAILED,
+            error=sanitize_integration_message(exc),
+            finished_at=finished_at,
+            heartbeat_at=finished_at,
+        )
+        if updated != 1:
+            logger.warning(
+                "Transfer job %s changed state before failure handling; preserving its current state",
+                job_id,
+            )
+    except Exception as exc:
+        logger.exception("Transfer job %s failed unexpectedly", job_id)
+        record_transfer_failure(job=job, error=exc)
+        finished_at = timezone.now()
+        updated = TransferJob.objects.filter(
+            pk=job.pk,
+            status=TransferJob.Status.RUNNING,
+        ).update(
+            status=TransferJob.Status.FAILED,
+            error="Перенос не выполнен. Подробности сохранены в серверном журнале.",
+            finished_at=finished_at,
+            heartbeat_at=finished_at,
+        )
+        if updated != 1:
+            logger.warning(
+                "Transfer job %s changed state before unexpected-failure handling; preserving its current state",
+                job_id,
+            )
+
+
+@shared_task(ignore_result=True)
+def dispatch_queued_transfers():
+    """Recover PostgreSQL queued jobs whose Redis message was lost or unavailable."""
+    from .services.transfer_dispatch import (
+        dispatch_pending_transfers,
+        recover_stale_transfers,
+    )
+
+    recovery = recover_stale_transfers()
+    dispatch = dispatch_pending_transfers()
+    result = {"recovery": recovery, **dispatch}
+    logger.info(
+        "Queued transfer dispatch completed: stale_resumed=%s stale_failed=%s "
+        "stale_dispatch_failed=%s eligible=%s dispatched=%s failed=%s",
+        recovery["resumed"],
+        recovery["failed"],
+        recovery["dispatch_failed"],
+        dispatch["eligible"],
+        dispatch["dispatched"],
+        dispatch["failed"],
+    )
+    return result
+
+
+@shared_task(ignore_result=True)
+def purge_old_security_events():
+    """Delete expired raw-IP authentication telemetry according to retention policy."""
+    from .services.security_event_retention import purge_security_events
+
+    result = purge_security_events()
+    logger.info(
+        "Security event retention completed: matched=%s deleted=%s retention_days=%s",
+        result["matched"],
+        result["deleted"],
+        result["days"],
+    )
+    return result

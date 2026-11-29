@@ -1,0 +1,206 @@
+from unittest.mock import Mock
+
+from django.test import TestCase
+
+from transfer.models import (
+    LibraryPlaylist,
+    LibraryProfile,
+    LibraryTrack,
+    LibraryTransfer,
+    LibraryTransferItem,
+)
+from transfer.services import TransferError
+from transfer.services.library_transfer_creation import create_library_transfer
+
+
+class LibraryTransferCreationServiceTests(TestCase):
+    def setUp(self):
+        self.profile = LibraryProfile.objects.create(session_fingerprint="f" * 64)
+        self.playlist = LibraryPlaylist.objects.create(
+            profile=self.profile,
+            title="Source mix",
+            provider=LibraryPlaylist.Provider.VK,
+        )
+        self.first = LibraryTrack.objects.create(
+            playlist=self.playlist,
+            title="Matched track",
+            artist="Artist",
+            duration_ms=180000,
+            position=0,
+        )
+        self.second = LibraryTrack.objects.create(
+            playlist=self.playlist,
+            title="Review track",
+            artist="Artist",
+            duration_ms=190000,
+            position=1,
+        )
+        self.safe_url = lambda value, provider: (
+            value if isinstance(value, str) and value.startswith("https://") else ""
+        )
+
+    def test_spotify_transfer_persists_matched_and_pending_items(self):
+        client = Mock()
+        client.search.side_effect = [
+            [{
+                "id": "A" * 22,
+                "uri": "spotify:track:" + "A" * 22,
+                "name": "Matched track",
+                "artists": [{"name": "Artist"}],
+                "duration_ms": 180000,
+                "external_urls": {
+                    "spotify": "https://open.spotify.com/track/" + "A" * 22,
+                },
+            }],
+            [],
+        ]
+        client.create_playlist.return_value = "B" * 22
+
+        review, matched, unmatched = create_library_transfer(
+            playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            tracks=[self.first, self.second],
+            client=client,
+            token="access-token",
+            safe_candidate_url=self.safe_url,
+        )
+
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(len(unmatched), 1)
+        self.assertEqual(review.status, LibraryTransfer.Status.REVIEW)
+        self.assertEqual(review.total, 2)
+        self.assertEqual(review.matched, 1)
+        items = list(review.items.order_by("position"))
+        self.assertEqual(
+            [item.status for item in items],
+            [
+                LibraryTransferItem.Status.MATCHED,
+                LibraryTransferItem.Status.PENDING,
+            ],
+        )
+        self.assertEqual(items[0].target_external_id, "A" * 22)
+        self.assertIsNone(review.target_playlist)
+        self.assertEqual(LibraryPlaylist.objects.filter(profile=self.profile).count(), 1)
+        client.create_playlist.assert_called_once_with("access-token", "Source mix")
+        client.add_items.assert_called_once_with(
+            "access-token",
+            "B" * 22,
+            ["spotify:track:" + "A" * 22],
+        )
+
+    def test_soundcloud_transfer_without_matches_does_not_create_remote_playlist(self):
+        client = Mock()
+        client.search_tracks.return_value = []
+
+        review, matched, unmatched = create_library_transfer(
+            playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SOUNDCLOUD,
+            tracks=[self.first],
+            client=client,
+            token="access-token",
+            safe_candidate_url=self.safe_url,
+        )
+
+        self.assertEqual(matched, {})
+        self.assertEqual(len(unmatched), 1)
+        self.assertEqual(review.status, LibraryTransfer.Status.REVIEW)
+        self.assertEqual(review.provider_playlist_id, "")
+        self.assertEqual(review.items.get().status, LibraryTransferItem.Status.PENDING)
+        client.create_playlist.assert_not_called()
+
+    def test_yandex_transfer_persists_matches_after_batch_insert(self):
+        client = Mock()
+        client.search_tracks.return_value = [{
+            "id": "9001",
+            "album_id": "8001",
+            "title": "Matched track",
+            "artists": ["Artist"],
+            "duration_ms": 180000,
+            "url": "https://music.yandex.ru/album/8001/track/9001",
+        }]
+        client.create_playlist.return_value = {"id": "123", "url": "https://music.yandex.ru/users/1/playlists/123"}
+
+        from unittest.mock import patch
+
+        with patch(
+            "transfer.services.library_transfer_matching.score_candidate",
+            return_value=0.99,
+        ):
+            review, matched, unmatched = create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+                tracks=[self.first],
+                client=client,
+                token=None,
+                safe_candidate_url=self.safe_url,
+            )
+
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(unmatched, [])
+        self.assertEqual(review.status, LibraryTransfer.Status.COMPLETED)
+        self.assertIsNone(review.target_playlist)
+        self.assertEqual(LibraryPlaylist.objects.filter(profile=self.profile).count(), 1)
+        client.add_tracks.assert_called_once_with(
+            "123", [{"id": "9001", "album_id": "8001"}],
+        )
+        client.add_track.assert_not_called()
+
+    def test_yandex_partial_batch_failure_deletes_incomplete_remote_playlist(self):
+        client = Mock()
+        client.search_tracks.return_value = [{
+            "id": "9001",
+            "album_id": "8001",
+            "title": "Matched track",
+            "artists": ["Artist"],
+            "duration_ms": 180000,
+            "url": "https://music.yandex.ru/album/8001/track/9001",
+        }]
+        client.create_playlist.return_value = {
+            "id": "123",
+            "url": "https://music.yandex.ru/users/1/playlists/123",
+        }
+        client.add_tracks.side_effect = TransferError("batch failed")
+
+        from unittest.mock import patch
+
+        with (
+            patch(
+                "transfer.services.library_transfer_matching.score_candidate",
+                return_value=0.99,
+            ),
+            self.assertRaisesMessage(TransferError, "batch failed"),
+        ):
+            create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+                tracks=[self.first],
+                client=client,
+                token=None,
+                safe_candidate_url=self.safe_url,
+            )
+
+        client.delete_playlist.assert_called_once_with("123")
+        self.assertEqual(LibraryTransfer.objects.count(), 0)
+        self.assertEqual(
+            LibraryPlaylist.objects.filter(
+                profile=self.profile,
+                provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            ).count(),
+            0,
+        )
+
+    def test_unknown_provider_is_rejected_without_persistence(self):
+        before = LibraryPlaylist.objects.count()
+
+        with self.assertRaises(TransferError):
+            create_library_transfer(
+                playlist=self.playlist,
+                target_provider="unknown",
+                tracks=[self.first],
+                client=Mock(),
+                token="access-token",
+                safe_candidate_url=self.safe_url,
+            )
+
+        self.assertEqual(LibraryPlaylist.objects.count(), before)
+        self.assertFalse(LibraryTransfer.objects.exists())

@@ -1,0 +1,13 @@
+[run]
+branch = True
+source = transfer
+omit =
+    */migrations/*
+    */tests.py
+    */test_*.py
+    */tests/*
+
+[report]
+show_missing = True
+skip_covered = True
+precision = 1

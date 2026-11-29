@@ -1,0 +1,71 @@
+{% extends "transfer/admin_console/base.html" %}
+{% block title %}Очередь и переносы{% endblock %}{% block page_heading %}Очередь и переносы{% endblock %}
+{% block content %}
+<div class="admin-page-intro"><div><span class="admin-overline">CELERY / ЗАДАЧИ ПЕРЕНОСА</span><h1>Очередь задач</h1><p>Мониторинг отправки задач, активности обработчиков и статусов. Повторный запуск задач с внешними побочными эффектами недоступен без предварительной сверки результата.</p></div></div>
+<div class="admin-stats-grid">
+  <article class="admin-stat"><span>В очереди</span><strong>{{ job_summary.queued }}</strong></article>
+  <article class="admin-stat"><span>Выполняются</span><strong>{{ job_summary.running }}</strong></article>
+  <article class="admin-stat"><span>Завершены</span><strong>{{ job_summary.succeeded }}</strong></article>
+  <article class="admin-stat"><span>С ошибкой</span><strong>{{ job_summary.failed }}</strong></article>
+  <article class="admin-stat"><span>Ожидают отправки</span><strong>{{ job_summary.awaiting_dispatch }}</strong></article>
+  <article class="admin-stat"><span>Без heartbeat 5+ мин</span><strong>{{ job_summary.stale_running }}</strong></article>
+  <article class="admin-stat"><span>Ошибки за 24 часа</span><strong>{{ job_summary.failed_24h }}</strong></article>
+</div>
+<form class="admin-filter" method="get"><select name="status"><option value="">Все статусы</option>{% for value,label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><select name="attention"><option value="">Все задачи</option><option value="stale" {% if attention == "stale" %}selected{% endif %}>Зависшие (5+ мин)</option><option value="awaiting_dispatch" {% if attention == "awaiting_dispatch" %}selected{% endif %}>Ожидают dispatch</option><option value="failed_24h" {% if attention == "failed_24h" %}selected{% endif %}>Ошибки за 24 часа</option></select><input name="q" value="{{ query }}" placeholder="Поиск по источнику или ошибке" maxlength="100"><button type="submit">Фильтр</button></form>
+<div class="admin-panel admin-table-wrap"><table class="admin-table"><thead><tr><th>Задача</th><th>Источник</th><th>Статус</th><th>Прогресс</th><th>Dispatch / диагностика</th><th>Создана</th><th>Ошибка</th></tr></thead><tbody>
+{% for job in page %}<tr><td><a href="{% url 'admin_console_job_detail' job.id %}"><code>{{ job.id|truncatechars:18 }}</code></a></td><td>{{ job.source_host }}</td><td><span class="admin-tag">{{ job.get_status_display }}</span></td><td>{{ job.progress }}% · {{ job.matched }}/{{ job.total }}</td><td><strong>{{ job.dispatch_attempts }} попыт.</strong><small class="admin-muted">{{ job.dispatch_state }}</small><small class="admin-muted">{{ job.dispatch_state_detail }}</small></td><td>{{ job.created_at|date:"d.m.Y H:i" }}</td><td class="error-cell">{{ job.admin_error }}</td></tr>{% empty %}<tr><td colspan="7" class="admin-empty">Задачи не найдены.</td></tr>{% endfor %}
+</tbody></table></div>{% include "transfer/admin_console/pagination.html" %}
+{% if can_view_library_transfers %}
+<section class="admin-library-transfer-section">
+  <div class="admin-page-intro">
+    <div><span class="admin-overline">LIBRARY TRANSFERS / CELERY</span><h2>Переносы музыкальной библиотеки</h2><p>Фоновые переносы между сервисами, их этапы, длительность и зависшие задачи. Содержимое токенов и секреты интеграций не отображаются.</p></div>
+  </div>
+  <div class="admin-stat-grid admin-library-transfer-summary">
+    <article class="admin-stat"><span>В очереди</span><strong>{{ library_transfer_summary.queued }}</strong></article>
+    <article class="admin-stat"><span>Выполняются</span><strong>{{ library_transfer_summary.running }}</strong></article>
+    <article class="admin-stat"><span>Ручная проверка</span><strong>{{ library_transfer_summary.review }}</strong></article>
+    <article class="admin-stat"><span>Завершены</span><strong>{{ library_transfer_summary.completed }}</strong></article>
+    <article class="admin-stat stat-danger"><span>Ошибки</span><strong>{{ library_transfer_summary.failed }}</strong></article>
+    <article class="admin-stat stat-warn"><span>Зависшие 5+ мин</span><strong>{{ library_transfer_summary.stale }}</strong></article>
+    <article class="admin-stat"><span>Ошибки за 24 часа</span><strong>{{ library_transfer_summary.failed_24h }}</strong></article>
+    <article class="admin-stat"><span>Возраст старейшей очереди</span><strong>{{ library_oldest_queued_age }}</strong><small>{% if oldest_library_queued %}Создана {{ oldest_library_queued.created_at|date:"d.m.Y H:i" }}{% else %}Нет ожидающих задач{% endif %}</small></article>
+    <article class="admin-stat"><span>Возраст самого старого heartbeat</span><strong>{{ library_oldest_running_heartbeat_age }}</strong><small>{% if oldest_library_running %}Активность {{ oldest_library_running.heartbeat_at|date:"d.m.Y H:i" }}{% else %}Нет активных heartbeat{% endif %}</small></article>
+  </div>
+  <form class="admin-filter admin-library-transfer-filter" method="get">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="hidden" name="attention" value="{{ attention }}">
+    <input type="hidden" name="q" value="{{ query }}">
+    <select name="library_status">
+      <option value="">Все переносы библиотеки</option>
+      {% for value,label in library_statuses %}<option value="{{ value }}" {% if library_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="library_attention">
+      <option value="">Все состояния</option>
+      <option value="stale" {% if library_attention == "stale" %}selected{% endif %}>Зависшие 5+ мин</option>
+      <option value="failed_24h" {% if library_attention == "failed_24h" %}selected{% endif %}>Ошибки за 24 часа</option>
+    </select>
+    <input name="library_q" value="{{ library_query }}" placeholder="Плейлист, профиль, сервис или ошибка" maxlength="100">
+    <button type="submit">Фильтр переносов</button>
+  </form>
+  <div class="admin-panel admin-table-wrap">
+    <table class="admin-table admin-library-transfer-table">
+      <thead><tr><th>Исходный плейлист</th><th>Целевой сервис</th><th>Статус / этап</th><th>Прогресс</th><th>Длительность</th><th>Создан</th><th>Ошибка</th></tr></thead>
+      <tbody>
+        {% for transfer in library_transfers %}
+        <tr>
+          <td><strong><a href="{% url 'admin_console_library_transfer_detail' transfer.id %}">{{ transfer.source_playlist.title }}</a></strong><small>{{ transfer.profile.display_name }}</small><small><code>{{ transfer.id|truncatechars:18 }}</code></small></td>
+          <td>{{ transfer.target_label }}</td>
+          <td><span class="admin-tag {% if transfer.status == 'failed' %}tag-danger{% elif transfer.status == 'completed' %}tag-success{% endif %}">{{ transfer.get_status_display }}</span>{% if transfer.is_stale %}<small class="library-transfer-stale">Heartbeat просрочен</small>{% endif %}<small class="stage-cell">{{ transfer.stage_label }}</small></td>
+          <td><div class="admin-library-transfer-progress"><progress max="100" value="{{ transfer.progress }}">{{ transfer.progress }}%</progress><span>{{ transfer.progress }}% · {{ transfer.matched }}/{{ transfer.total }}</span></div></td>
+          <td class="duration-cell">{{ transfer.duration_display }}</td>
+          <td>{{ transfer.created_at|date:"d.m.Y H:i" }}</td>
+          <td class="error-cell">{{ transfer.admin_error }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="admin-empty">Переносы библиотеки не найдены.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="admin-muted">Показаны последние 20 переносов с учётом фильтров.</p>
+</section>
+{% endif %}
+{% endblock %}

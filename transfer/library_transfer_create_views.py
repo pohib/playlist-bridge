@@ -1,0 +1,107 @@
+"""Create a cross-provider transfer from a local library playlist."""
+
+import logging
+import uuid
+
+from django.contrib import messages
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.http import require_POST
+
+from .library_support import _profile
+from .models import LibraryPlaylist, LibraryTransfer
+from .tasks import run_library_transfer
+
+logger = logging.getLogger(__name__)
+
+
+def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_detail"):
+    target = (request.POST.get("target_provider") or "").strip()
+    supported = {
+        LibraryPlaylist.Provider.SPOTIFY,
+        LibraryPlaylist.Provider.SOUNDCLOUD,
+        LibraryPlaylist.Provider.YANDEX_MUSIC,
+    }
+    if target not in supported:
+        messages.error(request, "Выбери поддерживаемый целевой сервис.")
+        if error_redirect == "library":
+            return redirect("library")
+        return redirect("playlist_detail", playlist_id=playlist.pk)
+
+    track_count = playlist.tracks.count()
+    if not track_count:
+        messages.error(request, "В плейлисте нет композиций для переноса.")
+        if error_redirect == "library":
+            return redirect("library")
+        return redirect("playlist_detail", playlist_id=playlist.pk)
+
+    limit = 1000 if target == LibraryPlaylist.Provider.YANDEX_MUSIC else 100
+    if track_count > limit:
+        messages.error(
+            request,
+            f"Для выбранного сервиса доступен перенос до {limit} композиций за один запуск.",
+        )
+        if error_redirect == "library":
+            return redirect("library")
+        return redirect("playlist_detail", playlist_id=playlist.pk)
+
+    review = LibraryTransfer.objects.create(
+        profile=playlist.profile,
+        source_playlist=playlist,
+        target_provider=target,
+        provider_playlist_id="",
+        status=LibraryTransfer.Status.QUEUED,
+        stage="queued",
+        stage_detail="Ожидает свободного обработчика",
+        progress=0,
+        total=track_count,
+    )
+    enqueued = True
+    try:
+        run_library_transfer.delay(str(review.pk))
+    except Exception:
+        logger.exception(
+            "Could not enqueue library transfer id=%s", review.pk
+        )
+        review.status = LibraryTransfer.Status.FAILED
+        review.stage = "failed"
+        review.stage_detail = "Не удалось запустить фоновую задачу"
+        review.error = "Не удалось поставить перенос в очередь. Попробуй ещё раз."
+        review.save(update_fields=["status", "stage", "stage_detail", "error"])
+        enqueued = False
+
+    target_label = dict(LibraryPlaylist.Provider.choices).get(target, target)
+    if enqueued:
+        messages.success(
+            request,
+            f"Перенос в {target_label} поставлен в очередь. "
+            f"Статус и обработка треков доступны на отдельной странице.",
+        )
+    else:
+        messages.error(request, review.error)
+    return redirect("transfer_review", transfer_id=review.pk)
+
+
+@require_POST
+def transfer_library_playlist(request, playlist_id):
+    playlist = get_object_or_404(
+        LibraryPlaylist.objects.prefetch_related("tracks"),
+        pk=playlist_id,
+        profile=_profile(request),
+    )
+    return _start_playlist_transfer(request, playlist)
+
+
+@require_POST
+def transfer_library_playlist_from_library(request):
+    raw_playlist_id = (request.POST.get("playlist_id") or "").strip()
+    try:
+        playlist_id = uuid.UUID(raw_playlist_id)
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise Http404 from exc
+    playlist = get_object_or_404(
+        LibraryPlaylist.objects.prefetch_related("tracks"),
+        pk=playlist_id,
+        profile=_profile(request),
+    )
+    return _start_playlist_transfer(request, playlist, error_redirect="library")

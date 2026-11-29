@@ -1,0 +1,68 @@
+"""Transactional persistence for completed library-transfer matching runs."""
+
+from django.db import transaction
+from django.utils import timezone
+
+from ..models import LibraryTransfer, LibraryTransferItem
+
+
+@transaction.atomic
+def persist_library_transfer(
+    *,
+    playlist,
+    target_provider,
+    tracks,
+    matched,
+    unmatched,
+    target_id,
+    target_url,
+    review=None,
+):
+    """Persist transfer history and review items without mirroring the target playlist."""
+    pending_by_id = {track.pk: candidates for track, candidates in unmatched}
+    values = {
+        "provider_playlist_id": str(target_id),
+        "target_url": target_url,
+        "status": (
+            LibraryTransfer.Status.REVIEW
+            if unmatched else LibraryTransfer.Status.COMPLETED
+        ),
+        "stage": "review" if unmatched else "completed",
+        "stage_detail": (
+            "Ожидает ручного сопоставления" if unmatched else "Все треки перенесены"
+        ),
+        "progress": 100,
+        "error": "",
+        "heartbeat_at": timezone.now(),
+        "total": len(tracks),
+        "matched": len(matched),
+        "completed_at": timezone.now() if not unmatched else None,
+    }
+    if review is None:
+        review = LibraryTransfer.objects.create(
+            profile=playlist.profile,
+            source_playlist=playlist,
+            target_provider=target_provider,
+            **values,
+        )
+    else:
+        for field, value in values.items():
+            setattr(review, field, value)
+        review.save(update_fields=[*values.keys()])
+    LibraryTransferItem.objects.bulk_create([
+        LibraryTransferItem(
+            transfer=review,
+            source_track=track,
+            position=index,
+            status=(
+                LibraryTransferItem.Status.MATCHED
+                if track.pk in matched
+                else LibraryTransferItem.Status.PENDING
+            ),
+            candidates=pending_by_id.get(track.pk, []),
+            target_external_id=matched.get(track.pk, {}).get("id", ""),
+            target_url=matched.get(track.pk, {}).get("url", ""),
+        )
+        for index, track in enumerate(tracks)
+    ])
+    return review

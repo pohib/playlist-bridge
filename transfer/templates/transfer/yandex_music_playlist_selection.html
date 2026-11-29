@@ -1,0 +1,50 @@
+{% extends "transfer/base.html" %}
+{% block title %}Выбор плейлистов Яндекс Музыки{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="section-kicker">ЯНДЕКС МУЗЫКА</span>
+    <h1>Выбери <span>плейлисты</span></h1>
+    <p>Отметь только те коллекции, которые хочешь добавить в свою библиотеку Playlist Bridge.</p>
+  </div>
+  <a class="secondary-button" href="{% url 'library' %}">← Назад в библиотеку</a>
+</section>
+<section class="content-panel yandex-selection-panel">
+  <div class="panel-title-row">
+    <div><span class="section-kicker">ТВОЙ АККАУНТ</span><h2>Доступные плейлисты</h2></div>
+    <span class="count-chip">{{ yandex_playlists|length }} плейлистов</span>
+  </div>
+  {% if yandex_playlists %}
+  <form method="post" action="{% url 'library_import_selected_yandex_music_playlists' %}" class="yandex-selection-form">
+    {% csrf_token %}
+    <div class="yandex-selection-toolbar">
+      <span class="muted-copy">Уже в библиотеке: {{ already_imported_count }} · до 200 плейлистов за один запуск</span>
+      <button class="subtle-link" type="button" data-yandex-select-all>Выбрать все доступные</button>
+    </div>
+    <div class="yandex-playlist-options">
+      {% for playlist in yandex_playlists %}
+      <label class="yandex-playlist-option{% if playlist.already_imported %} is-imported{% endif %}">
+        <input type="checkbox" name="playlist_ids" value="{{ playlist.kind }}" {% if playlist.already_imported %}disabled{% endif %}>
+        <span class="yandex-playlist-check" aria-hidden="true"></span>
+        <span class="yandex-playlist-copy">
+          <strong>{{ playlist.title }}</strong>
+          <small>{{ playlist.track_count }} композиций · ID {{ playlist.kind }}</small>
+        </span>
+        {% if playlist.already_imported %}
+          <span class="yandex-imported-label">Уже в библиотеке</span>
+        {% else %}
+          <span class="yandex-imported-label">Будет импортирован</span>
+        {% endif %}
+      </label>
+      {% endfor %}
+    </div>
+    <div class="yandex-selection-footer">
+      <span class="muted-copy" data-yandex-selection-count>Выбрано: 0</span>
+      <button class="primary-button" type="submit">Импортировать выбранные <span>→</span></button>
+    </div>
+  </form>
+  {% else %}
+  <div class="empty-state"><span>♫</span><strong>Плейлисты не найдены</strong><p>В подключённом аккаунте нет доступных плейлистов. Можно обновить страницу или проверить подключение Яндекс Музыки.</p><a class="secondary-button" href="{% url 'yandex_music_playlist_selection' %}">Обновить список</a></div>
+  {% endif %}
+</section>
+{% endblock %}

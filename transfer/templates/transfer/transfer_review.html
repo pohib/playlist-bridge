@@ -1,0 +1,183 @@
+{% extends "transfer/base.html" %}
+{% block title %}Статус переноса{% endblock %}
+{% block head %}{% endblock %}
+{% block content %}
+<section class="page-heading transfer-review-heading">
+  <div>
+    <a class="back-link" href="{% url 'transfers' %}">← Все переносы</a>
+    <span class="section-kicker">СТАТУС ПЕРЕНОСА · {{ transfer.get_target_provider_display|upper }}</span>
+    <h1 id="transfer-page-title">{% if transfer.status == 'queued' or transfer.status == 'running' %}Перенос <span>выполняется</span>{% elif transfer.status == 'failed' %}Перенос <span>не выполнен</span>{% elif transfer.status == 'completed' %}Перенос <span>завершён</span>{% else %}Проверка <span>переноса</span>{% endif %}</h1>
+    <p>{{ transfer.source_playlist.title }} → {{ transfer.get_target_provider_display }}. Здесь отображается фактический статус каждой композиции.</p>
+  </div>
+  {% if transfer.target_url %}<a class="primary-button transfer-target-link" href="{% url 'open_transfer_target' transfer.id %}" target="_blank" rel="noopener noreferrer">Открыть плейлист <span>↗</span></a>{% endif %}
+</section>
+
+<section class="content-panel transfer-progress-panel" id="live-transfer-status" data-status-url="{% url 'transfer_status_api' transfer.id %}" data-transfer-status="{{ transfer.status }}">
+  <div class="transfer-progress-heading">
+    <div><span class="section-kicker">ОБЩИЙ РЕЗУЛЬТАТ</span><h2 id="transfer-stage-heading">{% if transfer.status == 'queued' %}Перенос ожидает свободного обработчика{% elif transfer.status == 'running' %}{{ transfer.progress }}% — выполнение задачи{% elif transfer.status == 'failed' %}Не удалось завершить перенос{% elif pending_count %}Нужно разобрать оставшиеся треки{% else %}Все композиции обработаны{% endif %}</h2></div>
+    <span class="transfer-progress-percent" id="transfer-progress-percent">{{ progress_percent }}%</span>
+  </div>
+  <div class="transfer-progress-track" id="transfer-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress_percent }}" aria-label="Обработано композиций"><span style="width:{{ progress_percent }}%"></span></div>
+  <div class="transfer-stage-copy" id="transfer-stage-copy">
+    {% if transfer.status == 'queued' or transfer.status == 'running' %}
+      <strong>{% if transfer.status == 'queued' %}В очереди{% else %}{% if transfer.stage == 'matching' %}Поиск совпадений{% elif transfer.stage == 'publishing' %}Создание целевого плейлиста{% elif transfer.stage == 'preparing' %}Подготовка подключения{% else %}Выполнение задачи{% endif %}{% endif %}</strong>
+      <span>{% if transfer.stage == 'matching' %}{{ transfer.stage_detail|default:"Ищем совпадения по композициям." }} Данные поступают в реальном времени без перезагрузки страницы.{% elif transfer.stage == 'publishing' %}{{ transfer.stage_detail|default:"Подготавливаем плейлист в целевом сервисе и отправляем найденные треки." }} Статус сохранён на сервере.{% else %}{{ transfer.stage_detail|default:"Задача выполняется в фоне." }} Статус сохранён на сервере и обновится автоматически.{% endif %}</span>
+    {% elif transfer.status == 'failed' %}
+      <strong>Перенос остановлен с ошибкой</strong>
+      <span>{{ transfer.error|default:"Подробности недоступны." }}</span>
+    {% elif pending_count %}
+      <strong>Требуется ручная проверка</strong>
+      <span>{{ pending_count }} треков ожидают сопоставления или пропуска. Можно продолжить с того же места в любое время.</span>
+    {% else %}
+      <strong>Этап проверки завершён</strong>
+      <span>Сопоставленные композиции перенесены, остальные явно отмечены как пропущенные.</span>
+    {% endif %}
+  </div>
+  {% if transfer.status == 'queued' or transfer.status == 'running' or transfer.status == 'failed' %}<div class="transfer-stage-indicator status-{{ transfer.status }}" id="transfer-stage-indicator"><span class="transfer-stage-dot"></span><strong id="transfer-status-label">{{ transfer.get_status_display }}</strong><small id="transfer-stage-detail">{{ transfer.stage_detail|default:transfer.stage }}</small></div>{% endif %}
+  <div class="transfer-stats-grid">
+    <article class="transfer-stat transfer-stat-matched"><span>Перенесено</span><strong id="transfer-matched-count">{{ matched_count }}</strong><small>из {{ transfer.total }} треков</small></article>
+    <article class="transfer-stat transfer-stat-pending"><span>Нужно сопоставить</span><strong id="transfer-pending-count">{{ pending_count }}</strong><small>ожидают решения</small></article>
+    <article class="transfer-stat transfer-stat-skipped"><span>Пропущено</span><strong id="transfer-skipped-count">{{ skipped_count }}</strong><small>не добавлены в цель</small></article>
+    <article class="transfer-stat"><span>Обработано</span><strong id="transfer-processed-count">{{ processed_count }} / {{ transfer.total }}</strong><small>перенесено + пропущено</small></article>
+  </div>
+</section>
+
+<section class="content-panel transfer-review-list-panel">
+  <div class="panel-title-row">
+    <div><span class="section-kicker">TRACK-BY-TRACK STATUS</span><h2>Композиции переноса</h2></div>
+    <span class="count-chip">{{ transfer.total }} всего</span>
+  </div>
+  {% if transfer.status == 'queued' or transfer.status == 'running' %}
+    <div class="transfer-running-empty"><span class="transfer-running-spinner" aria-hidden="true"></span><strong>Обрабатываем {{ transfer.total }} композиций</strong><p>Поиск и добавление выполняются на сервере. Можно оставить эту страницу открытой — статус обновляется без перезагрузки страницы.</p></div>
+  {% elif transfer.status == 'failed' %}
+    <div class="transfer-failed-panel"><strong>Что произошло?</strong><p>{{ transfer.error|default:"Не удалось завершить перенос." }}</p><p>Если целевой плейлист уже появился в сервисе, проверь его содержимое перед повторным запуском, чтобы избежать дублей.</p></div>
+  {% else %}
+  <div class="review-list">
+  {% for item in items %}
+    <article class="review-item transfer-review-item {% if item.status == 'pending' and item.id == first_pending_id %}is-current{% endif %}">
+      <div class="review-track">
+        <span class="track-position">{{ item.position|add:1|stringformat:"02d" }}</span>
+        <div><strong>{{ item.source_track.title }}</strong><small>{{ item.source_track.artist }}{% if item.source_track.album %} · {{ item.source_track.album }}{% endif %}</small></div>
+        {% if item.status == 'matched' %}<span class="review-state state-matched">✓ Перенесён</span>{% elif item.status == 'skipped' %}<span class="review-state state-skipped">↷ Пропущен</span>{% else %}<span class="review-state state-pending">! Нужно сопоставить</span>{% endif %}
+      </div>
+      {% if item.status == 'pending' %}
+        {% if item.id == first_pending_id %}
+          <div class="transfer-item-action">
+            <p>Автоматически точное совпадение не найдено. Найди нужную версию вручную или пропусти композицию.</p>
+            <form method="post" action="{% url 'search_transfer_item' transfer.id item.id %}" class="review-search-form">{% csrf_token %}<input name="query" maxlength="180" value="{{ item.source_track.artist }} {{ item.source_track.title }}" aria-label="Поисковый запрос"><button class="secondary-button" type="submit">Найти варианты</button></form>
+            {% if item.candidates %}
+              <div class="candidate-list"><span class="section-kicker">НАЙДЕННЫЕ ВАРИАНТЫ</span>
+              {% for candidate in item.candidates %}<div class="candidate-row"><div><strong>{{ candidate.title }}</strong><small>{{ candidate.artist }}</small></div><form method="post" action="{% url 'select_transfer_candidate' transfer.id item.id %}">{% csrf_token %}<input type="hidden" name="candidate_id" value="{{ candidate.id }}"><button class="secondary-button" type="submit">Перенести этот вариант</button></form>{% if candidate.url %}<a class="candidate-open" href="{% url 'open_transfer_candidate' transfer.id item.id candidate.id %}" target="_blank" rel="noopener noreferrer" aria-label="Открыть вариант"></a>{% endif %}</div>{% endfor %}
+              </div>
+            {% endif %}
+            <form method="post" action="{% url 'skip_transfer_item' transfer.id item.id %}" class="skip-form">{% csrf_token %}<button class="text-skip" type="submit">Пропустить эту композицию</button></form>
+          </div>
+        {% else %}
+          <p class="transfer-item-waiting">В очереди на ручную проверку. Этот трек будет доступен после решения по предыдущим композициям.</p>
+        {% endif %}
+      {% elif item.status == 'skipped' %}
+        <p class="transfer-item-result">Композиция не добавлена в целевой плейлист по твоему решению.</p>
+      {% else %}
+        <p class="transfer-item-result">Композиция успешно добавлена в целевой плейлист.</p>
+      {% endif %}
+    </article>
+  {% empty %}
+    <div class="empty-state"><strong>Нет данных о композициях</strong><p>Для этого переноса список треков пуст.</p></div>
+  {% endfor %}
+  </div>
+  {% endif %}
+  {% if transfer.status == 'completed' %}
+    <div class="review-complete"><span>✓</span><strong>Перенос обработан полностью</strong><p>Все треки имеют итоговый статус. Ты можешь открыть целевой плейлист или вернуться к библиотеке.</p><a class="secondary-button" href="{% url 'library' %}">Вернуться в библиотеку</a></div>
+  {% endif %}
+</section>
+{% if transfer.status == 'queued' or transfer.status == 'running' %}
+<script>
+(() => {
+  const panel = document.getElementById("live-transfer-status");
+  if (!panel) return;
+  const endpoint = panel.dataset.statusUrl;
+  const pageTitle = document.getElementById("transfer-page-title");
+  const heading = document.getElementById("transfer-stage-heading");
+  const percent = document.getElementById("transfer-progress-percent");
+  const bar = document.querySelector("#transfer-progress-track span");
+  const progressTrack = document.getElementById("transfer-progress-track");
+  const stageCopy = document.getElementById("transfer-stage-copy");
+  const indicator = document.getElementById("transfer-stage-indicator");
+  const statusLabel = document.getElementById("transfer-status-label");
+  const stageDetail = document.getElementById("transfer-stage-detail");
+  const matched = document.getElementById("transfer-matched-count");
+  const pending = document.getElementById("transfer-pending-count");
+  const skipped = document.getElementById("transfer-skipped-count");
+  const processed = document.getElementById("transfer-processed-count");
+  const names = {queued: "В очереди", running: "Выполняется", review: "Требует проверки", completed: "Завершён", failed: "Ошибка"};
+  const stageNames = {queued: "Ожидает запуска", preparing: "Подготовка подключения", matching: "Поиск совпадений", publishing: "Создание плейлиста и добавление треков", review: "Ожидает ручной проверки", completed: "Завершено", failed: "Ошибка"};
+  let stopped = false;
+  let inFlight = false;
+  let failures = 0;
+  const updateText = (node, value) => { if (node) node.textContent = String(value ?? ""); };
+  const poll = async () => {
+    if (stopped || inFlight || document.hidden) return;
+    inFlight = true;
+    try {
+      const response = await fetch(endpoint, {headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store"});
+      if (!response.ok) throw new Error("status request failed");
+      const data = await response.json();
+      failures = 0;
+      const value = Math.max(0, Math.min(100, Number(data.progress) || 0));
+      updateText(percent, value + "%");
+      updateText(heading, data.status === "queued" ? "Перенос ожидает свободного обработчика" : data.status === "running" ? value + "% — " + (stageNames[data.stage] || "Выполнение задачи") : data.status === "failed" ? "Не удалось завершить перенос" : data.pending ? "Нужно разобрать оставшиеся треки" : "Все композиции обработаны");
+      if (bar) bar.style.width = value + "%";
+      if (progressTrack) progressTrack.setAttribute("aria-valuenow", String(value));
+      updateText(matched, data.matched);
+      updateText(pending, data.pending);
+      updateText(skipped, data.skipped);
+      updateText(processed, data.processed + " / " + data.total);
+      updateText(statusLabel, names[data.status] || data.status);
+      updateText(stageDetail, data.stage_detail || stageNames[data.stage] || data.stage);
+      if (indicator) indicator.className = "transfer-stage-indicator status-" + data.status;
+      if (stageCopy) {
+        const strong = stageCopy.querySelector("strong");
+        const detail = stageCopy.querySelector("span");
+        updateText(strong, data.status === "failed" ? "Перенос остановлен с ошибкой" : stageNames[data.stage] || names[data.status]);
+        updateText(detail, data.error || data.stage_detail || "Статус обновляется автоматически.");
+      }
+      if (!data.is_active) {
+        stopped = true;
+        updateText(pageTitle, data.status === "failed" ? "Перенос не выполнен" : data.status === "completed" ? "Перенос завершён" : "Проверка переноса");
+        panel.dataset.transferStatus = data.status;
+        if (data.status === "review" || data.status === "completed" || data.status === "failed") {
+          try {
+            const pageResponse = await fetch(window.location.href, {
+              headers: {"Accept": "text/html"},
+              credentials: "same-origin",
+              cache: "no-store"
+            });
+            if (pageResponse.ok) {
+              const markup = await pageResponse.text();
+              const parsed = new DOMParser().parseFromString(markup, "text/html");
+              const nextStatus = parsed.querySelector("#live-transfer-status");
+              const nextList = parsed.querySelector(".transfer-review-list-panel");
+              const nextTitle = parsed.querySelector("#transfer-page-title");
+              const currentList = document.querySelector(".transfer-review-list-panel");
+              if (nextStatus) panel.replaceWith(nextStatus);
+              if (nextList && currentList) currentList.replaceWith(nextList);
+              if (nextTitle && pageTitle) pageTitle.replaceWith(nextTitle);
+            }
+          } catch (error) {
+            updateText(heading, data.status === "review" ? "Нужно разобрать оставшиеся треки" : "Перенос завершён");
+          }
+        }
+      }
+    } catch (error) {
+      failures += 1;
+    } finally {
+      inFlight = false;
+      if (!stopped) window.setTimeout(poll, Math.min(5000, 1000 + failures * 1000));
+    }
+  };
+  poll();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !stopped) poll(); });
+})();
+</script>
+{% endif %}
+{% endblock %}
