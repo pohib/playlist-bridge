@@ -1,5 +1,7 @@
 """Small synchronous adapter for the unofficial Yandex Music API client."""
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
+
+import requests
 
 from .common import TransferError
 
@@ -127,9 +129,6 @@ class YandexMusicClient:
 
     def open_track_audio(self, track_id, range_header=""):
         """Resolve a fresh authorized MP3 link and open a bounded CDN response."""
-        import requests
-        from urllib.parse import urlparse
-
         try:
             variants = self.client.tracks_download_info(str(track_id), get_direct_links=False) or []
             available = [
@@ -149,8 +148,9 @@ class YandexMusicClient:
             parsed = urlparse(str(direct_url or ""))
             host = (parsed.hostname or "").lower()
             if parsed.scheme != "https" or not (
-                host == "yandex.net" or host.endswith(".yandex.net")
-                or host == "yandex.ru" or host.endswith(".yandex.ru")
+                host == "yandex.net"
+                or host == "yandex.ru"
+                or host.endswith((".yandex.net", ".yandex.ru"))
             ):
                 raise ValueError("Unexpected Yandex CDN URL")
             headers = {"Accept": "audio/mpeg,*/*;q=0.8", "User-Agent": "PlaylistBridge/1.0"}
