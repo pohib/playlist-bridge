@@ -424,6 +424,7 @@ def console_users(request):
 @_staff
 @permission_required("auth.view_user", raise_exception=True)
 @require_GET
+@never_cache
 def console_user_detail(request, user_id):
     user_model = get_user_model()
     account = get_object_or_404(

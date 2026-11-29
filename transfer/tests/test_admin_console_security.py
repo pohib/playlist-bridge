@@ -268,6 +268,13 @@ class AdminConsoleSecurityTests(TestCase):
         context = renderer.call_args.args[2]
         self.assertEqual(context["response_status"], "")
 
+
+    def test_user_detail_security_page_is_not_cacheable(self):
+        self.client.force_login(self.superuser)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")):
+            response = self.client.get(reverse("admin_console_user_detail", args=[self.target.pk]))
+        self.assertIn("no-store", response["Cache-Control"])
+
     def test_security_views_are_not_cacheable(self):
         self.client.force_login(self.superuser)
         with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")):
