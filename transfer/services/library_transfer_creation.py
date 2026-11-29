@@ -102,6 +102,7 @@ def create_library_transfer(
             if track.pk in matched and matched[track.pk].get("uri")
         ]
         if target_ids:
+
             def publish_spotify_playlist(operation_record):
                 created_id = client.create_playlist(token, playlist.title)
                 if operation_record is not None:
@@ -157,6 +158,7 @@ def create_library_transfer(
         report("publishing", 80, "Совпадения найдены, готовим целевой плейлист")
         target_ids = [matched[track.pk] for track in tracks if track.pk in matched]
         if target_ids:
+
             def publish_yandex_playlist(operation_record):
                 created = client.create_playlist(playlist.title)
                 created_id = str(created["id"])
