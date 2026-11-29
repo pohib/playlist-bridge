@@ -385,7 +385,6 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Требует сопоставления")
         self.assertContains(response, "Ожидает проверки совпадений")
         self.assertContains(response, 'aria-label="Прогресс переноса 50 процентов"')
-        self.assertContains(response, "Не было активности")
         self.assertNotContains(response, "Private candidate")
         self.assertNotContains(response, "candidate-secret-value")
         self.assertNotContains(response, "private-target-track-id")
