@@ -1396,7 +1396,7 @@ def console_library_transfer_detail(request, transfer_id):
         operation.stage_display = operation_stage_labels.get(stage, stage or "Этап не зафиксирован")
         if operation.status == LibraryTransferOperation.Status.UNCERTAIN:
             operation.recovery_guidance = (
-                "Сверь состав целевого плейлиста у провайдера. "
+                "Сверьте состав целевого плейлиста у провайдера. "
                 "Не запускайте повторную публикацию или добавление трека."
                 if checkpoint else
                 "Проверьте целевой аккаунт и плейлисты по времени создания и названию. "
@@ -1405,7 +1405,7 @@ def console_library_transfer_detail(request, transfer_id):
         elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS and operation.is_stale:
             operation.recovery_guidance = (
                 "Проверьте состояние worker и журнал интеграций. "
-                "Сначала установи, завершился ли внешний запрос."
+                "Сначала установите, завершился ли внешний запрос."
             )
         elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS:
             operation.recovery_guidance = "Операция ещё выполняется. Дождитесь обновления статуса."
@@ -1415,6 +1415,10 @@ def console_library_transfer_detail(request, transfer_id):
             operation.item.source_track.title
             if operation.item_id and operation.item
             else ""
+        )
+        operation.can_record_reconciliation = (
+            operation.status == LibraryTransferOperation.Status.UNCERTAIN
+            and request.user.has_perm("transfer.add_adminauditevent")
         )
     duration_display = _format_admin_duration(
         ((transfer.completed_at or now) - transfer.created_at).total_seconds()
@@ -1446,6 +1450,64 @@ def console_library_transfer_detail(request, transfer_id):
         "display_error": _safe_admin_error(transfer.error),
         "duration_display": duration_display,
     })
+
+
+_RECONCILIATION_OUTCOMES = {
+    "confirmed_present": "Изменение найдено у провайдера",
+    "confirmed_absent": "Изменение не найдено у провайдера",
+    "inconclusive": "Результат сверки не определён",
+}
+
+
+@_staff
+@permission_required("transfer.view_libraryprofile", raise_exception=True)
+@permission_required("transfer.add_adminauditevent", raise_exception=True)
+@require_POST
+@transaction.atomic
+def console_record_library_operation_reconciliation(request, transfer_id, operation_id):
+    """Append an operator's read-only provider-check result without changing transfer state."""
+    transfer = get_object_or_404(
+        LibraryTransfer.objects.select_for_update(),
+        pk=transfer_id,
+    )
+    operation = get_object_or_404(
+        LibraryTransferOperation.objects.select_for_update(),
+        pk=operation_id,
+        transfer=transfer,
+    )
+    if operation.status != LibraryTransferOperation.Status.UNCERTAIN:
+        messages.error(request, "Записывать результат сверки можно только для операций, требующих сверки.")
+        return redirect("admin_console_library_transfer_detail", transfer_id=transfer.pk)
+
+    outcome = (request.POST.get("outcome") or "").strip()
+    if outcome not in _RECONCILIATION_OUTCOMES:
+        messages.error(request, "Выберите корректный результат сверки.")
+        return redirect("admin_console_library_transfer_detail", transfer_id=transfer.pk)
+
+    note = " ".join((request.POST.get("note") or "").split())
+    if len(note) < 10:
+        messages.error(request, "Добавьте пояснение к результату сверки (не менее 10 символов).")
+        return redirect("admin_console_library_transfer_detail", transfer_id=transfer.pk)
+
+    _record_admin_audit(
+        request,
+        actor=request.user,
+        action="library.operation_reconciliation_recorded",
+        target_type=LibraryTransferOperation._meta.label,
+        target_id=str(operation.pk),
+        metadata={
+            "outcome": outcome,
+            "outcome_label": _RECONCILIATION_OUTCOMES[outcome],
+            "operation_type": operation.operation_type,
+            "note": _safe_admin_error(note),
+            "transfer_id": str(transfer.pk),
+        },
+    )
+    messages.success(
+        request,
+        "Результат сверки записан в аудит. Статус операции не изменён; повторная отправка по-прежнему заблокирована.",
+    )
+    return redirect("admin_console_library_transfer_detail", transfer_id=transfer.pk)
 
 
 @_staff

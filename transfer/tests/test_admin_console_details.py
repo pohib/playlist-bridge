@@ -893,6 +893,128 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Не запускайте повторную публикацию или добавление трека")
         self.assertNotContains(response, "spotify-private-playlist-id")
 
+    def test_library_operation_reconciliation_is_audited_without_mutating_operation(self):
+        from transfer.models import AdminAuditEvent
+
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="uncertain-reconciliation",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={"playlist_id": "private-provider-playlist-id"},
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.grant("add_adminauditevent", AdminAuditEvent)
+        self.client.force_login(self.staff)
+
+        response = self.client.post(
+            reverse(
+                "admin_console_record_library_operation_reconciliation",
+                args=[transfer.pk, operation.pk],
+            ),
+            {
+                "outcome": "confirmed_present",
+                "note": "Проверен целевой плейлист в аккаунте провайдера.",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk]),
+        )
+        operation.refresh_from_db()
+        self.assertEqual(operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(operation.result["playlist_id"], "private-provider-playlist-id")
+        audit = AdminAuditEvent.objects.get(
+            action="library.operation_reconciliation_recorded",
+            target_id=str(operation.pk),
+        )
+        self.assertEqual(audit.actor, self.staff)
+        self.assertEqual(audit.metadata["outcome"], "confirmed_present")
+        self.assertEqual(audit.metadata["operation_type"], LibraryTransferOperation.Type.INITIAL_PUBLISH)
+        self.assertEqual(audit.metadata["note"], "Проверен целевой плейлист в аккаунте провайдера.")
+        self.assertNotIn("private-provider-playlist-id", str(audit.metadata))
+
+    def test_library_operation_reconciliation_requires_both_permissions(self):
+        from transfer.models import AdminAuditEvent
+
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="uncertain-no-audit-permission",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.post(
+            reverse(
+                "admin_console_record_library_operation_reconciliation",
+                args=[transfer.pk, operation.pk],
+            ),
+            {"outcome": "inconclusive", "note": "Проверка выполнена, результат неясен."},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="library.operation_reconciliation_recorded",
+        ).exists())
+
+    def test_library_operation_reconciliation_rejects_invalid_or_short_input(self):
+        from transfer.models import AdminAuditEvent
+
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="uncertain-invalid-reconciliation",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.grant("add_adminauditevent", AdminAuditEvent)
+        self.client.force_login(self.staff)
+        url = reverse(
+            "admin_console_record_library_operation_reconciliation",
+            args=[transfer.pk, operation.pk],
+        )
+
+        invalid_outcome = self.client.post(
+            url,
+            {"outcome": "resolved", "note": "Проверка завершена корректно."},
+        )
+        short_note = self.client.post(
+            url,
+            {"outcome": "inconclusive", "note": "ок"},
+        )
+
+        self.assertEqual(invalid_outcome.status_code, 302)
+        self.assertEqual(short_note.status_code, 302)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="library.operation_reconciliation_recorded",
+        ).exists())
+        operation.refresh_from_db()
+        self.assertEqual(operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+
     def test_library_transfer_detail_preserves_operation_filters_when_filtering_items(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile,
