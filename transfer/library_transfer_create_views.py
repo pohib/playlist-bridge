@@ -15,7 +15,6 @@ from .models import (
     LibraryPlaylist,
     LibraryTransfer,
     LibraryTransferEvent,
-    LibraryTransferItem,
     LibraryTransferOperation,
 )
 from .services.library_transfer_events import record_library_transfer_event
