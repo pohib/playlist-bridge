@@ -14,6 +14,7 @@ from transfer.models import (
     LibraryTransfer,
     LibraryTransferEvent,
     LibraryTransferItem,
+    LibraryTransferOperation,
 )
 
 TEST_STORAGE_SETTINGS = {
@@ -80,6 +81,73 @@ class LibraryTransferLauncherTests(TestCase):
             [LibraryTransferEvent.Type.QUEUED],
         )
         enqueue.assert_called_once_with(str(review.pk))
+
+
+    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    def test_repeated_submission_reuses_existing_active_transfer(self, enqueue):
+        first = self.client.post(
+            reverse("library_transfer_from_library"),
+            {"playlist_id": str(self.playlist.pk), "target_provider": "spotify"},
+        )
+        existing = LibraryTransfer.objects.get(source_playlist=self.playlist)
+
+        second = self.client.post(
+            reverse("library_transfer_from_library"),
+            {"playlist_id": str(self.playlist.pk), "target_provider": "spotify"},
+        )
+
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(second.status_code, 302)
+        self.assertRedirects(
+            second,
+            reverse("transfer_review", kwargs={"transfer_id": existing.pk}),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(
+            LibraryTransfer.objects.filter(source_playlist=self.playlist).count(),
+            1,
+        )
+        enqueue.assert_called_once_with(str(existing.pk))
+
+    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    def test_uncertain_previous_provider_operation_blocks_new_transfer(self, enqueue):
+        previous = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+        )
+        item = LibraryTransferItem.objects.create(
+            transfer=previous,
+            source_track=self.playlist.tracks.get(),
+            position=0,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=previous,
+            item=item,
+            operation_key=f"manual-match:{item.pk}",
+            operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+        )
+
+        response = self.client.post(
+            reverse("library_transfer_from_library"),
+            {"playlist_id": str(self.playlist.pk), "target_provider": "spotify"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(
+            response,
+            reverse("transfer_review", kwargs={"transfer_id": previous.pk}),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(
+            LibraryTransfer.objects.filter(source_playlist=self.playlist).count(),
+            1,
+        )
+        enqueue.assert_not_called()
 
     def test_library_launcher_rejects_malformed_playlist_id(self):
         response = self.client.post(
