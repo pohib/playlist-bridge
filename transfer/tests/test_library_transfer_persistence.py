@@ -7,6 +7,7 @@ from transfer.models import (
     LibraryProfile,
     LibraryTrack,
     LibraryTransfer,
+    LibraryTransferEvent,
     LibraryTransferItem,
 )
 from transfer.services.library_transfer_persistence import persist_library_transfer
@@ -60,8 +61,39 @@ class LibraryTransferPersistenceTests(TestCase):
         self.assertEqual(matched_item.target_external_id, "remote-1")
         self.assertEqual(pending_item.status, LibraryTransferItem.Status.PENDING)
         self.assertEqual(pending_item.candidates, [candidate])
+        self.assertEqual(
+            list(review.events.values_list("event_type", flat=True)),
+            [LibraryTransferEvent.Type.REVIEW_REQUIRED],
+        )
         self.assertIsNone(review.target_playlist)
         self.assertEqual(LibraryPlaylist.objects.count(), playlist_count)
+
+    def test_persistence_records_completion_from_running_worker(self):
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.source,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="matching",
+        )
+
+        persisted = persist_library_transfer(
+            playlist=self.source,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            tracks=[self.first],
+            matched={self.first.pk: {"id": "remote-1", "url": ""}},
+            unmatched=[],
+            target_id="remote-playlist",
+            target_url="",
+            review=review,
+        )
+
+        self.assertEqual(persisted.status, LibraryTransfer.Status.COMPLETED)
+        event = persisted.events.get()
+        self.assertEqual(event.event_type, LibraryTransferEvent.Type.COMPLETED)
+        self.assertEqual(event.from_status, LibraryTransfer.Status.RUNNING)
+        self.assertEqual(event.to_status, LibraryTransfer.Status.COMPLETED)
 
     def test_persistence_rolls_back_transfer_when_review_items_fail(self):
         before = LibraryPlaylist.objects.count()
