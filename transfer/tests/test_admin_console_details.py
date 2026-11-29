@@ -467,7 +467,11 @@ class AdminConsoleDetailTests(TestCase):
             operation_key=f"manual-match:{item.pk}",
             operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
             status=LibraryTransferOperation.Status.UNCERTAIN,
-            result={"access_token": "must-not-be-rendered", "playlist_id": "private-provider-id"},
+            result={
+                "access_token": "must-not-be-rendered",
+                "playlist_id": "private-provider-id-9876",
+                "stage": "provider_mutation_pending",
+            },
             error_message="Провайдер мог применить изменение; требуется сверка.",
         )
         self.grant("view_libraryprofile", LibraryProfile)
@@ -481,8 +485,10 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Операции у провайдера")
         self.assertContains(response, "Ручное добавление трека")
         self.assertContains(response, "Требует сверки")
+        self.assertContains(response, "Ожидается подтверждение изменения")
+        self.assertContains(response, "…9876")
         self.assertNotContains(response, "must-not-be-rendered")
-        self.assertNotContains(response, "private-provider-id")
+        self.assertNotContains(response, "private-provider-id-9876")
 
     def test_library_transfer_detail_reports_age_of_running_activity(self):
         transfer = LibraryTransfer.objects.create(

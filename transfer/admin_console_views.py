@@ -1271,13 +1271,35 @@ def console_library_transfer_detail(request, transfer_id):
     transfer_events.reverse()
     transfer_operation_count = transfer.operations.count()
     transfer_operations = list(
-        transfer.operations.order_by("-created_at", "-pk")[:30]
+        transfer.operations.select_related("item__source_track").order_by("-created_at", "-pk")[:30]
     )
+    operation_stage_labels = {
+        "intent_recorded": "Намерение сохранено",
+        "playlist_created": "Плейлист создан",
+        "provider_mutation_pending": "Ожидается подтверждение изменения",
+        "provider_confirmed": "Провайдер подтвердил изменение",
+    }
     for operation in transfer_operations:
         operation.display_error = _safe_admin_error(operation.error_message)
-        operation.has_remote_checkpoint = bool(
-            operation.result.get("playlist_id")
-            or operation.result.get("target_playlist_id")
+        result = operation.result if isinstance(operation.result, dict) else {}
+        provider_result = result.get("provider_result")
+        checkpoint = (
+            result.get("playlist_id")
+            or result.get("target_playlist_id")
+            or (
+                provider_result.get("id")
+                if isinstance(provider_result, dict)
+                else None
+            )
+        )
+        operation.has_remote_checkpoint = bool(checkpoint)
+        operation.checkpoint_suffix = str(checkpoint)[-4:] if checkpoint else ""
+        stage = result.get("stage", "")
+        operation.stage_display = operation_stage_labels.get(stage, stage or "Этап не зафиксирован")
+        operation.related_track_title = (
+            operation.item.source_track.title
+            if operation.item_id and operation.item
+            else ""
         )
     duration_display = _format_admin_duration(
         ((transfer.completed_at or now) - transfer.created_at).total_seconds()
