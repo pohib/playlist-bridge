@@ -9,6 +9,10 @@ from .library_transfer_creation import create_library_transfer
 from .yandex_music_client import YandexMusicClient
 
 
+MAX_SYNC_TRANSFER_TRACKS = 100
+MAX_YANDEX_TRANSFER_TRACKS = 1000
+
+
 def create_library_transfer_workflow(
     *,
     playlist,
@@ -24,11 +28,19 @@ def create_library_transfer_workflow(
     }:
         raise TransferError("Выбери поддерживаемый целевой сервис.")
 
-    tracks = list(playlist.tracks.all())
-    if not tracks:
+    track_count = playlist.tracks.count()
+    if not track_count:
         raise TransferError("В плейлисте нет композиций для переноса.")
-    if len(tracks) > 100:
-        raise TransferError("Пока можно переносить не более 100 композиций за один запуск.")
+    limit = (
+        MAX_YANDEX_TRANSFER_TRACKS
+        if target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC
+        else MAX_SYNC_TRANSFER_TRACKS
+    )
+    if track_count > limit:
+        raise TransferError(
+            f"Для выбранного сервиса доступен перенос до {limit} композиций за один запуск."
+        )
+    tracks = list(playlist.tracks.all())
 
     if target_provider == LibraryPlaylist.Provider.SPOTIFY:
         client = SpotifyClient(
