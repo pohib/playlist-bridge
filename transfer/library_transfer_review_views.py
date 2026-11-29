@@ -70,7 +70,7 @@ def transfer_review(request, transfer_id):
     pending_count = status_counts.get("pending", 0)
     skipped_count = status_counts.get("skipped", review.skipped)
     processed_count = matched_count + skipped_count
-    if review.status in {review.Status.QUEUED, review.Status.RUNNING, review.Status.FAILED}:
+    if review.status in ("queued", "running", "failed"):
         progress_percent = review.progress
     else:
         progress_percent = round(processed_count * 100 / review.total) if review.total else 100
