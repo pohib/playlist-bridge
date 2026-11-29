@@ -27,11 +27,17 @@ def build_track_playback_data(track, playlist):
         "duration": track.duration_ms,
         "stream_url": (
             reverse("library_vk_track_audio", kwargs={"track_id": track.pk})
-            if source_provider == "vk" and not is_local else ""
+            if source_provider == "vk" and not is_local else (
+                reverse("library_yandex_track_audio", kwargs={"track_id": track.pk})
+                if source_provider == "yandex_music" and not is_local else ""
+            )
         ),
         "stream_resolve_url": (
             reverse("library_vk_track_stream", kwargs={"track_id": track.pk})
-            if source_provider == "vk" and not is_local else ""
+            if source_provider == "vk" and not is_local else (
+                reverse("library_yandex_track_stream", kwargs={"track_id": track.pk})
+                if source_provider == "yandex_music" and not is_local else ""
+            )
         ),
     }
 
