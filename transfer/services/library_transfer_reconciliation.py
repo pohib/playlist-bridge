@@ -46,7 +46,7 @@ def _fetch_provider_track_identities(transfer, playlist_id):
     if transfer.target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
         _credential, payload = load_payload(fingerprint, "yandex_music")
         client = YandexMusicClient(payload["access_token"])
-        playlist = client.get_playlist(None, playlist_id)
+        playlist = client.get_playlist(client.account_uid, playlist_id)
         entries = client.playlist_tracks(playlist)
         return {
             (str(track["id"]), str(track["album_id"]))

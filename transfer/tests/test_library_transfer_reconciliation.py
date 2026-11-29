@@ -199,7 +199,7 @@ class LibraryTransferReconciliationTests(TestCase):
             {("track-1", "album-1"), ("track-2", "album-2")},
         )
         yandex_client.return_value.get_playlist.assert_called_once_with(
-            None,
+            yandex_client.return_value.account_uid,
             "yandex-playlist-id",
         )
         yandex_client.return_value.add_track.assert_not_called()
