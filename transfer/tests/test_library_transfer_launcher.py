@@ -16,7 +16,6 @@ from transfer.models import (
     LibraryTransferItem,
 )
 
-
 TEST_STORAGE_SETTINGS = {
     "STORAGES": {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
