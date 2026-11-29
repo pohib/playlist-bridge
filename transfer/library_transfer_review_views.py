@@ -1,6 +1,7 @@
 """Review and finalize track matches for cross-provider library transfers."""
 
 from django.contrib import messages
+from django.http import JsonResponse
 from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
@@ -83,6 +84,45 @@ def transfer_review(request, transfer_id):
         "skipped_count": skipped_count,
         "processed_count": processed_count,
         "progress_percent": progress_percent,
+    })
+
+
+@require_GET
+def transfer_status_api(request, transfer_id):
+    """Return the latest transfer state for in-place UI updates."""
+    from django.shortcuts import get_object_or_404
+
+    transfer = get_object_or_404(
+        LibraryTransfer.objects.filter(profile=_profile(request)),
+        pk=transfer_id,
+    )
+    counts = {
+        row["status"]: row["total"]
+        for row in transfer.items.values("status").annotate(total=Count("pk"))
+    }
+    matched = counts.get("matched", transfer.matched)
+    pending = counts.get("pending", 0)
+    skipped = counts.get("skipped", transfer.skipped)
+    processed = matched + skipped
+    progress = (
+        transfer.progress
+        if transfer.status in ("queued", "running", "failed")
+        else round(processed * 100 / transfer.total) if transfer.total else 100
+    )
+    return JsonResponse({
+        "status": transfer.status,
+        "status_label": transfer.get_status_display(),
+        "stage": transfer.stage,
+        "stage_detail": transfer.stage_detail,
+        "progress": progress,
+        "total": transfer.total,
+        "matched": matched,
+        "pending": pending,
+        "skipped": skipped,
+        "processed": processed,
+        "error": transfer.error,
+        "target_url": transfer.target_url,
+        "is_active": transfer.status in ("queued", "running"),
     })
 
 
