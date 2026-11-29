@@ -3,8 +3,9 @@ import time
 from uuid import UUID
 
 from django.contrib import messages
-from django.shortcuts import get_object_or_404, redirect
-from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_GET, require_POST
 
 from .library_support import _profile, _yandex_music_access
 from .models import LibraryPlaylist
@@ -162,4 +163,51 @@ def import_yandex_music_library(request):
             request,
             "Новых плейлистов не найдено: возможно, они уже импортированы или в аккаунте нет доступных композиций.",
         )
+    return redirect("library")
+
+
+@login_required
+@require_GET
+def select_yandex_music_playlists(request):
+    """Show the connected account's playlists before importing any of them."""
+    from .services.library_import_yandex_music import list_yandex_music_playlists
+
+    profile = _profile(request)
+    try:
+        playlists = list_yandex_music_playlists(
+            profile, _yandex_music_access(request),
+        )
+    except TransferError as exc:
+        messages.error(request, str(exc))
+        return redirect("connections")
+    return render(request, "transfer/yandex_music_playlist_selection.html", {
+        "yandex_playlists": playlists,
+        "already_imported_count": sum(item["already_imported"] for item in playlists),
+    })
+
+
+@login_required
+@require_POST
+def import_selected_yandex_music_playlists(request):
+    from .services.library_import_yandex_music import (
+        import_selected_yandex_music_playlists as import_selected,
+    )
+
+    selected_ids = request.POST.getlist("playlist_ids")
+    try:
+        imported, track_count, skipped = import_selected(
+            _profile(request), _yandex_music_access(request), selected_ids,
+        )
+    except TransferError as exc:
+        messages.error(request, str(exc))
+        return redirect("yandex_music_playlist_selection")
+    if imported:
+        messages.success(
+            request,
+            f"Импортировано плейлистов: {imported}, композиций: {track_count}. Уже имелись в библиотеке: {skipped}.",
+        )
+    elif skipped:
+        messages.info(request, f"Все выбранные плейлисты уже есть в библиотеке. Пропущено: {skipped}.")
+    else:
+        messages.info(request, "Новых плейлистов для импорта не найдено.")
     return redirect("library")
