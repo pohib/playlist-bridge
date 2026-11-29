@@ -29,6 +29,7 @@
     <article class="admin-stat stat-warn"><span>Зависшие 5+ мин</span><strong>{{ library_transfer_summary.stale }}</strong></article>
     <article class="admin-stat"><span>Ошибки за 24 часа</span><strong>{{ library_transfer_summary.failed_24h }}</strong></article>
     <article class="admin-stat stat-warn"><span>Операции требуют сверки</span><strong>{{ uncertain_operation_count }}</strong><small>{{ transfers_with_uncertain_operations }} переносов затронуто</small></article>
+    <article class="admin-stat stat-warn"><span>Операции без активности 5+ мин</span><strong>{{ stale_operation_count }}</strong><small>{{ transfers_with_stale_operations }} переносов затронуто</small></article>
     <article class="admin-stat"><span>Возраст старейшей очереди</span><strong>{{ library_oldest_queued_age }}</strong><small>{% if oldest_library_queued %}Создана {{ oldest_library_queued.created_at|date:"d.m.Y H:i" }}{% else %}Нет ожидающих задач{% endif %}</small></article>
     <article class="admin-stat"><span>Возраст самого старого heartbeat</span><strong>{{ library_oldest_running_heartbeat_age }}</strong><small>{% if oldest_library_running %}Активность {{ oldest_library_running.heartbeat_at|date:"d.m.Y H:i" }}{% else %}Нет активных heartbeat{% endif %}</small></article>
   </div>
@@ -49,6 +50,7 @@
       <option value="stale" {% if library_attention == "stale" %}selected{% endif %}>Зависшие 5+ мин</option>
       <option value="failed_24h" {% if library_attention == "failed_24h" %}selected{% endif %}>Ошибки за 24 часа</option>
       <option value="needs_reconciliation" {% if library_attention == "needs_reconciliation" %}selected{% endif %}>Операции требуют сверки</option>
+      <option value="stale_operations" {% if library_attention == "stale_operations" %}selected{% endif %}>Операции без активности 5+ мин</option>
     </select>
     <input name="library_q" value="{{ library_query }}" placeholder="Плейлист, профиль, сервис или ошибка" maxlength="100">
     <button type="submit">Фильтр переносов</button>
@@ -66,7 +68,11 @@
           <td>
             {% if transfer.uncertain_operation_count %}
             <span class="admin-tag tag-warn">{{ transfer.uncertain_operation_count }} · требуется сверка</span>
-            {% else %}<span class="admin-muted">Нет проблемных операций</span>{% endif %}
+            {% endif %}
+            {% if transfer.stale_operation_count %}
+            <span class="admin-tag tag-warn">{{ transfer.stale_operation_count }} · без активности 5+ мин</span>
+            {% endif %}
+            {% if not transfer.uncertain_operation_count and not transfer.stale_operation_count %}<span class="admin-muted">Нет проблемных операций</span>{% endif %}
           </td>
           <td class="duration-cell">{{ transfer.duration_display }}</td>
           <td>{{ transfer.created_at|date:"d.m.Y H:i" }}</td>

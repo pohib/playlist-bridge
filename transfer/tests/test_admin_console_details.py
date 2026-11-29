@@ -181,6 +181,77 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(response.context["uncertain_operation_count"], 0)
         self.assertEqual(response.context["library_transfers"], [])
 
+    def test_library_queue_detects_stale_in_progress_operations_without_reclassifying_them(self):
+        stale_transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+        )
+        stale_operation = LibraryTransferOperation.objects.create(
+            transfer=stale_transfer,
+            operation_key="stale-initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.IN_PROGRESS,
+        )
+        fresh_transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=fresh_transfer,
+            operation_key="fresh-initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.IN_PROGRESS,
+        )
+        confirmed_transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.COMPLETED,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=confirmed_transfer,
+            operation_key="confirmed-initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+        )
+        LibraryTransferOperation.objects.filter(pk=stale_operation.pk).update(
+            updated_at=timezone.now() - timedelta(minutes=12)
+        )
+        self.grant("view_transferjob", TransferJob)
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("admin_console_jobs"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["stale_operation_count"], 1)
+        self.assertEqual(response.context["transfers_with_stale_operations"], 1)
+        stale_row = next(
+            row for row in response.context["library_transfers"]
+            if row.pk == stale_transfer.pk
+        )
+        self.assertEqual(stale_row.stale_operation_count, 1)
+        self.assertEqual(stale_operation.status, LibraryTransferOperation.Status.IN_PROGRESS)
+
+        filtered = self.client.get(
+            reverse("admin_console_jobs"),
+            {"library_attention": "stale_operations"},
+        )
+
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(
+            [row.pk for row in filtered.context["library_transfers"]],
+            [stale_transfer.pk],
+        )
+        self.assertContains(filtered, "Операции без активности 5+ мин")
+
     def test_library_queue_filters_by_target_provider_and_ignores_invalid_provider(self):
         spotify_transfer = LibraryTransfer.objects.create(
             profile=self.profile,

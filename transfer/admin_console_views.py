@@ -1079,6 +1079,15 @@ def console_jobs(request):
         transfers_with_uncertain_operations = all_library_transfers.filter(
             operations__status__in=uncertain_operation_statuses,
         ).distinct().count()
+        stale_operation_cutoff = now - timedelta(minutes=5)
+        stale_operation_count = LibraryTransferOperation.objects.filter(
+            status=LibraryTransferOperation.Status.IN_PROGRESS,
+            updated_at__lt=stale_operation_cutoff,
+        ).count()
+        transfers_with_stale_operations = all_library_transfers.filter(
+            operations__status=LibraryTransferOperation.Status.IN_PROGRESS,
+            operations__updated_at__lt=stale_operation_cutoff,
+        ).distinct().count()
         library_transfer_summary = all_library_transfers.aggregate(
             queued=Count("id", filter=Q(status=LibraryTransfer.Status.QUEUED)),
             running=Count("id", filter=Q(status=LibraryTransfer.Status.RUNNING)),
@@ -1099,7 +1108,15 @@ def console_jobs(request):
                 "operations",
                 filter=Q(operations__status__in=uncertain_operation_statuses),
                 distinct=True,
-            )
+            ),
+            stale_operation_count=Count(
+                "operations",
+                filter=Q(
+                    operations__status=LibraryTransferOperation.Status.IN_PROGRESS,
+                    operations__updated_at__lt=stale_operation_cutoff,
+                ),
+                distinct=True,
+            ),
         )
         valid_library_statuses = {
             value for value, _label in LibraryTransfer.Status.choices
@@ -1134,6 +1151,11 @@ def console_jobs(request):
         elif library_attention == "needs_reconciliation":
             library_transfers_query = library_transfers_query.filter(
                 operations__status__in=uncertain_operation_statuses,
+            ).distinct()
+        elif library_attention == "stale_operations":
+            library_transfers_query = library_transfers_query.filter(
+                operations__status=LibraryTransferOperation.Status.IN_PROGRESS,
+                operations__updated_at__lt=stale_operation_cutoff,
             ).distinct()
         else:
             library_attention = ""
@@ -1193,6 +1215,10 @@ def console_jobs(request):
         "uncertain_operation_count": uncertain_operation_count if can_view_library_transfers else 0,
         "transfers_with_uncertain_operations": (
             transfers_with_uncertain_operations if can_view_library_transfers else 0
+        ),
+        "stale_operation_count": stale_operation_count if can_view_library_transfers else 0,
+        "transfers_with_stale_operations": (
+            transfers_with_stale_operations if can_view_library_transfers else 0
         ),
         "library_transfers": library_transfers,
         "library_statuses": LibraryTransfer.Status.choices,
