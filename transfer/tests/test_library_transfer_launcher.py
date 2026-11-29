@@ -181,9 +181,10 @@ class TransferStatusPresentationTests(TestCase):
     def test_running_status_uses_worker_progress_and_auto_refreshes(self):
         self.transfer.status = LibraryTransfer.Status.RUNNING
         self.transfer.stage = "matching"
+        self.transfer.stage_detail = "Проверено 2 из 3 треков"
         self.transfer.progress = 46
         self.transfer.heartbeat_at = timezone.now()
-        self.transfer.save(update_fields=["status", "stage", "progress", "heartbeat_at"])
+        self.transfer.save(update_fields=["status", "stage", "stage_detail", "progress", "heartbeat_at"])
 
         response = self.client.get(
             reverse("transfer_review", kwargs={"transfer_id": self.transfer.pk}),
@@ -193,6 +194,7 @@ class TransferStatusPresentationTests(TestCase):
         self.assertEqual(response.context["progress_percent"], 46)
         self.assertContains(response, 'http-equiv="refresh" content="3"')
         self.assertContains(response, "Поиск совпадений")
+        self.assertContains(response, "Проверено 2 из 3 треков")
         self.assertContains(response, "46%")
 
     @patch("transfer.services.library_transfer_workflow.create_library_transfer_workflow")
@@ -219,5 +221,6 @@ class TransferStatusPresentationTests(TestCase):
         self.transfer.refresh_from_db()
         self.assertEqual(self.transfer.status, LibraryTransfer.Status.REVIEW)
         self.assertEqual(self.transfer.stage, "review")
+        self.assertEqual(self.transfer.stage_detail, "Проверено 2 из 3 треков")
         self.assertEqual(self.transfer.progress, 100)
         self.assertEqual(workflow.call_args.kwargs["review"].pk, self.transfer.pk)
