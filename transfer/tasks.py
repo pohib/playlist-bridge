@@ -11,9 +11,103 @@ from .services.integration_event_recorder import (
     record_transfer_failure,
     sanitize_integration_message,
 )
-from .models import TransferJob
+from .models import LibraryTransfer, TransferJob
 
 logger = logging.getLogger(__name__)
+
+
+
+@shared_task(bind=True, max_retries=0)
+def run_library_transfer(self, transfer_id):
+    """Run a library-to-provider transfer outside the request/response cycle."""
+    from .library_support import _safe_candidate_url
+    from .services.library_transfer_workflow import create_library_transfer_workflow
+
+    try:
+        transfer = LibraryTransfer.objects.select_related(
+            "source_playlist", "profile"
+        ).get(pk=transfer_id)
+    except LibraryTransfer.DoesNotExist:
+        logger.warning("Library transfer %s does not exist", transfer_id)
+        return
+
+    started_at = timezone.now()
+    claimed = LibraryTransfer.objects.filter(
+        pk=transfer_id,
+        status=LibraryTransfer.Status.QUEUED,
+    ).update(
+        status=LibraryTransfer.Status.RUNNING,
+        stage="preparing",
+        progress=3,
+        heartbeat_at=started_at,
+        error="",
+    )
+    if claimed != 1:
+        return
+
+    def update_progress(stage, progress, detail=""):
+        LibraryTransfer.objects.filter(
+            pk=transfer.pk,
+            status=LibraryTransfer.Status.RUNNING,
+        ).update(
+            stage=stage,
+            progress=max(0, min(99, int(progress))),
+            heartbeat_at=timezone.now(),
+        )
+        if detail:
+            logger.info(
+                "Library transfer progress transfer_id=%s stage=%s progress=%s detail=%s",
+                transfer.pk,
+                stage,
+                progress,
+                detail[:160],
+            )
+
+    try:
+        update_progress("preparing", 5, "Подключаем целевой сервис")
+        create_library_transfer_workflow(
+            playlist=transfer.source_playlist,
+            target_provider=transfer.target_provider,
+            fingerprint=transfer.profile.session_fingerprint,
+            safe_candidate_url=_safe_candidate_url,
+            review=transfer,
+            progress_callback=update_progress,
+        )
+        transfer.refresh_from_db()
+        if transfer.status == LibraryTransfer.Status.REVIEW:
+            LibraryTransfer.objects.filter(pk=transfer.pk).update(
+                progress=100,
+                stage="review",
+                heartbeat_at=timezone.now(),
+            )
+        elif transfer.status == LibraryTransfer.Status.COMPLETED:
+            LibraryTransfer.objects.filter(pk=transfer.pk).update(
+                progress=100,
+                stage="completed",
+                heartbeat_at=timezone.now(),
+            )
+    except TransferError as exc:
+        logger.warning("Library transfer %s failed: %s", transfer_id, exc)
+        LibraryTransfer.objects.filter(
+            pk=transfer.pk,
+            status=LibraryTransfer.Status.RUNNING,
+        ).update(
+            status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+            error=str(exc)[:500],
+            heartbeat_at=timezone.now(),
+        )
+    except Exception:
+        logger.exception("Library transfer %s failed unexpectedly", transfer_id)
+        LibraryTransfer.objects.filter(
+            pk=transfer.pk,
+            status=LibraryTransfer.Status.RUNNING,
+        ).update(
+            status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+            error="Не удалось завершить перенос. Подробности сохранены в журнале сервера.",
+            heartbeat_at=timezone.now(),
+        )
 
 
 @shared_task(bind=True, max_retries=0)
