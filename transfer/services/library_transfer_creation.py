@@ -159,20 +159,24 @@ def create_library_transfer(
             if track.pk in matched and matched[track.pk].get("id")
         ]
         if target_ids:
+
+            def publish_soundcloud_playlist(_operation):
+                result = client.create_playlist(token, playlist.title, target_ids)
+                return {
+                    "id": str(result["id"]),
+                    "permalink_url": safe_candidate_url(
+                        result.get("permalink_url"),
+                        "soundcloud",
+                    ),
+                }
+
             operation, result = _run_journaled_publish(
                 review=review,
-                callback=lambda _operation: client.create_playlist(
-                    token,
-                    playlist.title,
-                    target_ids,
-                ),
+                callback=publish_soundcloud_playlist,
                 intended_ids=target_ids,
             )
             target_id = str(result["id"])
-            target_url = (
-                safe_candidate_url(result.get("permalink_url"), "soundcloud")
-                or "https://soundcloud.com"
-            )
+            target_url = result["permalink_url"] or "https://soundcloud.com"
     elif target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
         matched, unmatched = match_yandex_music_tracks(
             tracks,
