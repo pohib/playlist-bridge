@@ -1,7 +1,6 @@
 """Yandex Music OAuth Device Flow helpers."""
 
-import asyncio
-import inspect
+import secrets
 
 import requests
 
@@ -14,21 +13,18 @@ def _value(value, key, default=None):
     return getattr(value, key, default)
 
 
-async def _close_client(client):
-    close = getattr(client, "close", None)
-    if close is None:
-        return
-    result = close()
-    if inspect.isawaitable(result):
-        await result
+def request_yandex_device_code():
+    """Request a short-lived user code using the synchronous Yandex client."""
+    from yandex_music import Client
 
-
-async def _request_device_code():
-    from yandex_music import ClientAsync
-
-    client = ClientAsync()
+    client = Client()
     try:
-        code = await client.request_device_code(device_name="Playlist Bridge")
+        # The synchronous Client only depends on requests. ClientAsync requires
+        # the optional yandex-music[async] extra, which is not installed here.
+        code = client.request_device_code(
+            device_id=secrets.token_hex(5),
+            device_name="Playlist Bridge",
+        )
         device_code = _value(code, "device_code")
         user_code = _value(code, "user_code")
         verification_url = _value(code, "verification_url")
@@ -45,18 +41,17 @@ async def _request_device_code():
         }
     except Exception as exc:
         raise TransferError(
-            "Не удалось начать вход в Яндекс Музыку. Попробуй ещё раз позже."
+            "Не удалось начать вход в Яндекс Музыку. Проверь доступность oauth.yandex.ru и попробуй ещё раз."
         ) from exc
-    finally:
-        await _close_client(client)
 
 
-async def _poll_device_token(device_code):
-    from yandex_music import ClientAsync
+def poll_yandex_device_token(device_code):
+    """Check whether the user approved the pending device authorization."""
+    from yandex_music import Client
 
-    client = ClientAsync()
+    client = Client()
     try:
-        token = await client.poll_device_token(device_code)
+        token = client.poll_device_token(device_code)
         if token is None:
             return None
         payload = {
@@ -72,24 +67,6 @@ async def _poll_device_token(device_code):
         raise TransferError(
             "Не удалось завершить вход в Яндекс Музыку. Код мог истечь или вход был отменён. Начни подключение заново."
         ) from exc
-    finally:
-        await _close_client(client)
-
-
-def request_yandex_device_code():
-    """Request a short-lived user code from Yandex."""
-    try:
-        return asyncio.run(_request_device_code())
-    except RuntimeError as exc:
-        raise TransferError("Не удалось запустить авторизацию Яндекс Музыки.") from exc
-
-
-def poll_yandex_device_token(device_code):
-    """Check whether the user approved the pending device authorization."""
-    try:
-        return asyncio.run(_poll_device_token(device_code))
-    except RuntimeError as exc:
-        raise TransferError("Не удалось проверить вход в Яндекс Музыку.") from exc
 
 
 
