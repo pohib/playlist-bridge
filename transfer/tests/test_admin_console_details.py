@@ -107,6 +107,50 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "Ожидают отправки")
 
 
+    def test_library_queue_metrics_report_oldest_queued_and_running_activity(self):
+        now = timezone.now()
+        oldest = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED,
+        )
+        newer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED,
+        )
+        LibraryTransfer.objects.filter(pk=oldest.pk).update(
+            created_at=now - timedelta(hours=2)
+        )
+        LibraryTransfer.objects.filter(pk=newer.pk).update(
+            created_at=now - timedelta(minutes=10)
+        )
+        running = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            heartbeat_at=now - timedelta(minutes=8),
+        )
+        self.grant("view_transferjob", TransferJob)
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("admin_console_jobs"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["oldest_library_queued"].pk, oldest.pk)
+        self.assertEqual(response.context["oldest_library_running"].pk, running.pk)
+        self.assertNotEqual(response.context["library_oldest_queued_age"], "—")
+        self.assertNotEqual(response.context["library_oldest_running_heartbeat_age"], "—")
+        self.assertContains(response, "Возраст старейшей очереди")
+        self.assertContains(response, "Возраст самого старого heartbeat")
+
     def test_jobs_attention_filter_limits_results_to_selected_diagnostic_state(self):
         now = timezone.now()
         stale_job = TransferJob.objects.create(

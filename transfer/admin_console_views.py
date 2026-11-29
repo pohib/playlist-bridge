@@ -54,6 +54,17 @@ _SENSITIVE_QUERY_PATTERN = re.compile(
 )
 
 
+def _format_admin_duration(total_seconds):
+    elapsed_seconds = max(0, int(total_seconds))
+    hours, remainder = divmod(elapsed_seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    if hours:
+        return f"{hours} ч {minutes:02d} мин"
+    if minutes:
+        return f"{minutes} мин {seconds:02d} сек"
+    return f"{seconds} сек"
+
+
 def _safe_parse_admin_date(value):
     """Parse untrusted date-filter input without turning malformed queries into HTTP 500s."""
     try:
@@ -1012,6 +1023,10 @@ def console_jobs(request):
     can_view_library_transfers = request.user.has_perm("transfer.view_libraryprofile")
     library_transfer_summary = None
     library_transfers = []
+    oldest_library_queued = None
+    oldest_library_running = None
+    library_oldest_queued_age = "—"
+    library_oldest_running_heartbeat_age = "—"
     library_status = ""
     library_attention = ""
     library_query = (request.GET.get("library_q") or "").strip()[:100]
@@ -1029,6 +1044,21 @@ def console_jobs(request):
         all_library_transfers = LibraryTransfer.objects.select_related(
             "profile", "source_playlist"
         )
+        oldest_library_queued = all_library_transfers.filter(
+            status=LibraryTransfer.Status.QUEUED
+        ).order_by("created_at").first()
+        oldest_library_running = all_library_transfers.filter(
+            status=LibraryTransfer.Status.RUNNING,
+            heartbeat_at__isnull=False,
+        ).order_by("heartbeat_at").first()
+        if oldest_library_queued:
+            library_oldest_queued_age = _format_admin_duration(
+                (now - oldest_library_queued.created_at).total_seconds()
+            )
+        if oldest_library_running:
+            library_oldest_running_heartbeat_age = _format_admin_duration(
+                (now - oldest_library_running.heartbeat_at).total_seconds()
+            )
         library_transfer_summary = all_library_transfers.aggregate(
             queued=Count("id", filter=Q(status=LibraryTransfer.Status.QUEUED)),
             running=Count("id", filter=Q(status=LibraryTransfer.Status.RUNNING)),
@@ -1110,18 +1140,8 @@ def console_jobs(request):
                 }
             ):
                 finished_at = library_transfer.heartbeat_at
-            elapsed_seconds = max(
-                0,
-                int(((finished_at or now) - library_transfer.created_at).total_seconds()),
-            )
-            hours, remainder = divmod(elapsed_seconds, 3600)
-            minutes, seconds = divmod(remainder, 60)
-            library_transfer.duration_display = (
-                f"{hours} ч {minutes:02d} мин"
-                if hours
-                else f"{minutes} мин {seconds:02d} сек"
-                if minutes
-                else f"{seconds} сек"
+            library_transfer.duration_display = _format_admin_duration(
+                ((finished_at or now) - library_transfer.created_at).total_seconds()
             )
     return render(request, "transfer/admin_console/jobs.html", {
         "page": page, "status": status, "query": query,
@@ -1135,6 +1155,10 @@ def console_jobs(request):
         "library_status": library_status,
         "library_attention": library_attention,
         "library_query": library_query,
+        "oldest_library_queued": oldest_library_queued,
+        "oldest_library_running": oldest_library_running,
+        "library_oldest_queued_age": library_oldest_queued_age,
+        "library_oldest_running_heartbeat_age": library_oldest_running_heartbeat_age,
     })
 
 
@@ -1240,15 +1264,8 @@ def console_library_transfer_detail(request, transfer_id):
             | Q(source_track__album__icontains=query)
         )
     page = Paginator(items, 50).get_page(request.GET.get("page"))
-    elapsed_seconds = max(0, int(((transfer.completed_at or now) - transfer.created_at).total_seconds()))
-    hours, remainder = divmod(elapsed_seconds, 3600)
-    minutes, seconds = divmod(remainder, 60)
-    duration_display = (
-        f"{hours} ч {minutes:02d} мин"
-        if hours
-        else f"{minutes} мин {seconds:02d} сек"
-        if minutes
-        else f"{seconds} сек"
+    duration_display = _format_admin_duration(
+        ((transfer.completed_at or now) - transfer.created_at).total_seconds()
     )
     return render(request, "transfer/admin_console/library_transfer_detail.html", {
         "transfer": transfer,

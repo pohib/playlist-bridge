@@ -28,6 +28,8 @@
     <article class="admin-stat stat-danger"><span>Ошибки</span><strong>{{ library_transfer_summary.failed }}</strong></article>
     <article class="admin-stat stat-warn"><span>Зависшие 5+ мин</span><strong>{{ library_transfer_summary.stale }}</strong></article>
     <article class="admin-stat"><span>Ошибки за 24 часа</span><strong>{{ library_transfer_summary.failed_24h }}</strong></article>
+    <article class="admin-stat"><span>Возраст старейшей очереди</span><strong>{{ library_oldest_queued_age }}</strong><small>{% if oldest_library_queued %}Создана {{ oldest_library_queued.created_at|date:"d.m.Y H:i" }}{% else %}Нет ожидающих задач{% endif %}</small></article>
+    <article class="admin-stat"><span>Возраст самого старого heartbeat</span><strong>{{ library_oldest_running_heartbeat_age }}</strong><small>{% if oldest_library_running %}Активность {{ oldest_library_running.heartbeat_at|date:"d.m.Y H:i" }}{% else %}Нет активных heartbeat{% endif %}</small></article>
   </div>
   <form class="admin-filter admin-library-transfer-filter" method="get">
     <input type="hidden" name="status" value="{{ status }}">
