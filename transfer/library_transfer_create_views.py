@@ -15,6 +15,7 @@ from .models import (
     LibraryPlaylist,
     LibraryTransfer,
     LibraryTransferEvent,
+    LibraryTransferItem,
     LibraryTransferOperation,
 )
 from .services.library_transfer_events import record_library_transfer_event
@@ -84,6 +85,10 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
             | Q(
                 status=LibraryTransfer.Status.FAILED,
                 operations__status=LibraryTransferOperation.Status.SUCCEEDED,
+            )
+            | Q(
+                operations__status=LibraryTransferOperation.Status.SUCCEEDED,
+                operations__item__status=LibraryTransferItem.Status.PENDING,
             )
         ).distinct().order_by("-created_at").first()
         if uncertain:
