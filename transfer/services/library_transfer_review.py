@@ -171,6 +171,7 @@ def select_transfer_candidate(
                 soundcloud_access=soundcloud_access,
                 yandex_music_access=yandex_music_access,
                 safe_candidate_url=safe_candidate_url,
+                operation=operation,
             )
         except Exception as exc:
             LibraryTransferOperation.objects.filter(pk=operation.pk).update(
