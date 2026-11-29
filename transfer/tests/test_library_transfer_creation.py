@@ -7,6 +7,7 @@ from transfer.models import (
     LibraryProfile,
     LibraryTrack,
     LibraryTransfer,
+    LibraryTransferOperation,
     LibraryTransferItem,
 )
 from transfer.services import TransferError
@@ -88,6 +89,87 @@ class LibraryTransferCreationServiceTests(TestCase):
             ["spotify:track:" + "A" * 22],
         )
 
+
+    def test_initial_spotify_publish_records_uncertain_remote_mutation(self):
+        client = Mock()
+        client.search.return_value = [{
+            "id": "A" * 22,
+            "uri": "spotify:track:" + "A" * 22,
+            "name": "Matched track",
+            "artists": [{"name": "Artist"}],
+            "duration_ms": 180000,
+            "external_urls": {"spotify": "https://open.spotify.com/track/" + "A" * 22},
+        }]
+        client.create_playlist.return_value = "B" * 22
+        client.add_items.side_effect = TransferError("provider timeout")
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="publishing",
+        )
+
+        with self.assertRaisesMessage(TransferError, "provider timeout"):
+            create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                tracks=[self.first],
+                client=client,
+                token="access-token",
+                safe_candidate_url=self.safe_url,
+                review=review,
+            )
+
+        operation = LibraryTransferOperation.objects.get(
+            transfer=review,
+            operation_key="initial-publish",
+        )
+        self.assertEqual(operation.operation_type, LibraryTransferOperation.Type.INITIAL_PUBLISH)
+        self.assertEqual(operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        client.create_playlist.assert_called_once()
+        client.add_items.assert_called_once()
+        self.assertEqual(review.items.count(), 0)
+
+    def test_successful_initial_publish_is_journaled(self):
+        client = Mock()
+        client.search.return_value = [{
+            "id": "A" * 22,
+            "uri": "spotify:track:" + "A" * 22,
+            "name": "Matched track",
+            "artists": [{"name": "Artist"}],
+            "duration_ms": 180000,
+            "external_urls": {"spotify": "https://open.spotify.com/track/" + "A" * 22},
+        }]
+        client.create_playlist.return_value = "B" * 22
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="publishing",
+        )
+
+        persisted, _matched, _unmatched = create_library_transfer(
+            playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            tracks=[self.first],
+            client=client,
+            token="access-token",
+            safe_candidate_url=self.safe_url,
+            review=review,
+        )
+
+        operation = LibraryTransferOperation.objects.get(
+            transfer=review,
+            operation_key="initial-publish",
+        )
+        self.assertEqual(persisted.status, LibraryTransfer.Status.COMPLETED)
+        self.assertEqual(operation.status, LibraryTransferOperation.Status.SUCCEEDED)
+        self.assertEqual(operation.result["target_playlist_id"], "B" * 22)
+
     def test_soundcloud_transfer_without_matches_does_not_create_remote_playlist(self):
         client = Mock()
         client.search_tracks.return_value = []
@@ -145,7 +227,7 @@ class LibraryTransferCreationServiceTests(TestCase):
         )
         client.add_track.assert_not_called()
 
-    def test_yandex_partial_batch_failure_deletes_incomplete_remote_playlist(self):
+    def test_yandex_partial_batch_failure_does_not_issue_unjournaled_delete(self):
         client = Mock()
         client.search_tracks.return_value = [{
             "id": "9001",
@@ -179,7 +261,7 @@ class LibraryTransferCreationServiceTests(TestCase):
                 safe_candidate_url=self.safe_url,
             )
 
-        client.delete_playlist.assert_called_once_with("123")
+        client.delete_playlist.assert_not_called()
         self.assertEqual(LibraryTransfer.objects.count(), 0)
         self.assertEqual(
             LibraryPlaylist.objects.filter(
