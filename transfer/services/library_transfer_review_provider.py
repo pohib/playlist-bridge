@@ -14,6 +14,7 @@ def apply_review_candidate_to_provider(
     soundcloud_access,
     yandex_music_access=None,
     safe_candidate_url,
+    operation=None,
 ):
     """Apply one validated candidate remotely and return target playlist metadata."""
     if review.target_provider == LibraryPlaylist.Provider.SPOTIFY:
@@ -26,6 +27,13 @@ def apply_review_candidate_to_provider(
         if not playlist_id:
             playlist_id = client.create_playlist(token, review.source_playlist.title)
             target_url = f"https://open.spotify.com/playlist/{playlist_id}"
+            if operation is not None:
+                operation.result = {
+                    "candidate_id": candidate_id,
+                    "playlist_id": str(playlist_id),
+                    "target_url": target_url,
+                }
+                operation.save(update_fields=["result", "updated_at"])
             client.add_items(token, playlist_id, [candidate["uri"]])
         else:
             insert_position = review.items.filter(
@@ -80,6 +88,13 @@ def apply_review_candidate_to_provider(
         if not playlist_id:
             created = client.create_playlist(review.source_playlist.title)
             playlist_id, target_url = str(created["id"]), created["url"]
+            if operation is not None:
+                operation.result = {
+                    "candidate_id": candidate_id,
+                    "playlist_id": playlist_id,
+                    "target_url": target_url,
+                }
+                operation.save(update_fields=["result", "updated_at"])
         insert_position = review.items.filter(
             status=LibraryTransferItem.Status.MATCHED, position__lt=item.position,
         ).count()
