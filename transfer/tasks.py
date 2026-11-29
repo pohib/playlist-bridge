@@ -7,11 +7,12 @@ from django.utils import timezone
 
 from .services import SpotifyClient, TransferError, execute_transfer
 from .services.credential_service import get_access_token
+from .services.library_transfer_events import record_library_transfer_event
 from .services.integration_event_recorder import (
     record_transfer_failure,
     sanitize_integration_message,
 )
-from .models import LibraryTransfer, TransferJob
+from .models import LibraryTransfer, LibraryTransferEvent, TransferJob
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +46,18 @@ def run_library_transfer(self, transfer_id):
     if claimed != 1:
         return
 
+    record_library_transfer_event(
+        transfer=transfer,
+        event_type=transfer.events.model.Type.STARTED,
+        from_status=LibraryTransfer.Status.QUEUED,
+        to_status=LibraryTransfer.Status.RUNNING,
+        stage="preparing",
+    )
+    last_recorded_stage = "preparing"
+
     def update_progress(stage, progress, detail=""):
-        LibraryTransfer.objects.filter(
+        nonlocal last_recorded_stage
+        updated = LibraryTransfer.objects.filter(
             pk=transfer.pk,
             status=LibraryTransfer.Status.RUNNING,
         ).update(
@@ -55,6 +66,15 @@ def run_library_transfer(self, transfer_id):
             progress=max(0, min(99, int(progress))),
             heartbeat_at=timezone.now(),
         )
+        if updated == 1 and stage != last_recorded_stage:
+            record_library_transfer_event(
+                transfer=transfer,
+                event_type=LibraryTransferEvent.Type.STAGE_CHANGED,
+                from_status=LibraryTransfer.Status.RUNNING,
+                to_status=LibraryTransfer.Status.RUNNING,
+                stage=stage,
+            )
+            last_recorded_stage = stage
         if detail:
             logger.info(
                 "Library transfer progress transfer_id=%s stage=%s progress=%s detail=%s",
@@ -98,6 +118,14 @@ def run_library_transfer(self, transfer_id):
             error=str(exc)[:500],
             heartbeat_at=timezone.now(),
         )
+        if updated == 1:
+            record_library_transfer_event(
+                transfer=transfer,
+                event_type=LibraryTransferEvent.Type.FAILED,
+                from_status=LibraryTransfer.Status.RUNNING,
+                to_status=LibraryTransfer.Status.FAILED,
+                stage="failed",
+            )
     except Exception:
         logger.exception("Library transfer %s failed unexpectedly", transfer_id)
         LibraryTransfer.objects.filter(
@@ -109,6 +137,14 @@ def run_library_transfer(self, transfer_id):
             error="Не удалось завершить перенос. Подробности сохранены в журнале сервера.",
             heartbeat_at=timezone.now(),
         )
+        if updated == 1:
+            record_library_transfer_event(
+                transfer=transfer,
+                event_type=LibraryTransferEvent.Type.FAILED,
+                from_status=LibraryTransfer.Status.RUNNING,
+                to_status=LibraryTransfer.Status.FAILED,
+                stage="failed",
+            )
 
 
 @shared_task(bind=True, max_retries=0)
