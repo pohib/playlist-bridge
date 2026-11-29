@@ -10,7 +10,6 @@ from transfer.services.soundcloud_client import SoundCloudClient
 from transfer.services.spotify_client import SpotifyClient
 from transfer.services.yandex_music_client import YandexMusicClient
 
-
 MAX_SYNC_TRANSFER_TRACKS = 100
 MAX_YANDEX_TRANSFER_TRACKS = 1000
 
