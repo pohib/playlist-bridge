@@ -6,6 +6,7 @@ from .library import (
     LibraryProfile,
     LibraryTrack,
     LibraryTransfer,
+    LibraryTransferEvent,
     LibraryTransferItem,
 )
 
@@ -15,6 +16,7 @@ __all__ = [
     "LibraryProfile",
     "LibraryTrack",
     "LibraryTransfer",
+    "LibraryTransferEvent",
     "LibraryTransferItem",
     "OAuthCredential",
     "ProviderIntegrationEvent",
