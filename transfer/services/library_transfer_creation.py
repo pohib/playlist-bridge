@@ -22,6 +22,8 @@ def create_library_transfer(
     client,
     token,
     safe_candidate_url,
+    review=None,
+    progress_callback=None,
 ):
     """Match source tracks, create the provider playlist and persist review state.
 
@@ -30,13 +32,25 @@ def create_library_transfer(
     are then written together in one transaction.
     """
     tracks = list(tracks)
+
+    def report(stage, progress, detail=""):
+        if progress_callback:
+            progress_callback(stage, progress, detail)
+
+    def matching_progress(done, total):
+        progress = 10 + round(done * 65 / max(total, 1))
+        report("matching", progress, f"Проверено {done} из {total} треков")
+
+    report("matching", 8, "Подготавливаем поиск совпадений")
     if target_provider == LibraryPlaylist.Provider.SPOTIFY:
         matched, unmatched = match_spotify_tracks(
             tracks,
             client=client,
             token=token,
             safe_candidate_url=safe_candidate_url,
+            progress_callback=matching_progress,
         )
+        report("publishing", 80, "Совпадения найдены, готовим целевой плейлист")
         target_ids = [
             matched[track.pk]["uri"]
             for track in tracks
@@ -54,7 +68,9 @@ def create_library_transfer(
             client=client,
             token=token,
             safe_candidate_url=safe_candidate_url,
+            progress_callback=matching_progress,
         )
+        report("publishing", 80, "Совпадения найдены, готовим целевой плейлист")
         target_ids = [
             matched[track.pk]["id"]
             for track in tracks
@@ -73,7 +89,9 @@ def create_library_transfer(
     elif target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
         matched, unmatched = match_yandex_music_tracks(
             tracks, client=client, safe_candidate_url=safe_candidate_url,
+            progress_callback=matching_progress,
         )
+        report("publishing", 80, "Совпадения найдены, готовим целевой плейлист")
         target_id = target_url = ""
         target_ids = [matched[track.pk] for track in tracks if track.pk in matched]
         if target_ids:
@@ -109,6 +127,7 @@ def create_library_transfer(
         unmatched=unmatched,
         target_id=target_id,
         target_url=target_url,
+        review=review,
     )
     logger.info(
         "Library transfer created transfer_id=%s profile_id=%s total=%s matched=%s pending=%s",
