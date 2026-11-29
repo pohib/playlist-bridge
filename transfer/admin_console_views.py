@@ -27,7 +27,6 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from .services.common import TransferError
 from .models import (
     AdminAuditEvent,
     LibraryPlaylist,
@@ -42,6 +41,7 @@ from .models import (
     UserIPBan,
     UserSecurityEvent,
 )
+from .services.common import TransferError
 
 logger = logging.getLogger(__name__)
 
