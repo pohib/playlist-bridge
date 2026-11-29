@@ -15,6 +15,7 @@ from transfer.models import (
     LibraryTransfer,
     LibraryTransferEvent,
     LibraryTransferItem,
+    LibraryTransferOperation,
     ProviderIntegrationEvent,
     TransferJob,
 )
@@ -445,6 +446,43 @@ class AdminConsoleDetailTests(TestCase):
             event.save()
         with self.assertRaisesMessage(ValidationError, "Историю переноса нельзя удалять вручную."):
             event.delete()
+
+
+    def test_library_transfer_detail_shows_operation_state_without_result_payload(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        item = LibraryTransferItem.objects.create(
+            transfer=transfer,
+            source_track=self.playlist.tracks.get(),
+            position=0,
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            item=item,
+            operation_key=f"manual-match:{item.pk}",
+            operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={"access_token": "must-not-be-rendered", "playlist_id": "private-provider-id"},
+            error_message="Провайдер мог применить изменение; требуется сверка.",
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Операции у провайдера")
+        self.assertContains(response, "Ручное добавление трека")
+        self.assertContains(response, "Требует сверки")
+        self.assertNotContains(response, "must-not-be-rendered")
+        self.assertNotContains(response, "private-provider-id")
 
     def test_library_transfer_detail_reports_age_of_running_activity(self):
         transfer = LibraryTransfer.objects.create(
