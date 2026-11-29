@@ -584,7 +584,7 @@ def console_user_detail(request, user_id):
 @require_POST
 @transaction.atomic
 def console_toggle_user(request, user_id):
-    target = get_object_or_404(get_user_model(), pk=user_id)
+    target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя менять состояние собственной или superuser-учётной записи.")
     target.is_active = not target.is_active
@@ -611,7 +611,7 @@ def console_toggle_user(request, user_id):
 @require_POST
 @transaction.atomic
 def console_create_account_ban(request, user_id):
-    target = get_object_or_404(get_user_model(), pk=user_id)
+    target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя блокировать собственную или superuser-учётную запись.")
     reason = (request.POST.get("reason") or "").strip()[:240]
@@ -640,10 +640,10 @@ def console_create_account_ban(request, user_id):
 @require_POST
 @transaction.atomic
 def console_revoke_account_ban(request, user_id, ban_id):
-    target = get_object_or_404(get_user_model(), pk=user_id)
+    target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя изменять собственную или superuser-учётную запись.")
-    ban = get_object_or_404(UserAccountBan, pk=ban_id, user=target, revoked_at__isnull=True)
+    ban = get_object_or_404(UserAccountBan.objects.select_for_update(), pk=ban_id, user=target, revoked_at__isnull=True)
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
     AdminAuditEvent.objects.create(actor=request.user, action="user.account_ban_revoked", target_type=get_user_model()._meta.label, target_id=str(target.pk), metadata={"ban_id": str(ban.pk)})
@@ -656,7 +656,7 @@ def console_revoke_account_ban(request, user_id, ban_id):
 def console_ban_ip(request, user_id):
     if not request.user.is_superuser:
         raise PermissionDenied
-    target = get_object_or_404(get_user_model(), pk=user_id)
+    target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     try:
         address = str(ipaddress.ip_address((request.POST.get("ip_address") or "").strip()))
     except ValueError:
@@ -689,8 +689,8 @@ def console_ban_ip(request, user_id):
 def console_revoke_ip_ban(request, user_id, ban_id):
     if not request.user.is_superuser:
         raise PermissionDenied
-    target = get_object_or_404(get_user_model(), pk=user_id)
-    ban = get_object_or_404(UserIPBan, pk=ban_id, revoked_at__isnull=True)
+    target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
+    ban = get_object_or_404(UserIPBan.objects.select_for_update(), pk=ban_id, revoked_at__isnull=True)
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
     AdminAuditEvent.objects.create(actor=request.user, action="security.ip_ban_revoked", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"ip_address": str(ban.ip_address), "user_id": target.pk})
@@ -795,7 +795,7 @@ def console_create_ip_ban(request):
 def console_revoke_ip_ban_global(request, ban_id):
     if not request.user.is_superuser:
         raise PermissionDenied
-    ban = get_object_or_404(UserIPBan, pk=ban_id, revoked_at__isnull=True)
+    ban = get_object_or_404(UserIPBan.objects.select_for_update(), pk=ban_id, revoked_at__isnull=True)
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
     AdminAuditEvent.objects.create(

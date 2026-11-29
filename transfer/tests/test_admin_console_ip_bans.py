@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -93,6 +95,40 @@ class AdminConsoleIPBanRegistryTests(TestCase):
         self.assertTrue(AdminAuditEvent.objects.filter(
             actor=self.root, action="security.ip_ban_revoked", target_id=str(ban.pk)
         ).exists())
+
+    def test_ip_ban_creation_rolls_back_when_audit_write_fails(self):
+        self.client.force_login(self.root)
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=RuntimeError("audit storage unavailable"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.post(reverse("admin_console_create_ip_ban"), {
+                "ip_address": "203.0.113.201",
+                "reason": "Проверка отката",
+            })
+        self.assertFalse(UserIPBan.objects.filter(ip_address="203.0.113.201").exists())
+
+    def test_ip_ban_revocation_rolls_back_when_audit_write_fails(self):
+        ban = UserIPBan.objects.create(
+            ip_address="203.0.113.202", reason="Проверка отката", created_by=self.root
+        )
+        self.client.force_login(self.root)
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=RuntimeError("audit storage unavailable"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.post(
+                reverse("admin_console_revoke_ip_ban_global", args=[ban.pk])
+            )
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertIsNone(ban.revoked_by)
 
     def test_staff_cannot_create_or_revoke_ip_bans(self):
         ban = UserIPBan.objects.create(
