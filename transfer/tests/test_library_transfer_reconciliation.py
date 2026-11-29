@@ -254,7 +254,7 @@ class LibraryTransferReconciliationTests(TestCase):
                 "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
                 side_effect=TransferError("provider unavailable"),
             ),
-            self.assertRaisesRegex(TransferError, "не удалось получить полный"),
+            self.assertRaisesRegex(TransferError, "Не удалось получить полный"),
         ):
             reconcile_uncertain_manual_match(self.operation.pk)
 
@@ -279,7 +279,7 @@ class LibraryTransferReconciliationTests(TestCase):
                 "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
                 side_effect=change_status_then_return_snapshot,
             ),
-            self.assertRaisesRegex(TransferError, "статус операции изменился"),
+            self.assertRaisesRegex(TransferError, "Статус операции изменился"),
         ):
             reconcile_uncertain_manual_match(self.operation.pk)
 

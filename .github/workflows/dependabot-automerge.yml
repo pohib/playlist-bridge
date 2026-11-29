@@ -31,4 +31,10 @@ jobs:
             echo "No open Dependabot PR found for $HEAD_BRANCH."
             exit 0
           fi
-          gh pr merge "$pr_number" --squash
+          merge_result=$(gh api --method PUT "repos/$REPOSITORY/pulls/$pr_number/merge" -f merge_method=squash)
+          if [[ "$(jq -r '.merged // false' <<< "$merge_result")" != "true" ]]; then
+            echo "Dependabot PR #$pr_number was not merged."
+            jq -r '.message // "GitHub did not confirm the merge."' <<< "$merge_result"
+            exit 1
+          fi
+          echo "Merged Dependabot PR #$pr_number."
