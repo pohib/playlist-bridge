@@ -12,6 +12,7 @@ from transfer.models import (
     LibraryProfile,
     LibraryTrack,
     LibraryTransfer,
+    LibraryTransferEvent,
     LibraryTransferItem,
 )
 
@@ -74,6 +75,10 @@ class LibraryTransferLauncherTests(TestCase):
         self.assertEqual(review.status, LibraryTransfer.Status.QUEUED)
         self.assertEqual(review.stage, "queued")
         self.assertEqual(review.total, 1)
+        self.assertEqual(
+            list(review.events.values_list("event_type", flat=True)),
+            [LibraryTransferEvent.Type.QUEUED],
+        )
         enqueue.assert_called_once_with(str(review.pk))
 
     def test_library_launcher_rejects_malformed_playlist_id(self):
