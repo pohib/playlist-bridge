@@ -130,6 +130,10 @@ def _resource_value(resource, name, default=None):
 def list_yandex_music_playlists(profile, client):
     """Return safe, display-ready metadata for playlists owned by the connected account."""
     playlists = []
+    imported_urls = set(LibraryPlaylist.objects.filter(
+        profile=profile,
+        provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+    ).values_list("external_url", flat=True))
     for resource in client.my_playlists() or []:
         kind = _resource_value(resource, "kind")
         if kind is None:
@@ -161,11 +165,7 @@ def list_yandex_music_playlists(profile, client):
             "title": str(_resource_value(resource, "title", "") or "Без названия")[:120],
             "track_count": track_count,
             "source_url": source_url,
-            "already_imported": LibraryPlaylist.objects.filter(
-                profile=profile,
-                provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
-                external_url=source_url,
-            ).exists(),
+            "already_imported": source_url in imported_urls,
         })
     return playlists
 
