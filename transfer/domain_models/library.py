@@ -84,8 +84,11 @@ class LibraryTrack(models.Model):
 
 class LibraryTransfer(models.Model):
     class Status(models.TextChoices):
+        QUEUED = "queued", "В очереди"
+        RUNNING = "running", "Выполняется"
         REVIEW = "review", "Требует проверки"
         COMPLETED = "completed", "Завершён"
+        FAILED = "failed", "Ошибка"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     profile = models.ForeignKey(LibraryProfile, on_delete=models.CASCADE, related_name="transfers")
@@ -100,7 +103,11 @@ class LibraryTransfer(models.Model):
     )
     provider_playlist_id = models.CharField(max_length=128)
     target_url = models.URLField(max_length=2048, blank=True)
-    status = models.CharField(max_length=16, choices=Status.choices, default=Status.REVIEW)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.REVIEW, db_index=True)
+    stage = models.CharField(max_length=24, default="review")
+    progress = models.PositiveSmallIntegerField(default=0)
+    error = models.CharField(max_length=500, blank=True)
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
     total = models.PositiveIntegerField(default=0)
     matched = models.PositiveIntegerField(default=0)
     skipped = models.PositiveIntegerField(default=0)
