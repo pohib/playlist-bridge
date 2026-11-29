@@ -106,15 +106,34 @@ def import_yandex_music_track(profile, client, source_url, *, playlist=None):
     return playlist
 
 
-def import_yandex_music_library(profile, client, *, limit=30):
+def _resource_value(resource, name, default=None):
+    if isinstance(resource, dict):
+        return resource.get(name, default)
+    return getattr(resource, name, default)
+
+
+def import_yandex_music_library(profile, client):
+    """Import every available account playlist once, without an arbitrary cap."""
     imported = track_count = 0
-    for resource in client.my_playlists()[:limit]:
-        kind = getattr(resource, "kind", None)
+    for resource in client.my_playlists() or []:
+        kind = _resource_value(resource, "kind")
         if kind is None:
             continue
-        tracks = client.playlist_tracks(resource)
-        owner = getattr(getattr(resource, "owner", None), "uid", client.account_uid)
+        owner_data = _resource_value(resource, "owner", {}) or {}
+        owner = _resource_value(owner_data, "uid", client.account_uid)
+        if owner is None:
+            owner = client.account_uid
         source_url = f"https://music.yandex.ru/users/{owner}/playlists/{kind}"
+        if LibraryPlaylist.objects.filter(
+            profile=profile,
+            provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            external_url=source_url,
+        ).exists():
+            continue
+
+        tracks = client.playlist_tracks(resource)
+        if not tracks:
+            continue
         _playlist, count = save_yandex_music_playlist(profile, resource, tracks, source_url)
         imported += 1
         track_count += count

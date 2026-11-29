@@ -6,6 +6,7 @@ from django.test import SimpleTestCase, TestCase
 from transfer.models import LibraryPlaylist, LibraryProfile
 from transfer.services.common import TransferError
 from transfer.services.library_import_yandex_music import (
+    import_yandex_music_library,
     import_yandex_music_playlist,
     import_yandex_music_track,
     save_yandex_music_playlist,
@@ -103,6 +104,58 @@ class YandexMusicImportTests(TestCase):
         client.get_playlist.assert_called_once_with("demo", "3")
         self.assertEqual(count, 1)
         self.assertEqual(playlist.title, "Imported")
+
+    def test_imports_all_account_playlists_without_a_thirty_playlist_cap(self):
+        resources = [
+            SimpleNamespace(kind=index, owner=SimpleNamespace(uid="demo"), title=f"List {index}")
+            for index in range(1, 33)
+        ]
+        client = Mock()
+        client.account_uid = "demo"
+        client.my_playlists.return_value = resources
+        client.playlist_tracks.return_value = [{
+            "id": "1", "album_id": "2", "title": "Track", "artists": ["Artist"],
+        }]
+
+        imported, track_count = import_yandex_music_library(self.profile, client)
+
+        self.assertEqual(imported, 32)
+        self.assertEqual(track_count, 32)
+        self.assertEqual(self.profile.playlists.filter(
+            provider=LibraryPlaylist.Provider.YANDEX_MUSIC
+        ).count(), 32)
+
+    def test_account_library_import_does_not_duplicate_existing_playlists(self):
+        existing_url = "https://music.yandex.ru/users/demo/playlists/1"
+        LibraryPlaylist.objects.create(
+            profile=self.profile,
+            title="Already imported",
+            provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            external_url=existing_url,
+        )
+        resource = {"kind": 1, "owner": {"uid": "demo"}, "title": "Already imported"}
+        client = Mock()
+        client.account_uid = "demo"
+        client.my_playlists.return_value = [resource]
+
+        imported, track_count = import_yandex_music_library(self.profile, client)
+
+        self.assertEqual((imported, track_count), (0, 0))
+        client.playlist_tracks.assert_not_called()
+        self.assertEqual(self.profile.playlists.count(), 1)
+
+    def test_account_library_import_skips_empty_playlists(self):
+        resource = SimpleNamespace(kind=1, owner=SimpleNamespace(uid="demo"), title="Empty")
+        client = Mock()
+        client.account_uid = "demo"
+        client.my_playlists.return_value = [resource]
+        client.playlist_tracks.return_value = []
+
+        imported, track_count = import_yandex_music_library(self.profile, client)
+
+        self.assertEqual((imported, track_count), (0, 0))
+        self.assertFalse(self.profile.playlists.exists())
+
 
 
 class YandexMusicTransferTests(SimpleTestCase):

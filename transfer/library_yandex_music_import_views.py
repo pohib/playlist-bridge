@@ -152,5 +152,14 @@ def import_yandex_music_library(request):
     except TransferError as exc:
         messages.error(request, str(exc))
         return redirect("library")
-    messages.success(request, f"Яндекс Музыка: импортировано плейлистов {imported}, композиций {track_count}.")
+    if imported:
+        messages.success(
+            request,
+            f"Яндекс Музыка: добавлено плейлистов {imported}, композиций {track_count}.",
+        )
+    else:
+        messages.info(
+            request,
+            "Новых плейлистов не найдено: возможно, они уже импортированы или в аккаунте нет доступных композиций.",
+        )
     return redirect("library")
