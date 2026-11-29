@@ -82,18 +82,8 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
                 LibraryTransferOperation.Status.IN_PROGRESS,
                 LibraryTransferOperation.Status.UNCERTAIN,
             ])
-            | Q(
-                status=LibraryTransfer.Status.FAILED,
-                operations__status=LibraryTransferOperation.Status.SUCCEEDED,
-            )
-            | Q(
-                operations__status=LibraryTransferOperation.Status.SUCCEEDED,
-                operations__item__status=LibraryTransferItem.Status.PENDING,
-            )
-            | Q(
-                operations__operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
-                operations__status=LibraryTransferOperation.Status.SUCCEEDED,
-            )
+            | Q(operations__status=LibraryTransferOperation.Status.SUCCEEDED)
+            | Q(status=LibraryTransfer.Status.REVIEW)
         ).distinct().order_by("-created_at").first()
         if uncertain:
             messages.error(
