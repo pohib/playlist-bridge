@@ -12,6 +12,7 @@ from transfer.models import (
     LibraryProfile,
     LibraryTrack,
     LibraryTransfer,
+    LibraryTransferEvent,
     LibraryTransferItem,
     ProviderIntegrationEvent,
     TransferJob,
@@ -389,6 +390,37 @@ class AdminConsoleDetailTests(TestCase):
         self.assertNotContains(response, "Private candidate")
         self.assertNotContains(response, "candidate-secret-value")
         self.assertNotContains(response, "private-target-track-id")
+        self.assertNotContains(response, "private-provider-playlist")
+        self.assertNotContains(response, "private-session-fingerprint")
+
+    def test_library_transfer_detail_shows_safe_event_timeline(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="private-provider-playlist",
+            status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+        )
+        LibraryTransferEvent.objects.create(
+            transfer=transfer,
+            event_type=LibraryTransferEvent.Type.FAILED,
+            from_status=LibraryTransfer.Status.RUNNING,
+            to_status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "События переноса")
+        self.assertContains(response, "Ошибка переноса")
+        self.assertContains(response, "Ошибка")
+        self.assertEqual(response.context["transfer_event_count"], 1)
         self.assertNotContains(response, "private-provider-playlist")
         self.assertNotContains(response, "private-session-fingerprint")
 
