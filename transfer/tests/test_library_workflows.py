@@ -473,7 +473,7 @@ class TransferReviewStateMachineTests(TestCase):
         self.assertEqual(self.second_item.status, LibraryTransferItem.Status.PENDING)
         self.assertEqual(self.review.matched, 0)
 
-    def test_select_candidate_updates_provider_playlist_and_local_mirror(self):
+    def test_select_candidate_updates_provider_playlist_without_local_mirror(self):
         provider = Mock()
         provider.create_playlist.return_value = "spotify-playlist-id"
 
@@ -500,8 +500,9 @@ class TransferReviewStateMachineTests(TestCase):
         self.assertEqual(self.first_item.target_external_id, "spotify-first")
         self.assertEqual(self.review.matched, 1)
         self.assertEqual(self.review.provider_playlist_id, "spotify-playlist-id")
-        self.assertEqual(self.target.external_url, "https://open.spotify.com/playlist/spotify-playlist-id")
-        self.assertEqual(self.target.tracks.get().external_id, "spotify-first")
+        self.assertEqual(self.target.external_url, "")
+        self.assertFalse(self.target.tracks.exists())
+        self.assertEqual(self.review.target_url, "https://open.spotify.com/playlist/spotify-playlist-id")
 
     def test_provider_failure_does_not_advance_review_state(self):
         provider = Mock()
