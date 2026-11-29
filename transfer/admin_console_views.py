@@ -33,7 +33,6 @@ from .models import (
     LibraryProfile,
     LibraryTransfer,
     LibraryTransferItem,
-    LibraryTransferOperation,
     ProviderIntegrationEvent,
     TransferJob,
     UserAccountBan,
