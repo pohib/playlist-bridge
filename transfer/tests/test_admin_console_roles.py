@@ -1,6 +1,9 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
+from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -25,6 +28,8 @@ class AdminConsoleRoleManagementTests(TestCase):
         self.operator.user_permissions.add(
             Permission.objects.get(content_type=group_type, codename="view_group"),
             Permission.objects.get(content_type=group_type, codename="change_group"),
+            Permission.objects.get(content_type=group_type, codename="add_group"),
+            Permission.objects.get(content_type=group_type, codename="delete_group"),
             Permission.objects.get(content_type=user_type, codename="view_user"),
             Permission.objects.get(content_type=user_type, codename="change_user"),
         )
@@ -183,6 +188,99 @@ class AdminConsoleRoleManagementTests(TestCase):
                 "permissions": [f"{self.safe_permission.content_type.app_label}.{self.safe_permission.codename}"],
             },
         )
+
+
+    def test_role_creation_requires_csrf(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.operator)
+        response = csrf_client.post(
+            reverse("admin_console_create_group"),
+            {"name": "CSRF роль", "permissions": [str(self.safe_permission.pk)]},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Group.objects.filter(name="CSRF роль").exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(action="role.created").exists())
+
+    def test_role_update_requires_csrf(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.operator)
+        response = csrf_client.post(
+            reverse("admin_console_update_group", args=[self.safe_group.pk]),
+            {"name": "Изменённая роль", "permissions": []},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.safe_group.refresh_from_db()
+        self.assertEqual(self.safe_group.name, "Операторы")
+        self.assertTrue(self.safe_group.permissions.filter(pk=self.safe_permission.pk).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(action="role.updated").exists())
+
+    def test_role_deletion_requires_csrf(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.operator)
+        response = csrf_client.post(
+            reverse("admin_console_delete_group", args=[self.safe_group.pk])
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Group.objects.filter(pk=self.safe_group.pk).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(action="role.deleted").exists())
+
+    def test_role_creation_rolls_back_when_audit_write_fails(self):
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(
+                reverse("admin_console_create_group"),
+                {"name": "Не сохранится", "permissions": [str(self.safe_permission.pk)]},
+            )
+        self.assertFalse(Group.objects.filter(name="Не сохранится").exists())
+
+    def test_role_update_rolls_back_when_audit_write_fails(self):
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(
+                reverse("admin_console_update_group", args=[self.safe_group.pk]),
+                {"name": "Не применится", "permissions": []},
+            )
+        self.safe_group.refresh_from_db()
+        self.assertEqual(self.safe_group.name, "Операторы")
+        self.assertTrue(self.safe_group.permissions.filter(pk=self.safe_permission.pk).exists())
+
+    def test_role_deletion_rolls_back_when_audit_write_fails(self):
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(
+                reverse("admin_console_delete_group", args=[self.safe_group.pk])
+            )
+        self.assertTrue(Group.objects.filter(pk=self.safe_group.pk).exists())
+
+    def test_group_assignment_rolls_back_when_audit_write_fails(self):
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(
+                reverse("admin_console_update_user_groups", args=[self.target.pk]),
+                {"groups": [str(self.safe_group.pk)]},
+            )
+        self.target.refresh_from_db()
+        self.assertFalse(self.target.groups.exists())
 
     def test_role_deletion_audit_preserves_permission_snapshot(self):
         root = self.user_model.objects.create_superuser(
