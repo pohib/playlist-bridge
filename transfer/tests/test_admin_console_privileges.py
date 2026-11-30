@@ -261,3 +261,45 @@ class AdminConsolePrivilegeTests(TestCase):
         other.refresh_from_db()
         self.assertTrue(other.is_staff)
         self.assertTrue(other.is_superuser)
+
+    def test_invalid_privilege_choice_is_audited(self):
+        response = self.client.post(
+            reverse("admin_console_update_privilege", args=[self.staff.pk]),
+            {
+                "privilege": "permissions",
+                "enabled": "true",
+                "password": "root-password",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.staff.refresh_from_db()
+        self.assertFalse(self.staff.is_staff)
+        self.assertFalse(self.staff.is_superuser)
+        event = AdminAuditEvent.objects.get(action="privilege.change_rejected")
+        self.assertEqual(event.metadata["reason"], "invalid_privilege")
+        self.assertEqual(event.metadata["privilege"], "unknown")
+        self.assertNotIn("root-password", str(event.metadata))
+
+    def test_cannot_remove_staff_flag_from_superuser_and_audits_rejection(self):
+        other = self.user_model.objects.create_superuser(
+            username="staff-required-root",
+            email="staff-required@example.test",
+            password="other-password",
+        )
+        response = self.client.post(
+            reverse("admin_console_update_privilege", args=[other.pk]),
+            {
+                "privilege": "staff",
+                "enabled": "false",
+                "password": "root-password",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        other.refresh_from_db()
+        self.assertTrue(other.is_staff)
+        self.assertTrue(other.is_superuser)
+        event = AdminAuditEvent.objects.get(
+            action="privilege.change_rejected",
+            target_id=str(other.pk),
+        )
+        self.assertEqual(event.metadata["reason"], "superuser_requires_staff")
