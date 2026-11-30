@@ -41,6 +41,12 @@ def run_library_transfer_inline(transfer_id):
     return run_library_transfer.apply(args=[transfer_id], throw=True)
 
 
+def dispatch_library_transfer_inline(transfer_id):
+    """Dispatch synchronously in legacy end-to-end tests."""
+    run_library_transfer_inline(transfer_id)
+    return True
+
+
 class InputValidationTests(TestCase):
     def test_vk_playlist_url_parsed(self):
         self.assertEqual(
@@ -847,7 +853,7 @@ class SoundCloudIntegrationTests(TestCase):
 
 
 class UnifiedLibraryTransferTests(TestCase):
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay", side_effect=run_library_transfer_inline)
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", side_effect=dispatch_library_transfer_inline)
     @patch("transfer.services.library_transfer_workflow.get_access_token", return_value=("sc-token", {}))
     @patch("transfer.services.library_transfer_workflow.SoundCloudClient")
     def test_unmatched_track_can_be_searched_and_added_manually(self, soundcloud_class, _token, _enqueue):
@@ -948,7 +954,7 @@ class UnifiedLibraryTransferTests(TestCase):
         client.update_playlist_tracks.assert_not_called()
 
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay", side_effect=run_library_transfer_inline)
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", side_effect=dispatch_library_transfer_inline)
     @patch("transfer.services.library_transfer_workflow.get_access_token", return_value=("sc-token", {}))
     @patch("transfer.services.library_transfer_workflow.SoundCloudClient")
     def test_transfer_library_playlist_to_soundcloud(self, soundcloud_class, _token, _enqueue):
