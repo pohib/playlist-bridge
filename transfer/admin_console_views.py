@@ -1436,6 +1436,14 @@ def console_library_transfer_detail(request, transfer_id):
         stage = result.get("stage", "")
         operation.stage_display = operation_stage_labels.get(stage, stage or "Этап не зафиксирован")
         if operation.status == LibraryTransferOperation.Status.UNCERTAIN:
+            operation.recovery_mode_label = "Требуется сверка · автоматический повтор заблокирован"
+            operation.recovery_block_reason = (
+                "Внешний запрос мог завершиться на стороне провайдера. Контрольный ID "
+                "позволяет найти объект, но сам по себе не подтверждает полноту изменения."
+                if checkpoint else
+                "Нет сохранённого контрольного ID. Нельзя надёжно определить созданный объект "
+                "только по локальным данным."
+            )
             operation.recovery_guidance = (
                 "Сверьте состав целевого плейлиста у провайдера. "
                 "Не запускайте повторную публикацию или добавление трека."
@@ -1444,13 +1452,33 @@ def console_library_transfer_detail(request, transfer_id):
                 "Без подтверждения результата повторный запуск запрещён."
             )
         elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS and operation.is_stale:
+            operation.recovery_mode_label = "Требуется диагностика worker · повтор заблокирован"
+            operation.recovery_block_reason = (
+                "Истёк интервал активности, но это не доказывает остановку worker: "
+                "внешний запрос может ещё выполняться или ожидать ответа."
+            )
             operation.recovery_guidance = (
                 "Проверьте состояние worker и журнал интеграций. "
                 "Сначала установите, завершился ли внешний запрос."
             )
         elif operation.status == LibraryTransferOperation.Status.IN_PROGRESS:
+            operation.recovery_mode_label = "Выполняется · вмешательство не требуется"
+            operation.recovery_block_reason = "Операция обновлялась недавно; дождитесь результата."
             operation.recovery_guidance = "Операция ещё выполняется. Дождитесь обновления статуса."
+        elif operation.status == LibraryTransferOperation.Status.FAILED:
+            operation.recovery_mode_label = "Завершилась ошибкой · автоматический повтор запрещён"
+            operation.recovery_block_reason = (
+                "Повтор внешнего вызова может создать дубликат. Сначала требуется "
+                "сверить фактическое состояние у провайдера и определить безопасный следующий шаг."
+            )
+            operation.recovery_guidance = "Изучите ошибку и историю интеграций; не повторяйте внешний вызов вслепую."
+        elif operation.status == LibraryTransferOperation.Status.SUCCEEDED:
+            operation.recovery_mode_label = "Подтверждена · восстановление не требуется"
+            operation.recovery_block_reason = "Операция отмечена как успешно завершённая."
+            operation.recovery_guidance = ""
         else:
+            operation.recovery_mode_label = "Состояние не классифицировано"
+            operation.recovery_block_reason = "Проверьте журнал операции перед любыми действиями."
             operation.recovery_guidance = ""
         operation.related_track_title = (
             operation.item.source_track.title
