@@ -111,6 +111,11 @@ class AdminConsolePrivilegeTests(TestCase):
         self.assertFalse(target.is_staff)
         self.assertFalse(target.is_superuser)
         self.assertFalse(AdminAuditEvent.objects.filter(action="privilege.updated").exists())
+        rejected = AdminAuditEvent.objects.get(action="privilege.change_rejected")
+        self.assertEqual(rejected.actor, self.staff)
+        self.assertEqual(rejected.target_id, str(target.pk))
+        self.assertEqual(rejected.metadata["reason"], "actor_not_superuser")
+        self.assertNotIn("root-password", str(rejected.metadata))
 
     def test_privilege_update_rejects_get_requests(self):
         response = self.client.get(
@@ -197,7 +202,7 @@ class AdminConsolePrivilegeTests(TestCase):
         self.assertTrue(self.staff.is_superuser)
         self.assertTrue(self.staff.is_staff)
 
-    def test_invalid_password_and_missing_phrase_do_not_change_privileges(self):
+    def test_invalid_password_and_missing_phrase_are_audited_without_credentials(self):
         url = reverse("admin_console_update_privilege", args=[self.staff.pk])
         for payload in (
             {"privilege": "staff", "enabled": "true", "password": "wrong"},
@@ -206,6 +211,17 @@ class AdminConsolePrivilegeTests(TestCase):
             self.client.post(url, payload)
             self.staff.refresh_from_db()
             self.assertFalse(self.staff.is_superuser)
+        rejected = list(
+            AdminAuditEvent.objects.filter(action="privilege.change_rejected")
+            .order_by("created_at")
+        )
+        self.assertEqual(
+            [event.metadata["reason"] for event in rejected],
+            ["password_confirmation_failed", "explicit_confirmation_missing"],
+        )
+        self.assertNotIn("wrong", str([event.metadata for event in rejected]))
+        self.assertNotIn("root-password", str([event.metadata for event in rejected]))
+        self.assertFalse(AdminAuditEvent.objects.filter(action="privilege.updated").exists())
 
     def test_cannot_change_own_privileges_and_another_superuser_can_be_demoted_safely(self):
         own_url = reverse("admin_console_update_privilege", args=[self.root.pk])
@@ -215,6 +231,11 @@ class AdminConsolePrivilegeTests(TestCase):
         })
         self.root.refresh_from_db()
         self.assertTrue(self.root.is_superuser)
+        self.assertTrue(AdminAuditEvent.objects.filter(
+            action="privilege.change_rejected",
+            target_id=str(self.root.pk),
+            metadata__reason="self_modification",
+        ).exists())
 
         other = self.user_model.objects.create_superuser(
             username="other-root", email="other@example.test", password="other-password"

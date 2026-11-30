@@ -2264,26 +2264,58 @@ def console_privileges(request):
     })
 
 
+def _record_privilege_rejection(request, user_model, user_id, privilege, enabled, reason):
+    """Record denied privilege changes without ever persisting submitted credentials."""
+    safe_privilege = privilege if privilege in {"staff", "superuser"} else "unknown"
+    return _record_admin_audit(
+        request,
+        actor=request.user,
+        action="privilege.change_rejected",
+        target_type=user_model._meta.label,
+        target_id=str(user_id),
+        metadata={
+            "reason": reason,
+            "privilege": safe_privilege,
+            "enabled": enabled,
+        },
+    )
+
+
 @_staff
 @require_POST
 def console_update_privilege(request, user_id):
-    if not request.user.is_superuser:
-        raise PermissionDenied
     user_model = get_user_model()
     privilege = (request.POST.get("privilege") or "").strip()
     enabled = request.POST.get("enabled") == "true"
     confirmation = (request.POST.get("confirmation") or "").strip()
     password = request.POST.get("password") or ""
+    if not request.user.is_superuser:
+        _record_privilege_rejection(
+            request, user_model, user_id, privilege, enabled, "actor_not_superuser"
+        )
+        raise PermissionDenied
     if privilege not in {"staff", "superuser"}:
+        _record_privilege_rejection(
+            request, user_model, user_id, privilege, enabled, "invalid_privilege"
+        )
         messages.error(request, "Выбран неизвестный тип привилегии.")
         return redirect("admin_console_privileges")
     if not check_password(password, request.user.password):
+        _record_privilege_rejection(
+            request, user_model, user_id, privilege, enabled, "password_confirmation_failed"
+        )
         messages.error(request, "Не удалось подтвердить пароль суперпользователя.")
         return redirect("admin_console_privileges")
     if privilege == "superuser" and confirmation != "ПОДТВЕРЖДАЮ":
+        _record_privilege_rejection(
+            request, user_model, user_id, privilege, enabled, "explicit_confirmation_missing"
+        )
         messages.error(request, "Для изменения прав суперпользователя введите фразу «ПОДТВЕРЖДАЮ».")
         return redirect("admin_console_privileges")
     if str(user_id) == str(request.user.pk):
+        _record_privilege_rejection(
+            request, user_model, user_id, privilege, enabled, "self_modification"
+        )
         messages.error(request, "Нельзя изменять собственные привилегии.")
         return redirect("admin_console_privileges")
 
@@ -2296,6 +2328,9 @@ def console_update_privilege(request, user_id):
         target = get_object_or_404(user_model.objects.select_for_update(), pk=user_id)
         before = {"is_staff": target.is_staff, "is_superuser": target.is_superuser}
         if privilege == "staff" and not enabled and target.is_superuser:
+            _record_privilege_rejection(
+                request, user_model, user_id, privilege, enabled, "superuser_requires_staff"
+            )
             messages.error(request, "Сначала сними права суперпользователя. Активный суперпользователь должен иметь доступ сотрудника.")
             return redirect("admin_console_privileges")
         if privilege == "staff":
@@ -2308,6 +2343,9 @@ def console_update_privilege(request, user_id):
                 is_superuser=True, is_active=True
             ).count()
             if target.is_active and target.is_superuser and active_superusers <= 1:
+                _record_privilege_rejection(
+                    request, user_model, user_id, privilege, enabled, "last_active_superuser"
+                )
                 messages.error(request, "Нельзя снять права: в системе должен остаться хотя бы один активный суперпользователь.")
                 return redirect("admin_console_privileges")
             target.is_superuser = False
