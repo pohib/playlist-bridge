@@ -942,9 +942,13 @@ class AdminConsoleDetailTests(TestCase):
         }
         self.assertIn("Сверьте состав целевого плейлиста", operations["uncertain-with-checkpoint"].recovery_guidance)
         self.assertIn("по времени создания и названию", operations["uncertain-without-checkpoint"].recovery_guidance)
+        self.assertIn("автоматический повтор заблокирован", operations["uncertain-with-checkpoint"].recovery_mode_label)
+        self.assertIn("контрольный ID", operations["uncertain-without-checkpoint"].recovery_block_reason)
         self.assertEqual(with_checkpoint.status, LibraryTransferOperation.Status.UNCERTAIN)
         self.assertEqual(without_checkpoint.status, LibraryTransferOperation.Status.UNCERTAIN)
         self.assertContains(response, "Не запускайте повторную публикацию или добавление трека")
+        self.assertContains(response, "Режим восстановления:")
+        self.assertContains(response, "Внешний запрос мог завершиться на стороне провайдера")
         self.assertNotContains(response, "spotify-private-playlist-id")
 
     def test_library_operation_reconciliation_is_audited_without_mutating_operation(self):
