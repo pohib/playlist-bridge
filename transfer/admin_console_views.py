@@ -1465,13 +1465,6 @@ def console_library_transfer_detail(request, transfer_id):
             operation.recovery_mode_label = "Выполняется · вмешательство не требуется"
             operation.recovery_block_reason = "Операция обновлялась недавно; дождитесь результата."
             operation.recovery_guidance = "Операция ещё выполняется. Дождитесь обновления статуса."
-        elif operation.status == LibraryTransferOperation.Status.FAILED:
-            operation.recovery_mode_label = "Завершилась ошибкой · автоматический повтор запрещён"
-            operation.recovery_block_reason = (
-                "Повтор внешнего вызова может создать дубликат. Сначала требуется "
-                "сверить фактическое состояние у провайдера и определить безопасный следующий шаг."
-            )
-            operation.recovery_guidance = "Изучите ошибку и историю интеграций; не повторяйте внешний вызов вслепую."
         elif operation.status == LibraryTransferOperation.Status.SUCCEEDED:
             operation.recovery_mode_label = "Подтверждена · восстановление не требуется"
             operation.recovery_block_reason = "Операция отмечена как успешно завершённая."
