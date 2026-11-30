@@ -1514,6 +1514,36 @@ def console_library_transfer_detail(request, transfer_id):
             reconciliation_records.setdefault(audit.target_id, []).append(audit)
     for operation in transfer_operations:
         operation.reconciliation_records = reconciliation_records.get(str(operation.pk), [])
+        timeline = []
+        for event in operation.history:
+            if event.event_type == LibraryTransferOperationEvent.Type.CREATED:
+                title = "Операция создана"
+                detail = ""
+            elif event.event_type == LibraryTransferOperationEvent.Type.STATUS_CHANGED:
+                title = "Изменение статуса"
+                detail = f"{event.from_status_display} → {event.to_status_display}"
+            else:
+                title = "Изменение этапа"
+                detail = f"{event.from_stage or '—'} → {event.to_stage or '—'}"
+            timeline.append({
+                "created_at": event.created_at,
+                "title": title,
+                "detail": detail,
+                "actor": "Система",
+                "kind": "lifecycle",
+            })
+        for record in operation.reconciliation_records:
+            metadata = record.metadata if isinstance(record.metadata, dict) else {}
+            timeline.append({
+                "created_at": record.created_at,
+                "title": f"Сверка: {record.outcome_label}",
+                "detail": record.display_note,
+                "actor": record.actor_label,
+                "kind": "reconciliation",
+            })
+        operation.recovery_timeline = sorted(
+            timeline, key=lambda entry: entry["created_at"]
+        )[-20:]
     dispatch_retry_cutoff = now - timedelta(seconds=120)
     if transfer.status == LibraryTransfer.Status.QUEUED:
         if transfer.dispatch_attempted_at is None:
