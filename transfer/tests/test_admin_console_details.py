@@ -1121,6 +1121,12 @@ class AdminConsoleDetailTests(TestCase):
             operation_context.reconciliation_records[0].outcome_label,
             "Изменение найдено у провайдера",
         )
+        self.assertEqual(len(operation_context.recovery_timeline), 1)
+        self.assertEqual(
+            operation_context.recovery_timeline[0]["actor"],
+            self.superuser.get_username(),
+        )
+        self.assertContains(visible_response, "Хронология операции и восстановления")
         self.assertContains(visible_response, "Сверен состав целевого плейлиста.")
 
     def test_library_transfer_detail_preserves_operation_filters_when_filtering_items(self):
