@@ -28,6 +28,7 @@
     <article class="admin-stat stat-danger"><span>Ошибки</span><strong>{{ library_transfer_summary.failed }}</strong></article>
     <article class="admin-stat stat-warn"><span>Зависшие 5+ мин</span><strong>{{ library_transfer_summary.stale }}</strong></article>
     <article class="admin-stat"><span>Ошибки за 24 часа</span><strong>{{ library_transfer_summary.failed_24h }}</strong></article>
+    <article class="admin-stat stat-warn"><span>Ожидают отправки / повтора</span><strong>{{ library_transfer_summary.awaiting_dispatch }}</strong></article>
     <article class="admin-stat stat-warn"><span>Операции требуют сверки</span><strong>{{ uncertain_operation_count }}</strong><small>{{ transfers_with_uncertain_operations }} переносов затронуто</small></article>
     <article class="admin-stat stat-warn"><span>Операции без активности 5+ мин</span><strong>{{ stale_operation_count }}</strong><small>{{ transfers_with_stale_operations }} переносов затронуто</small></article>
     <article class="admin-stat"><span>Возраст старейшей очереди</span><strong>{{ library_oldest_queued_age }}</strong><small>{% if oldest_library_queued %}Создана {{ oldest_library_queued.created_at|date:"d.m.Y H:i" }}{% else %}Нет ожидающих задач{% endif %}</small></article>
@@ -49,6 +50,7 @@
       <option value="">Все состояния</option>
       <option value="stale" {% if library_attention == "stale" %}selected{% endif %}>Зависшие 5+ мин</option>
       <option value="failed_24h" {% if library_attention == "failed_24h" %}selected{% endif %}>Ошибки за 24 часа</option>
+      <option value="awaiting_dispatch" {% if library_attention == "awaiting_dispatch" %}selected{% endif %}>Ожидают отправки / повтора</option>
       <option value="needs_reconciliation" {% if library_attention == "needs_reconciliation" %}selected{% endif %}>Операции требуют сверки</option>
       <option value="stale_operations" {% if library_attention == "stale_operations" %}selected{% endif %}>Операции без активности 5+ мин</option>
     </select>
@@ -63,7 +65,7 @@
         <tr>
           <td><strong><a href="{% url 'admin_console_library_transfer_detail' transfer.id %}">{{ transfer.source_playlist.title }}</a></strong><small>{{ transfer.profile.display_name }}</small><small><code>{{ transfer.id|truncatechars:18 }}</code></small></td>
           <td>{{ transfer.target_label }}</td>
-          <td><span class="admin-tag {% if transfer.status == 'failed' %}tag-danger{% elif transfer.status == 'completed' %}tag-success{% endif %}">{{ transfer.get_status_display }}</span>{% if transfer.is_stale %}<small class="library-transfer-stale">Heartbeat просрочен</small>{% endif %}<small class="stage-cell">{{ transfer.stage_label }}</small></td>
+          <td><span class="admin-tag {% if transfer.status == 'failed' %}tag-danger{% elif transfer.status == 'completed' %}tag-success{% endif %}">{{ transfer.get_status_display }}</span>{% if transfer.is_stale %}<small class="library-transfer-stale">Heartbeat просрочен</small>{% endif %}<small class="stage-cell">{{ transfer.stage_label }}</small>{% if transfer.dispatch_state %}<small class="admin-muted">{{ transfer.dispatch_state }} · попыток: {{ transfer.dispatch_attempts }}</small>{% endif %}</td>
           <td><div class="admin-library-transfer-progress"><progress max="100" value="{{ transfer.progress }}">{{ transfer.progress }}%</progress><span>{{ transfer.progress }}% · {{ transfer.matched }}/{{ transfer.total }}</span></div></td>
           <td>
             {% if transfer.uncertain_operation_count %}

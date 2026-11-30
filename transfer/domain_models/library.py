@@ -110,6 +110,8 @@ class LibraryTransfer(models.Model):
     progress = models.PositiveSmallIntegerField(default=0)
     error = models.CharField(max_length=500, blank=True)
     heartbeat_at = models.DateTimeField(null=True, blank=True)
+    dispatch_attempted_at = models.DateTimeField(null=True, blank=True)
+    dispatch_attempts = models.PositiveIntegerField(default=0)
     total = models.PositiveIntegerField(default=0)
     matched = models.PositiveIntegerField(default=0)
     skipped = models.PositiveIntegerField(default=0)
@@ -126,6 +128,7 @@ class LibraryTransfer(models.Model):
 class LibraryTransferEvent(models.Model):
     class Type(models.TextChoices):
         QUEUED = "queued", "Поставлен в очередь"
+        DISPATCH_FAILED = "dispatch_failed", "Не удалось отправить в очередь"
         STARTED = "started", "Обработка начата"
         STAGE_CHANGED = "stage_changed", "Этап изменён"
         REVIEW_REQUIRED = "review_required", "Требуется ручная проверка"
@@ -169,6 +172,7 @@ class LibraryTransferEvent(models.Model):
     def stage_display(self):
         return {
             "queued": "В очереди",
+            "dispatch_failed": "Ошибка отправки в очередь",
             "preparing": "Подготовка",
             "matching": "Сопоставление",
             "uploading": "Загрузка",

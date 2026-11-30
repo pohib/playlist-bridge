@@ -1,6 +1,5 @@
 """Create a cross-provider transfer from a local library playlist."""
 
-import logging
 import uuid
 
 from django.contrib import messages
@@ -17,10 +16,8 @@ from .models import (
     LibraryTransferEvent,
     LibraryTransferOperation,
 )
+from .services.library_transfer_dispatch import dispatch_library_transfer
 from .services.library_transfer_events import record_library_transfer_event
-from .tasks import run_library_transfer
-
-logger = logging.getLogger(__name__)
 
 
 def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_detail"):
@@ -110,24 +107,7 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
             stage="queued",
         )
 
-    enqueued = True
-    try:
-        run_library_transfer.delay(str(review.pk))
-    except Exception:
-        logger.exception("Could not enqueue library transfer id=%s", review.pk)
-        review.status = LibraryTransfer.Status.FAILED
-        review.stage = "failed"
-        review.stage_detail = "Не удалось запустить фоновую задачу"
-        review.error = "Не удалось поставить перенос в очередь. Попробуйте ещё раз."
-        review.save(update_fields=["status", "stage", "stage_detail", "error"])
-        record_library_transfer_event(
-            transfer=review,
-            event_type=LibraryTransferEvent.Type.FAILED,
-            from_status=LibraryTransfer.Status.QUEUED,
-            to_status=LibraryTransfer.Status.FAILED,
-            stage="failed",
-        )
-        enqueued = False
+    enqueued = dispatch_library_transfer(review.pk)
 
     target_label = dict(LibraryPlaylist.Provider.choices).get(target, target)
     if enqueued:
@@ -137,7 +117,11 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
             f"Статус и обработка треков доступны на отдельной странице.",
         )
     else:
-        messages.error(request, review.error)
+        messages.warning(
+            request,
+            "Перенос сохранён в очереди. Не удалось подтвердить отправку worker; "
+            "система автоматически повторит отправку.",
+        )
     return redirect("transfer_review", transfer_id=review.pk)
 
 

@@ -47,13 +47,17 @@ class TransferDispatchTests(TestCase):
         dispatch.assert_called_once_with(job.pk, retry_after_seconds=1)
 
     @patch("transfer.services.transfer_dispatch.recover_stale_transfers")
+    @patch("transfer.services.library_transfer_dispatch.dispatch_pending_library_transfers")
     @patch("transfer.services.transfer_dispatch.dispatch_pending_transfers")
-    def test_periodic_dispatch_task_runs_stale_recovery(self, dispatch_pending, recover):
+    def test_periodic_dispatch_task_runs_stale_recovery(
+        self, dispatch_pending, library_dispatch, recover
+    ):
         recover.return_value = {
             "stale": 0, "resumable": 0, "failed": 0,
             "resumed": 0, "dispatched": 0, "dispatch_failed": 0,
         }
         dispatch_pending.return_value = {"eligible": 0, "dispatched": 0, "failed": 0}
+        library_dispatch.return_value = {"eligible": 0, "dispatched": 0, "failed": 0}
 
         from transfer.tasks import dispatch_queued_transfers
 
@@ -61,6 +65,7 @@ class TransferDispatchTests(TestCase):
 
         recover.assert_called_once_with()
         dispatch_pending.assert_called_once_with()
+        library_dispatch.assert_called_once_with()
 
     def create_job(self, fingerprint, *, status=TransferJob.Status.QUEUED, attempted_at=None, attempts=0):
         return TransferJob.objects.create(

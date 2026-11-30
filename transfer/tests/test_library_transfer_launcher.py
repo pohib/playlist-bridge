@@ -59,7 +59,7 @@ class LibraryTransferLauncherTests(TestCase):
         self.assertContains(response, "Начать перенос")
         self.assertNotContains(response, "library-card-transfer")
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_library_launcher_queues_transfer_for_owned_playlist(self, enqueue):
         response = self.client.post(
             reverse("library_transfer_from_library"),
@@ -80,10 +80,10 @@ class LibraryTransferLauncherTests(TestCase):
             list(review.events.values_list("event_type", flat=True)),
             [LibraryTransferEvent.Type.QUEUED],
         )
-        enqueue.assert_called_once_with(str(review.pk))
+        enqueue.assert_called_once_with(review.pk)
 
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_repeated_submission_reuses_existing_active_transfer(self, enqueue):
         first = self.client.post(
             reverse("library_transfer_from_library"),
@@ -107,9 +107,9 @@ class LibraryTransferLauncherTests(TestCase):
             LibraryTransfer.objects.filter(source_playlist=self.playlist).count(),
             1,
         )
-        enqueue.assert_called_once_with(str(existing.pk))
+        enqueue.assert_called_once_with(existing.pk)
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_uncertain_previous_provider_operation_blocks_new_transfer(self, enqueue):
         previous = LibraryTransfer.objects.create(
             profile=self.profile,
@@ -150,7 +150,7 @@ class LibraryTransferLauncherTests(TestCase):
         enqueue.assert_not_called()
 
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_confirmed_publish_with_failed_local_state_blocks_new_transfer(self, enqueue):
         previous = LibraryTransfer.objects.create(
             profile=self.profile,
@@ -186,7 +186,7 @@ class LibraryTransferLauncherTests(TestCase):
         enqueue.assert_not_called()
 
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_confirmed_manual_mutation_with_pending_item_blocks_new_transfer(self, enqueue):
         previous = LibraryTransfer.objects.create(
             profile=self.profile,
@@ -228,7 +228,7 @@ class LibraryTransferLauncherTests(TestCase):
         enqueue.assert_not_called()
 
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_confirmed_manual_mutation_blocks_republication_after_local_persistence(self, enqueue):
         previous = LibraryTransfer.objects.create(
             profile=self.profile,
@@ -271,7 +271,7 @@ class LibraryTransferLauncherTests(TestCase):
         )
         enqueue.assert_not_called()
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_existing_review_without_provider_operation_blocks_duplicate_transfer(self, enqueue):
         previous = LibraryTransfer.objects.create(
             profile=self.profile,
@@ -305,7 +305,7 @@ class LibraryTransferLauncherTests(TestCase):
         )
         enqueue.assert_not_called()
 
-    @patch("transfer.library_transfer_create_views.run_library_transfer.delay")
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_successful_initial_publish_cannot_be_submitted_again(self, enqueue):
         previous = LibraryTransfer.objects.create(
             profile=self.profile,

@@ -1103,6 +1103,13 @@ def console_jobs(request):
                     has_recent_failure_event=True,
                 ),
             ),
+            awaiting_dispatch=Count(
+                "id",
+                filter=Q(status=LibraryTransfer.Status.QUEUED) & (
+                    Q(dispatch_attempted_at__isnull=True)
+                    | Q(dispatch_attempted_at__lte=dispatch_retry_cutoff)
+                ),
+            ),
         )
         library_transfers_query = all_library_transfers.annotate(
             uncertain_operation_count=Count(
@@ -1149,6 +1156,13 @@ def console_jobs(request):
                 status=LibraryTransfer.Status.FAILED,
                 has_recent_failure_event=True,
             )
+        elif library_attention == "awaiting_dispatch":
+            library_transfers_query = library_transfers_query.filter(
+                status=LibraryTransfer.Status.QUEUED,
+            ).filter(
+                Q(dispatch_attempted_at__isnull=True)
+                | Q(dispatch_attempted_at__lte=dispatch_retry_cutoff)
+            )
         elif library_attention == "needs_reconciliation":
             library_transfers_query = library_transfers_query.filter(
                 operations__status__in=uncertain_operation_statuses,
@@ -1173,6 +1187,17 @@ def console_jobs(request):
             library_transfer.stage_label = (
                 library_transfer.stage_detail or library_transfer.stage
             )
+            if library_transfer.status == LibraryTransfer.Status.QUEUED:
+                if library_transfer.dispatch_attempted_at is None:
+                    library_transfer.dispatch_state = "Ожидает первой отправки"
+                elif library_transfer.dispatch_attempted_at <= dispatch_retry_cutoff:
+                    library_transfer.dispatch_state = "Ожидает повторной отправки"
+                else:
+                    library_transfer.dispatch_state = "Отправлена, ожидает worker"
+            elif library_transfer.status == LibraryTransfer.Status.RUNNING:
+                library_transfer.dispatch_state = "Worker выполняет задачу"
+            else:
+                library_transfer.dispatch_state = ""
             library_transfer.admin_error = _safe_admin_error(library_transfer.error)
             library_transfer.is_stale = bool(
                 (
@@ -1454,6 +1479,18 @@ def console_library_transfer_detail(request, transfer_id):
             reconciliation_records.setdefault(audit.target_id, []).append(audit)
     for operation in transfer_operations:
         operation.reconciliation_records = reconciliation_records.get(str(operation.pk), [])
+    dispatch_retry_cutoff = now - timedelta(seconds=120)
+    if transfer.status == LibraryTransfer.Status.QUEUED:
+        if transfer.dispatch_attempted_at is None:
+            dispatch_state = "Ожидает первой отправки"
+        elif transfer.dispatch_attempted_at <= dispatch_retry_cutoff:
+            dispatch_state = "Ожидает автоматической повторной отправки"
+        else:
+            dispatch_state = "Отправлена, ожидает подтверждения worker"
+    elif transfer.status == LibraryTransfer.Status.RUNNING:
+        dispatch_state = "Worker выполняет задачу"
+    else:
+        dispatch_state = "Не требуется"
     duration_display = _format_admin_duration(
         ((transfer.completed_at or now) - transfer.created_at).total_seconds()
     )
@@ -1484,6 +1521,9 @@ def console_library_transfer_detail(request, transfer_id):
         "stale": stale,
         "display_error": _safe_admin_error(transfer.error),
         "duration_display": duration_display,
+        "dispatch_state": dispatch_state,
+        "dispatch_attempts": transfer.dispatch_attempts,
+        "dispatch_attempted_at": transfer.dispatch_attempted_at,
     })
 
 

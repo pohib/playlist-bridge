@@ -30,6 +30,7 @@
     <div><dt>Источник</dt><dd>{{ transfer.source_playlist.get_provider_display }} · {{ transfer.source_playlist.title }}</dd></div>
     <div><dt>Целевой сервис</dt><dd>{{ transfer.get_target_provider_display }}</dd></div>
     <div><dt>Этап</dt><dd>{{ transfer.stage_detail|default:transfer.stage }}</dd></div>
+    <div><dt>Отправка в очередь</dt><dd>{{ dispatch_state }} · попыток: {{ dispatch_attempts }}{% if dispatch_attempted_at %}<small class="admin-transfer-activity-age">Последняя попытка: {{ dispatch_attempted_at|date:"d.m.Y H:i:s" }}</small>{% endif %}</dd></div>
     <div><dt>Прогресс</dt><dd><div class="admin-library-transfer-progress admin-transfer-detail-progress"><progress max="100" value="{{ transfer.progress }}" aria-label="Прогресс переноса {{ transfer.progress }} процентов">{{ transfer.progress }}%</progress><span>{{ transfer.progress }}% · {{ transfer.matched }}/{{ transfer.total }}</span></div></dd></div>
     <div><dt>Длительность</dt><dd>{{ duration_display }}</dd></div>
     <div><dt>Создан</dt><dd>{{ transfer.created_at|date:"d.m.Y H:i:s" }}</dd></div>

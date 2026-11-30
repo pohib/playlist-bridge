@@ -153,6 +153,55 @@ class AdminConsoleDetailTests(TestCase):
             transfer.pk,
         )
 
+    def test_library_queue_reports_dispatch_backlog_and_filters_retryable_jobs(self):
+        now = timezone.now()
+        pending = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY, provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED,
+        )
+        retryable = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC, provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED, dispatch_attempts=1,
+            dispatch_attempted_at=now - timedelta(minutes=5),
+        )
+        recently_dispatched = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SOUNDCLOUD, provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED, dispatch_attempts=1,
+            dispatch_attempted_at=now - timedelta(seconds=30),
+        )
+        self.grant("view_transferjob", TransferJob)
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("admin_console_jobs"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["library_transfer_summary"]["awaiting_dispatch"], 2)
+        rows = {row.pk: row for row in response.context["library_transfers"]}
+        self.assertEqual(rows[pending.pk].dispatch_state, "Ожидает первой отправки")
+        self.assertEqual(rows[retryable.pk].dispatch_state, "Ожидает повторной отправки")
+        self.assertEqual(rows[recently_dispatched.pk].dispatch_state, "Отправлена, ожидает worker")
+        self.assertContains(response, "Ожидают отправки / повтора")
+        filtered = self.client.get(reverse("admin_console_jobs"), {"library_attention": "awaiting_dispatch"})
+        self.assertEqual({row.pk for row in filtered.context["library_transfers"]}, {pending.pk, retryable.pk})
+
+    def test_library_transfer_detail_exposes_dispatch_attempt_history(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY, provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED, dispatch_attempts=2,
+            dispatch_attempted_at=timezone.now() - timedelta(minutes=3),
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("admin_console_library_transfer_detail", args=[transfer.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["dispatch_state"], "Ожидает автоматической повторной отправки")
+        self.assertEqual(response.context["dispatch_attempts"], 2)
+        self.assertContains(response, "попыток: 2")
+        self.assertContains(response, "Ожидает автоматической повторной отправки")
+
     def test_library_queue_reconciliation_filter_excludes_confirmed_operations(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile,
