@@ -1,6 +1,8 @@
 """Durable dispatch for library transfers persisted in PostgreSQL."""
 
 import logging
+
+from ..tasks import run_library_transfer
 from datetime import timedelta
 
 from django.db.models import F, Q
@@ -31,7 +33,6 @@ def dispatch_library_transfer(transfer_id, *, retry_after_seconds=120):
     if claimed != 1:
         return False
     try:
-        from ..tasks import run_library_transfer
         run_library_transfer.delay(str(transfer_id))
     except Exception:
         logger.exception("Could not dispatch library transfer id=%s", transfer_id)
