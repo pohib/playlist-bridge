@@ -9,6 +9,7 @@ from .library import (
     LibraryTransferEvent,
     LibraryTransferItem,
     LibraryTransferOperation,
+    LibraryTransferOperationEvent,
 )
 
 __all__ = [
@@ -20,6 +21,7 @@ __all__ = [
     "LibraryTransferEvent",
     "LibraryTransferItem",
     "LibraryTransferOperation",
+    "LibraryTransferOperationEvent",
     "OAuthCredential",
     "ProviderIntegrationEvent",
     "TransferJob",

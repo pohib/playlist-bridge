@@ -16,6 +16,7 @@ from transfer.models import (
     LibraryTransferEvent,
     LibraryTransferItem,
     LibraryTransferOperation,
+    LibraryTransferOperationEvent,
     ProviderIntegrationEvent,
     TransferJob,
 )
@@ -1308,3 +1309,80 @@ class AdminConsoleDetailTests(TestCase):
         )
         self.assertEqual(response.context["item_summary"]["pending"], 1)
         self.assertEqual(response.context["item_summary"]["matched"], 1)
+
+
+    def test_library_transfer_operation_events_are_immutable(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.IN_PROGRESS,
+            result={"stage": "intent_recorded"},
+        )
+        event = LibraryTransferOperationEvent.objects.create(
+            operation=operation,
+            event_type=LibraryTransferOperationEvent.Type.CREATED,
+            to_status=operation.status,
+            to_stage="intent_recorded",
+        )
+
+        event.to_stage = "tampered"
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Историю внешней операции нельзя изменять.",
+        ):
+            event.save()
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Историю внешней операции нельзя удалять вручную.",
+        ):
+            event.delete()
+
+    def test_library_transfer_detail_shows_operation_transition_history(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={"stage": "provider_mutation_pending", "secret": "never-render"},
+        )
+        LibraryTransferOperationEvent.objects.create(
+            operation=operation,
+            event_type=LibraryTransferOperationEvent.Type.CREATED,
+            to_status=LibraryTransferOperation.Status.IN_PROGRESS,
+            to_stage="intent_recorded",
+        )
+        LibraryTransferOperationEvent.objects.create(
+            operation=operation,
+            event_type=LibraryTransferOperationEvent.Type.STATUS_CHANGED,
+            from_status=LibraryTransferOperation.Status.IN_PROGRESS,
+            to_status=LibraryTransferOperation.Status.UNCERTAIN,
+            from_stage="intent_recorded",
+            to_stage="provider_mutation_pending",
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "История состояния операции")
+        self.assertContains(response, "Выполняется → Требует сверки")
+        self.assertContains(response, "Операция создана")
+        self.assertNotContains(response, "never-render")

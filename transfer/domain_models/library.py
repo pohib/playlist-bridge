@@ -267,3 +267,59 @@ class LibraryTransferOperation(models.Model):
                 name="lib_xfer_op_status_idx",
             ),
         ]
+
+
+class LibraryTransferOperationEvent(models.Model):
+    """Immutable, non-sensitive history of external-operation state transitions."""
+
+    class Type(models.TextChoices):
+        CREATED = "created", "Операция создана"
+        STATUS_CHANGED = "status_changed", "Статус изменён"
+        STAGE_CHANGED = "stage_changed", "Этап изменён"
+
+    id = models.BigAutoField(
+        auto_created=True,
+        primary_key=True,
+        serialize=False,
+        verbose_name="ID",
+    )
+    operation = models.ForeignKey(
+        LibraryTransferOperation,
+        on_delete=models.CASCADE,
+        related_name="events",
+    )
+    event_type = models.CharField(max_length=24, choices=Type.choices)
+    from_status = models.CharField(max_length=16, blank=True)
+    to_status = models.CharField(max_length=16, blank=True)
+    from_stage = models.CharField(max_length=48, blank=True)
+    to_stage = models.CharField(max_length=48, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        indexes = [
+            models.Index(
+                fields=("operation", "created_at"),
+                name="lib_xfer_op_event_time_idx",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Историю внешней операции нельзя изменять.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Историю внешней операции нельзя удалять вручную.")
+
+    @property
+    def from_status_display(self):
+        return dict(LibraryTransferOperation.Status.choices).get(
+            self.from_status, self.from_status or "—"
+        )
+
+    @property
+    def to_status_display(self):
+        return dict(LibraryTransferOperation.Status.choices).get(
+            self.to_status, self.to_status or "—"
+        )

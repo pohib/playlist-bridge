@@ -6,6 +6,7 @@ from django.db import transaction
 from ..models import LibraryPlaylist, LibraryTransfer, LibraryTransferItem, LibraryTransferOperation
 from .common import TransferError
 from .credential_service import get_access_token, load_payload
+from .library_transfer_events import update_library_transfer_operation
 from .library_transfer_review import _persist_selected_match
 from .soundcloud_client import SoundCloudClient
 from .spotify_client import SpotifyClient
@@ -184,15 +185,17 @@ def reconcile_uncertain_manual_match(operation_id):
                 candidate_id=candidate_id,
             )
 
-        locked_operation.result = {
-            **(locked_operation.result if isinstance(locked_operation.result, dict) else {}),
-            "playlist_id": str(playlist_id),
-            "candidate_id": candidate_id,
-            "stage": "provider_confirmed_by_read_only_reconciliation",
-        }
-        locked_operation.status = LibraryTransferOperation.Status.SUCCEEDED
-        locked_operation.error_message = ""
-        locked_operation.save(update_fields=["result", "status", "error_message", "updated_at"])
+        update_library_transfer_operation(
+            locked_operation.pk,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={
+                **(locked_operation.result if isinstance(locked_operation.result, dict) else {}),
+                "playlist_id": str(playlist_id),
+                "candidate_id": candidate_id,
+                "stage": "provider_confirmed_by_read_only_reconciliation",
+            },
+            error_message="",
+        )
 
     return {
         "outcome": "confirmed_present",

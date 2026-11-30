@@ -11,6 +11,7 @@ from transfer.models import (
     LibraryTransfer,
     LibraryTransferItem,
     LibraryTransferOperation,
+    LibraryTransferOperationEvent,
 )
 from transfer.services.library_transfer_reconciliation import reconcile_uncertain_manual_match
 
@@ -79,6 +80,11 @@ class LibraryTransferReconciliationTests(TestCase):
         self.item.refresh_from_db()
         self.transfer.refresh_from_db()
         self.assertEqual(self.operation.status, LibraryTransferOperation.Status.SUCCEEDED)
+        transition = self.operation.events.get(
+            event_type=LibraryTransferOperationEvent.Type.STATUS_CHANGED,
+        )
+        self.assertEqual(transition.from_status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(transition.to_status, LibraryTransferOperation.Status.SUCCEEDED)
         self.assertEqual(
             self.operation.result["stage"],
             "provider_confirmed_by_read_only_reconciliation",

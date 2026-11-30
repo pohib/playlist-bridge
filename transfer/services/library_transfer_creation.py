@@ -3,10 +3,17 @@
 import logging
 
 from django.db import transaction
-from django.utils import timezone
-
-from ..models import LibraryPlaylist, LibraryTransfer, LibraryTransferOperation
+from ..models import (
+    LibraryPlaylist,
+    LibraryTransfer,
+    LibraryTransferOperation,
+    LibraryTransferOperationEvent,
+)
 from .common import TransferError
+from .library_transfer_events import (
+    record_library_transfer_operation_event,
+    update_library_transfer_operation,
+)
 from .library_transfer_matching import (
     match_soundcloud_tracks,
     match_spotify_tracks,
@@ -62,14 +69,20 @@ def _run_journaled_publish(*, review, callback, intended_ids):
                 "stage": "intent_recorded",
             },
         )
+        record_library_transfer_operation_event(
+            operation=operation,
+            event_type=LibraryTransferOperationEvent.Type.CREATED,
+            to_status=operation.status,
+            to_stage="intent_recorded",
+        )
 
     try:
         result = callback(operation)
     except Exception:
-        LibraryTransferOperation.objects.filter(pk=operation.pk).update(
+        update_library_transfer_operation(
+            operation.pk,
             status=LibraryTransferOperation.Status.UNCERTAIN,
             error_message="Провайдер мог применить изменение; требуется сверка.",
-            updated_at=timezone.now(),
         )
         logger.warning(
             "Initial provider publish became uncertain transfer_id=%s",
@@ -79,14 +92,16 @@ def _run_journaled_publish(*, review, callback, intended_ids):
         raise
 
     operation.refresh_from_db()
-    operation.result = {
-        **operation.result,
-        "provider_result": result,
-        "stage": "provider_confirmed",
-    }
-    operation.status = LibraryTransferOperation.Status.SUCCEEDED
-    operation.error_message = ""
-    operation.save(update_fields=["result", "status", "error_message", "updated_at"])
+    operation = update_library_transfer_operation(
+        operation.pk,
+        status=LibraryTransferOperation.Status.SUCCEEDED,
+        result={
+            **operation.result,
+            "provider_result": result,
+            "stage": "provider_confirmed",
+        },
+        error_message="",
+    )
     return operation, result
 
 
@@ -148,12 +163,14 @@ def create_library_transfer(
                 created_id = client.create_playlist(token, playlist.title)
                 if operation_record is not None:
                     operation_record.refresh_from_db()
-                    operation_record.result = {
-                        **operation_record.result,
-                        "target_playlist_id": str(created_id),
-                        "stage": "playlist_created",
-                    }
-                    operation_record.save(update_fields=["result", "updated_at"])
+                    update_library_transfer_operation(
+                        operation_record.pk,
+                        result={
+                            **operation_record.result,
+                            "target_playlist_id": str(created_id),
+                            "stage": "playlist_created",
+                        },
+                    )
                 client.add_items(token, created_id, target_ids)
                 return created_id
 
@@ -226,13 +243,15 @@ def create_library_transfer(
                 created_id = str(created["id"])
                 if operation_record is not None:
                     operation_record.refresh_from_db()
-                    operation_record.result = {
-                        **operation_record.result,
-                        "target_playlist_id": created_id,
-                        "target_url": created["url"],
-                        "stage": "playlist_created",
-                    }
-                    operation_record.save(update_fields=["result", "updated_at"])
+                    update_library_transfer_operation(
+                        operation_record.pk,
+                        result={
+                            **operation_record.result,
+                            "target_playlist_id": created_id,
+                            "target_url": created["url"],
+                            "stage": "playlist_created",
+                        },
+                    )
                 batch_tracks = [
                     {"id": candidate["id"], "album_id": candidate["album_id"]}
                     for candidate in target_ids

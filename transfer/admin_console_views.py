@@ -35,6 +35,7 @@ from .models import (
     LibraryTransferEvent,
     LibraryTransferItem,
     LibraryTransferOperation,
+    LibraryTransferOperationEvent,
     ProviderIntegrationEvent,
     TransferJob,
     UserAccountBan,
@@ -1389,6 +1390,18 @@ def console_library_transfer_detail(request, transfer_id):
     transfer_operations = list(
         operations.order_by("-created_at", "-pk")[:30]
     )
+    operation_history = {}
+    if transfer_operations:
+        history_rows = (
+            LibraryTransferOperationEvent.objects.filter(
+                operation_id__in=[operation.pk for operation in transfer_operations]
+            )
+            .order_by("-created_at", "-pk")[:300]
+        )
+        for history_event in history_rows:
+            rows = operation_history.setdefault(history_event.operation_id, [])
+            if len(rows) < 10:
+                rows.append(history_event)
     operation_stage_labels = {
         "intent_recorded": "Намерение сохранено",
         "playlist_created": "Плейлист создан",
@@ -1398,6 +1411,7 @@ def console_library_transfer_detail(request, transfer_id):
     }
     stale_operation_cutoff = now - timedelta(minutes=5)
     for operation in transfer_operations:
+        operation.history = list(reversed(operation_history.get(operation.pk, [])))
         operation.display_error = _safe_admin_error(operation.error_message)
         operation.is_stale = bool(
             operation.status == LibraryTransferOperation.Status.IN_PROGRESS
