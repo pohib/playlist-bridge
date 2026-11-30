@@ -6,6 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import DatabaseError
 from django.http import HttpResponse
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from django.urls import reverse
 
 from transfer.models import (
@@ -583,14 +584,15 @@ class AdminConsoleAccessTests(TestCase):
             target_id="993",
         )
         self.client.force_login(self.staff_viewer)
+        matching_local_date = timezone.localtime(matching.created_at).date().isoformat()
 
         with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
             response = self.client.get(reverse("admin_console_audit"), {
                 "action": "privilege.change_rejected",
                 "actor": "staff-viewer",
                 "target_type": "auth.User",
-                "date_from": matching.created_at.date().isoformat(),
-                "date_to": matching.created_at.date().isoformat(),
+                "date_from": matching_local_date,
+                "date_to": matching_local_date,
             })
 
         self.assertEqual(response.status_code, 200)
