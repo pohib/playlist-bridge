@@ -172,3 +172,23 @@ class AdminConsoleAccountBanTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertFalse(UserAccountBan.objects.exists())
+
+    def test_expired_account_ban_cannot_be_revoked_as_an_active_ban(self):
+        ban = UserAccountBan.objects.create(
+            user=self.target,
+            reason="Истёкшее ограничение",
+            created_by=self.admin,
+            expires_at=timezone.now() - timedelta(minutes=1),
+        )
+
+        response = self.client.post(
+            reverse("admin_console_revoke_account_ban", args=[self.target.pk, ban.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertIsNone(ban.revoked_by)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.account_ban_revoked", target_id=str(self.target.pk)
+        ).exists())

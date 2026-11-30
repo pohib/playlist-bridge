@@ -243,3 +243,24 @@ class AdminConsoleIPBanRegistryTests(TestCase):
         self.assertContains(response, 'name="status"')
         self.assertContains(response, "admin-console.css")
         self.assertContains(response, "20261129-04")
+
+    def test_expired_ip_ban_cannot_be_revoked_as_an_active_ban(self):
+        ban = UserIPBan.objects.create(
+            ip_address="203.0.113.203",
+            reason="Истёкшая блокировка",
+            created_by=self.root,
+            expires_at=timezone.now() - timedelta(minutes=1),
+        )
+        self.client.force_login(self.root)
+
+        response = self.client.post(
+            reverse("admin_console_revoke_ip_ban_global", args=[ban.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertIsNone(ban.revoked_by)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="security.ip_ban_revoked", target_id=str(ban.pk)
+        ).exists())

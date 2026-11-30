@@ -738,7 +738,13 @@ def console_revoke_account_ban(request, user_id, ban_id):
     target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя изменять собственную или superuser-учётную запись.")
-    ban = get_object_or_404(UserAccountBan.objects.select_for_update(), pk=ban_id, user=target, revoked_at__isnull=True)
+    ban = get_object_or_404(
+        UserAccountBan.objects.select_for_update().filter(
+            user=target,
+            revoked_at__isnull=True,
+        ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())),
+        pk=ban_id,
+    )
     before = {
         "active": ban.is_active,
         "expires_at": ban.expires_at.isoformat() if ban.expires_at else None,
@@ -856,7 +862,12 @@ def console_create_ip_ban(request):
 def console_revoke_ip_ban_global(request, ban_id):
     if not request.user.is_superuser:
         raise PermissionDenied
-    ban = get_object_or_404(UserIPBan.objects.select_for_update(), pk=ban_id, revoked_at__isnull=True)
+    ban = get_object_or_404(
+        UserIPBan.objects.select_for_update()
+        .filter(revoked_at__isnull=True)
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())),
+        pk=ban_id,
+    )
     ban.revoked_at, ban.revoked_by = timezone.now(), request.user
     ban.save(update_fields=["revoked_at", "revoked_by"])
     _record_admin_audit(request, 
