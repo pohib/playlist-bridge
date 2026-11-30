@@ -125,7 +125,23 @@ class LibraryTransfer(models.Model):
         return f"{self.source_playlist.title} → {self.target_provider}"
 
 
+class ImmutableEventQuerySet(models.QuerySet):
+    """Prevent bulk ORM operations from bypassing append-only event models."""
+
+    def update(self, **kwargs):
+        raise ValidationError("Историю событий нельзя изменять массовым обновлением.")
+
+    def delete(self):
+        raise ValidationError("Историю событий нельзя удалять массово.")
+
+
+class ImmutableEventManager(models.Manager.from_queryset(ImmutableEventQuerySet)):
+    """Manager that preserves append-only semantics for event journals."""
+
+
 class LibraryTransferEvent(models.Model):
+    objects = ImmutableEventManager()
+
     class Type(models.TextChoices):
         QUEUED = "queued", "Поставлен в очередь"
         DISPATCH_FAILED = "dispatch_failed", "Не удалось отправить в очередь"
@@ -270,6 +286,8 @@ class LibraryTransferOperation(models.Model):
 
 
 class LibraryTransferOperationEvent(models.Model):
+    objects = ImmutableEventManager()
+
     """Immutable, non-sensitive history of external-operation state transitions."""
 
     class Type(models.TextChoices):
