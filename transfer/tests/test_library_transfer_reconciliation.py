@@ -2,6 +2,7 @@
 
 from unittest.mock import patch
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from transfer.models import (
@@ -9,6 +10,7 @@ from transfer.models import (
     LibraryProfile,
     LibraryTrack,
     LibraryTransfer,
+    LibraryTransferEvent,
     LibraryTransferItem,
     LibraryTransferOperation,
     LibraryTransferOperationEvent,
@@ -68,6 +70,44 @@ class LibraryTransferReconciliationTests(TestCase):
                 "stage": "provider_mutation_pending",
             },
         )
+
+    def test_event_journals_reject_queryset_mutations(self):
+        transfer_event = LibraryTransferEvent.objects.create(
+            transfer=self.transfer,
+            event_type=LibraryTransferEvent.Type.QUEUED,
+            to_status=LibraryTransfer.Status.QUEUED,
+            stage="queued",
+        )
+        operation_event = LibraryTransferOperationEvent.objects.create(
+            operation=self.operation,
+            event_type=LibraryTransferOperationEvent.Type.CREATED,
+            to_status=LibraryTransferOperation.Status.UNCERTAIN,
+            to_stage="provider_mutation_pending",
+        )
+
+        for queryset, event, field in (
+            (LibraryTransferEvent.objects.filter(pk=transfer_event.pk), transfer_event, "stage"),
+            (
+                LibraryTransferOperationEvent.objects.filter(pk=operation_event.pk),
+                operation_event,
+                "to_stage",
+            ),
+        ):
+            with self.subTest(model=event._meta.label, operation="update"):
+                with self.assertRaises(ValidationError):
+                    queryset.update(**{field: "tampered"})
+            with self.subTest(model=event._meta.label, operation="delete"):
+                with self.assertRaises(ValidationError):
+                    queryset.delete()
+            with self.subTest(model=event._meta.label, operation="bulk_update"):
+                setattr(event, field, "tampered")
+                with self.assertRaises(ValidationError):
+                    type(event).objects.bulk_update([event], [field])
+
+        transfer_event.refresh_from_db()
+        operation_event.refresh_from_db()
+        self.assertEqual(transfer_event.stage, "queued")
+        self.assertEqual(operation_event.to_stage, "provider_mutation_pending")
 
     @patch("transfer.services.library_transfer_reconciliation._fetch_provider_track_identities")
     def test_confirmed_remote_track_restores_local_match_without_replaying_mutation(self, fetch_tracks):
