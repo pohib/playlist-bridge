@@ -2328,7 +2328,11 @@ def console_update_privilege(request, user_id):
         return redirect("admin_console_privileges")
 
     with transaction.atomic():
-        list(user_model.objects.select_for_update().filter(is_superuser=True, is_active=True))
+        list(
+            user_model.objects.select_for_update()
+            .filter(is_superuser=True, is_active=True)
+            .order_by("pk")
+        )
         target = get_object_or_404(user_model.objects.select_for_update(), pk=user_id)
         before = {"is_staff": target.is_staff, "is_superuser": target.is_superuser}
         if privilege == "staff" and not enabled and target.is_superuser:

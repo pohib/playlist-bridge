@@ -91,6 +91,35 @@ class AdminConsolePrivilegeTests(TestCase):
         ordinary.refresh_from_db()
         self.assertTrue(ordinary.is_staff)
 
+    def test_staff_cannot_change_privileges_even_with_superuser_password(self):
+        target = self.user_model.objects.create_user(
+            username="protected-target", password="target-password",
+        )
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse("admin_console_update_privilege", args=[target.pk]),
+            {
+                "privilege": "superuser",
+                "enabled": "true",
+                "password": "root-password",
+                "confirmation": "ПОДТВЕРЖДАЮ",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        target.refresh_from_db()
+        self.assertFalse(target.is_staff)
+        self.assertFalse(target.is_superuser)
+        self.assertFalse(AdminAuditEvent.objects.filter(action="privilege.updated").exists())
+
+    def test_privilege_update_rejects_get_requests(self):
+        response = self.client.get(
+            reverse("admin_console_update_privilege", args=[self.staff.pk]),
+        )
+        self.assertEqual(response.status_code, 405)
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.is_staff)
+        self.assertFalse(AdminAuditEvent.objects.filter(action="privilege.updated").exists())
+
     def test_staff_privilege_change_requires_password_and_is_audited(self):
         url = reverse("admin_console_update_privilege", args=[self.staff.pk])
         response = self.client.post(url, {
@@ -104,6 +133,9 @@ class AdminConsolePrivilegeTests(TestCase):
         self.assertEqual(event.target_id, str(self.staff.pk))
         self.assertTrue(event.metadata["before"]["is_staff"])
         self.assertFalse(event.metadata["after"]["is_staff"])
+        self.assertEqual(event.metadata["privilege"], "staff")
+        self.assertNotIn("password", event.metadata)
+        self.assertNotIn("root-password", str(event.metadata))
 
     def test_superuser_grant_requires_explicit_phrase_and_sets_staff(self):
         url = reverse("admin_console_update_privilege", args=[self.staff.pk])
