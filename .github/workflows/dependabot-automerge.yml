@@ -12,13 +12,38 @@ concurrency:
 permissions:
   contents: write
   pull-requests: write
+  actions: read
 
 jobs:
   merge-passing-dependabot-pr:
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    if: >-
+      github.event.workflow_run.name == 'CI' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Merge Dependabot PR after every CI job passes
+      - name: Verify every required CI job succeeded
+        id: verify
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api --paginate "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | [.name, (.conclusion // "")] | @tsv')
+          required_jobs=(tests sast-sca-secrets container CodeQL dast)
+          for required in "${required_jobs[@]}"; do
+            if ! awk -F '\t' -v job="$required" '$1 == job && $2 == "success" { found++ } END { exit(found == 1 ? 0 : 1) }' <<< "$jobs"; then
+              echo "::error::Required CI job '$required' is missing, duplicated, or not successful."
+              printf '%s\n' "$jobs"
+              exit 1
+            fi
+          done
+          echo "All required CI jobs succeeded for run $RUN_ID."
+
+      - name: Merge the exact Dependabot PR revision
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
@@ -26,10 +51,11 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: |
+          set -euo pipefail
           pr_data=$(gh api --method GET "repos/$REPOSITORY/pulls" -f state=open -f head="$REPOSITORY_OWNER:$HEAD_BRANCH")
-          pr_number=$(jq -r --arg expected_sha "$HEAD_SHA" '[.[] | select(.user.login == "dependabot[bot]" and .head.sha == $expected_sha)] | first | .number // empty' <<< "$pr_data")
+          pr_number=$(jq -r --arg expected_sha "$HEAD_SHA" '[.[] | select(.user.login == "dependabot[bot]" and .base.ref == "main" and .head.sha == $expected_sha)] | first | .number // empty' <<< "$pr_data")
           if [[ -z "$pr_number" ]]; then
-            echo "No open Dependabot PR found for $HEAD_BRANCH."
+            echo "No open Dependabot PR found for $HEAD_BRANCH at the exact tested SHA $HEAD_SHA."
             exit 0
           fi
           merge_result=$(gh api --method PUT "repos/$REPOSITORY/pulls/$pr_number/merge" -f merge_method=squash -f sha="$HEAD_SHA")
@@ -38,4 +64,4 @@ jobs:
             jq -r '.message // "GitHub did not confirm the merge."' <<< "$merge_result"
             exit 1
           fi
-          echo "Merged Dependabot PR #$pr_number."
+          echo "Merged Dependabot PR #$pr_number after all required CI jobs succeeded."
