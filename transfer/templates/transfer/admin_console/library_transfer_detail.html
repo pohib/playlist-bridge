@@ -93,7 +93,11 @@
         <span>{{ operation.get_status_display }} · {{ operation.stage_display }}</span>
         {% if operation.is_stale %}<small class="admin-transfer-operation-warning">Нет обновлений {{ operation.age_display }}.</small>{% endif %}
         {% if operation.has_remote_checkpoint %}<small>Контрольный ID: …{{ operation.checkpoint_suffix }}</small>{% endif %}
-        {% if operation.recovery_guidance %}<small class="{% if operation.status == 'uncertain' or operation.is_stale %}admin-transfer-operation-warning{% endif %}">{{ operation.recovery_guidance }}</small>{% endif %}
+        <div class="admin-transfer-recovery-diagnostic">
+          <strong>Режим восстановления: {{ operation.recovery_mode_label }}</strong>
+          <small>{{ operation.recovery_block_reason }}</small>
+          {% if operation.recovery_guidance %}<small class="{% if operation.status == 'uncertain' or operation.is_stale or operation.status == 'failed' %}admin-transfer-operation-warning{% endif %}">{{ operation.recovery_guidance }}</small>{% endif %}
+        </div>
         {% if operation.display_error != "—" %}<small>{{ operation.display_error }}</small>{% endif %}
         {% if operation.history %}
         <div class="admin-transfer-reconciliation-history">
