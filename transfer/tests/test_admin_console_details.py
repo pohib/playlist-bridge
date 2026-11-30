@@ -372,16 +372,16 @@ class AdminConsoleDetailTests(TestCase):
             status=LibraryTransfer.Status.FAILED,
             heartbeat_at=now,
         )
-        old_event = LibraryTransferEvent.objects.create(
-            transfer=old_failure,
-            event_type=LibraryTransferEvent.Type.FAILED,
-            from_status=LibraryTransfer.Status.RUNNING,
-            to_status=LibraryTransfer.Status.FAILED,
-            stage="failed",
-        )
-        LibraryTransferEvent.objects.filter(pk=old_event.pk).update(
-            created_at=now - timedelta(days=2)
-        )
+        LibraryTransferEvent.objects.bulk_create([
+            LibraryTransferEvent(
+                transfer=old_failure,
+                event_type=LibraryTransferEvent.Type.FAILED,
+                from_status=LibraryTransfer.Status.RUNNING,
+                to_status=LibraryTransfer.Status.FAILED,
+                stage="failed",
+                created_at=now - timedelta(days=2),
+            )
+        ])
 
         self.grant("view_transferjob", TransferJob)
         self.grant("view_libraryprofile", LibraryProfile)
@@ -1217,6 +1217,56 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(
             audit.metadata["verification_method"],
             "read_only_provider_snapshot",
+        )
+
+    def test_read_only_reconciliation_rejects_get_without_calling_provider(self):
+        from unittest.mock import patch
+
+        from transfer.models import AdminAuditEvent
+
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="spotify-playlist-id",
+            status=LibraryTransfer.Status.REVIEW,
+        )
+        item = LibraryTransferItem.objects.create(
+            transfer=transfer,
+            source_track=self.playlist.tracks.get(),
+            position=0,
+            candidates=[{"id": "spotify-track-id"}],
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            item=item,
+            operation_key=f"manual-match:{item.pk}",
+            operation_type=LibraryTransferOperation.Type.MANUAL_MATCH,
+            status=LibraryTransferOperation.Status.UNCERTAIN,
+            result={"candidate_id": "spotify-track-id", "playlist_id": "spotify-playlist-id"},
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.grant("add_adminauditevent", AdminAuditEvent)
+        self.grant("view_adminauditevent", AdminAuditEvent)
+        self.client.force_login(self.staff)
+
+        with patch(
+            "transfer.services.library_transfer_reconciliation.reconcile_uncertain_manual_match"
+        ) as reconcile:
+            response = self.client.get(
+                reverse(
+                    "admin_console_verify_library_operation_reconciliation",
+                    args=[transfer.pk, operation.pk],
+                )
+            )
+
+        self.assertEqual(response.status_code, 405)
+        reconcile.assert_not_called()
+        self.assertFalse(
+            AdminAuditEvent.objects.filter(
+                action="library.operation_reconciliation_recorded",
+                target_id=str(operation.pk),
+            ).exists()
         )
 
     def test_admin_read_only_reconciliation_requires_audit_permissions(self):

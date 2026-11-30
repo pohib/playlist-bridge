@@ -134,6 +134,9 @@ class ImmutableEventQuerySet(models.QuerySet):
     def delete(self):
         raise ValidationError("Историю событий нельзя удалять массово.")
 
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise ValidationError("Историю событий нельзя изменять массовым обновлением.")
+
 
 class ImmutableEventManager(models.Manager.from_queryset(ImmutableEventQuerySet)):
     """Manager that preserves append-only semantics for event journals."""

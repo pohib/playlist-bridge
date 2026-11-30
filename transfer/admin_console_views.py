@@ -1680,6 +1680,15 @@ def console_verify_library_operation_reconciliation(request, transfer_id, operat
             "outcome": "inconclusive",
             "message": _safe_admin_error(str(exc)) or "Не удалось завершить сверку.",
         }
+    except Exception:
+        logger.exception(
+            "Admin read-only reconciliation failed for operation %s",
+            operation.pk,
+        )
+        result = {
+            "outcome": "inconclusive",
+            "message": "Не удалось выполнить проверку у провайдера. Подробности сохранены в журнале сервера.",
+        }
 
     _record_admin_audit(
         request,
