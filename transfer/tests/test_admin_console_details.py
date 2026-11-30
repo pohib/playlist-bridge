@@ -372,16 +372,14 @@ class AdminConsoleDetailTests(TestCase):
             status=LibraryTransfer.Status.FAILED,
             heartbeat_at=now,
         )
-        LibraryTransferEvent.objects.bulk_create([
-            LibraryTransferEvent(
+        with patch("django.utils.timezone.now", return_value=now - timedelta(days=2)):
+            LibraryTransferEvent.objects.create(
                 transfer=old_failure,
                 event_type=LibraryTransferEvent.Type.FAILED,
                 from_status=LibraryTransfer.Status.RUNNING,
                 to_status=LibraryTransfer.Status.FAILED,
                 stage="failed",
-                created_at=now - timedelta(days=2),
             )
-        ])
 
         self.grant("view_transferjob", TransferJob)
         self.grant("view_libraryprofile", LibraryProfile)
