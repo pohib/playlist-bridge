@@ -1,6 +1,8 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import DatabaseError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -119,6 +121,45 @@ class AdminConsoleAccountBanTests(TestCase):
         protected_url = reverse("admin_console_create_account_ban", args=[other_admin.pk])
         self.assertEqual(self.client.post(protected_url, {"reason": "test"}).status_code, 403)
         self.assertFalse(UserAccountBan.objects.exists())
+
+
+    def test_account_ban_creation_rolls_back_when_audit_write_fails(self):
+        url = reverse("admin_console_create_account_ban", args=[self.target.pk])
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(url, {"reason": "Проверка атомарности", "duration_hours": "12"})
+
+        self.assertFalse(UserAccountBan.objects.filter(user=self.target).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.account_banned", target_id=str(self.target.pk)
+        ).exists())
+
+    def test_account_ban_revocation_rolls_back_when_audit_write_fails(self):
+        ban = UserAccountBan.objects.create(
+            user=self.target, reason="Проверка атомарности", created_by=self.admin
+        )
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(
+                reverse("admin_console_revoke_account_ban", args=[self.target.pk, ban.pk])
+            )
+
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertIsNone(ban.revoked_by)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.account_ban_revoked", target_id=str(self.target.pk)
+        ).exists())
 
     def test_staff_without_change_user_permission_cannot_create_ban(self):
         staff = get_user_model().objects.create_user(
