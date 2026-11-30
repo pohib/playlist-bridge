@@ -602,6 +602,70 @@ class AdminConsoleAccessTests(TestCase):
         self.assertEqual(context["action"], "privilege.change_rejected")
         self.assertEqual(context["target_type"], "auth.User")
 
+    def test_audit_filter_action_options_use_human_readable_labels(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="privilege.change_rejected",
+            target_type="auth.User",
+            target_id="995",
+        )
+        self.client.force_login(self.staff_viewer)
+
+        response = self.client.get(reverse("admin_console_audit"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            '<option value="privilege.change_rejected" >Отклонена попытка изменения привилегий</option>',
+            html=False,
+        )
+        self.assertEqual(
+            next(
+                item for item in response.context["action_options"]
+                if item["value"] == "privilege.change_rejected"
+            )["label"],
+            "Отклонена попытка изменения привилегий",
+        )
+
+    def test_audit_pagination_preserves_active_filters(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        AdminAuditEvent.objects.bulk_create([
+            AdminAuditEvent(
+                actor=self.staff_viewer,
+                action="role.created",
+                target_type="auth.Group",
+                target_id=str(index),
+            )
+            for index in range(51)
+        ])
+        self.client.force_login(self.staff_viewer)
+
+        response = self.client.get(reverse("admin_console_audit"), {
+            "action": "role.created",
+            "actor": "staff-viewer",
+            "target_type": "auth.Group",
+            "date_from": "2026-01-01",
+            "date_to": "2026-12-31",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["page"].has_next())
+        self.assertContains(response, "?page=2")
+        self.assertContains(response, "action=role.created")
+        self.assertContains(response, "actor=staff-viewer")
+        self.assertContains(response, "target_type=auth.Group")
+        self.assertContains(response, "date_from=2026-01-01")
+        self.assertContains(response, "date_to=2026-12-31")
+
     def test_audit_invalid_date_range_returns_empty_page_without_error(self):
         permission = Permission.objects.get(
             content_type=ContentType.objects.get_for_model(AdminAuditEvent),

@@ -1808,6 +1808,14 @@ def console_audit(request):
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
         "actions": AdminAuditEvent.objects.order_by().values_list("action", flat=True).distinct(),
+        "action_options": [
+            {
+                "value": value,
+                "label": action_labels.get(value, "Системное действие"),
+            }
+            for value in AdminAuditEvent.objects.order_by()
+            .values_list("action", flat=True).distinct()
+        ],
     })
 
 
