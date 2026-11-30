@@ -6,8 +6,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import DatabaseError
 from django.http import HttpResponse
 from django.test import TestCase, override_settings
-from django.utils import timezone
 from django.urls import reverse
+from django.utils import timezone
 
 from transfer.models import (
     AdminAuditEvent,
