@@ -263,8 +263,11 @@ class AdminConsolePrivilegeTests(TestCase):
         self.assertTrue(other.is_superuser)
 
     def test_invalid_privilege_choice_is_audited(self):
+        target = self.user_model.objects.create_user(
+            username="invalid-privilege-target", password="target-password",
+        )
         response = self.client.post(
-            reverse("admin_console_update_privilege", args=[self.staff.pk]),
+            reverse("admin_console_update_privilege", args=[target.pk]),
             {
                 "privilege": "permissions",
                 "enabled": "true",
@@ -272,10 +275,11 @@ class AdminConsolePrivilegeTests(TestCase):
             },
         )
         self.assertEqual(response.status_code, 302)
-        self.staff.refresh_from_db()
-        self.assertFalse(self.staff.is_staff)
-        self.assertFalse(self.staff.is_superuser)
+        target.refresh_from_db()
+        self.assertFalse(target.is_staff)
+        self.assertFalse(target.is_superuser)
         event = AdminAuditEvent.objects.get(action="privilege.change_rejected")
+        self.assertEqual(event.target_id, str(target.pk))
         self.assertEqual(event.metadata["reason"], "invalid_privilege")
         self.assertEqual(event.metadata["privilege"], "unknown")
         self.assertNotIn("root-password", str(event.metadata))
