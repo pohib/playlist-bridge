@@ -2,7 +2,8 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.http import HttpResponse
-from django.test import TestCase, override_settings
+from django.db import DatabaseError
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from transfer.models import AdminAuditEvent
@@ -119,6 +120,54 @@ class AdminConsolePrivilegeTests(TestCase):
         self.staff.refresh_from_db()
         self.assertTrue(self.staff.is_staff)
         self.assertFalse(AdminAuditEvent.objects.filter(action="privilege.updated").exists())
+
+    def test_privilege_update_requires_csrf_token(self):
+        target = self.user_model.objects.create_user(
+            username="csrf-protected-target", password="target-password",
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.root)
+        response = csrf_client.post(
+            reverse("admin_console_update_privilege", args=[target.pk]),
+            {
+                "privilege": "superuser",
+                "enabled": "true",
+                "password": "root-password",
+                "confirmation": "ПОДТВЕРЖДАЮ",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        target.refresh_from_db()
+        self.assertFalse(target.is_staff)
+        self.assertFalse(target.is_superuser)
+        self.assertFalse(AdminAuditEvent.objects.filter(action="privilege.updated").exists())
+
+    def test_privilege_change_rolls_back_when_audit_write_fails(self):
+        target = self.user_model.objects.create_user(
+            username="atomic-privilege-target", password="target-password",
+        )
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(
+                reverse("admin_console_update_privilege", args=[target.pk]),
+                {
+                    "privilege": "superuser",
+                    "enabled": "true",
+                    "password": "root-password",
+                    "confirmation": "ПОДТВЕРЖДАЮ",
+                },
+            )
+        target.refresh_from_db()
+        self.assertFalse(target.is_staff)
+        self.assertFalse(target.is_superuser)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="privilege.updated", target_id=str(target.pk)
+        ).exists())
 
     def test_staff_privilege_change_requires_password_and_is_audited(self):
         url = reverse("admin_console_update_privilege", args=[self.staff.pk])
