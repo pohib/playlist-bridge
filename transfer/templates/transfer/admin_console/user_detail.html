@@ -37,9 +37,6 @@
 {% for ban in account_bans %}<tr><td>{{ ban.reason }}</td><td>{{ ban.created_at|date:"d.m.Y H:i" }}</td><td>{% if ban.expires_at %}{{ ban.expires_at|date:"d.m.Y H:i" }}{% else %}Бессрочно{% endif %}</td><td>{% if ban.revoked_at %}<span class="admin-tag">Снята</span>{% elif ban.is_active %}<span class="admin-tag tag-danger">Действует</span>{% else %}<span class="admin-tag tag-warning">Истекла</span>{% endif %}</td><td>{{ ban.created_by.get_username|default:"Система" }}</td><td>{% if not ban.revoked_at and ban.is_active %}<form method="post" action="{% url 'admin_console_revoke_account_ban' account.pk ban.pk %}">{% csrf_token %}<button class="table-action" type="submit">Снять</button></form>{% else %}—{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="admin-empty">История блокировок пуста.</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% endif %}
-</td><td><form method="post" action="{% url 'admin_console_revoke_ip_ban' account.pk ban.pk %}">{% csrf_token %}<button class="table-action" type="submit">Снять блокировку</button></form></td></tr>{% empty %}<tr><td colspan="4" class="admin-empty">Блокировок нет.</td></tr>{% endfor %}
-</tbody></table></div></section>
-{% endif %}
 {% if can_view_security %}
 <section class="admin-panel admin-detail-audit"><div class="admin-panel-heading"><div><span class="admin-overline">ТОЛЬКО SUPERUSER</span><h2>История входов и сетевые сведения</h2></div><span class="admin-tag tag-danger">Конфиденциально</span></div>
 <div class="admin-stat-grid">
