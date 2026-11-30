@@ -497,6 +497,7 @@ def console_user_detail(request, user_id):
         "user.account_banned": "Учётная запись заблокирована",
         "user.account_ban_revoked": "Ограничение учётной записи снято",
         "privilege.updated": "Изменены привилегии пользователя",
+        "privilege.change_rejected": "Отклонена попытка изменения привилегий",
     }
     for event in audit_events:
         event.action_label = action_labels.get(event.action, "Системное действие")

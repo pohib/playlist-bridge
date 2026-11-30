@@ -529,6 +529,100 @@ class AdminConsoleAccessTests(TestCase):
         }
         self.assertEqual(labels, actions)
 
+    def test_audit_search_does_not_expose_metadata_search_to_staff(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="privilege.change_rejected",
+            target_type="auth.User",
+            target_id="991",
+            metadata={"reason": "metadata-only-marker"},
+        )
+        self.client.force_login(self.staff_viewer)
+
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {"q": "metadata-only-marker"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(renderer.call_args.args[2]["page"].paginator.count, 0)
+
+        root = self.user_model.objects.create_superuser(
+            username="audit-search-root", email="audit-search-root@example.test",
+            password="test-password",
+        )
+        self.client.force_login(root)
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {"q": "metadata-only-marker"})
+
+        self.assertEqual(response.status_code, 200)
+        page = renderer.call_args.args[2]["page"]
+        self.assertEqual(page.paginator.count, 1)
+        self.assertEqual(page.object_list[0].action_label, "Отклонена попытка изменения привилегий")
+
+    def test_audit_filters_action_actor_target_and_date_range(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        matching = AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="privilege.change_rejected",
+            target_type="auth.User",
+            target_id="992",
+            metadata={"reason": "password_confirmation_failed"},
+        )
+        AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="role.created",
+            target_type="auth.Group",
+            target_id="993",
+        )
+        self.client.force_login(self.staff_viewer)
+
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {
+                "action": "privilege.change_rejected",
+                "actor": "staff-viewer",
+                "target_type": "auth.User",
+                "date_from": matching.created_at.date().isoformat(),
+                "date_to": matching.created_at.date().isoformat(),
+            })
+
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["page"].paginator.count, 1)
+        self.assertEqual(context["page"].object_list[0].pk, matching.pk)
+        self.assertEqual(context["action"], "privilege.change_rejected")
+        self.assertEqual(context["target_type"], "auth.User")
+
+    def test_audit_invalid_date_range_returns_empty_page_without_error(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="role.created",
+            target_type="auth.Group",
+            target_id="994",
+        )
+        self.client.force_login(self.staff_viewer)
+
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {
+                "date_from": "2026-12-02",
+                "date_to": "2026-12-01",
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(renderer.call_args.args[2]["page"].paginator.count, 0)
+
     def test_empty_safe_role_can_be_deleted_and_audited(self):
         root = self.user_model.objects.create_superuser(
             username="role-delete-root", email="role-delete-root@example.test", password="test-password"
