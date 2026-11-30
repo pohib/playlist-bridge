@@ -93,16 +93,22 @@ class LibraryTransferReconciliationTests(TestCase):
                 "to_stage",
             ),
         ):
-            with self.subTest(model=event._meta.label, operation="update"):
-                with self.assertRaises(ValidationError):
-                    queryset.update(**{field: "tampered"})
-            with self.subTest(model=event._meta.label, operation="delete"):
-                with self.assertRaises(ValidationError):
-                    queryset.delete()
-            with self.subTest(model=event._meta.label, operation="bulk_update"):
+            with (
+                self.subTest(model=event._meta.label, operation="update"),
+                self.assertRaises(ValidationError),
+            ):
+                queryset.update(**{field: "tampered"})
+            with (
+                self.subTest(model=event._meta.label, operation="delete"),
+                self.assertRaises(ValidationError),
+            ):
+                queryset.delete()
+            with (
+                self.subTest(model=event._meta.label, operation="bulk_update"),
+                self.assertRaises(ValidationError),
+            ):
                 setattr(event, field, "tampered")
-                with self.assertRaises(ValidationError):
-                    type(event).objects.bulk_update([event], [field])
+                type(event).objects.bulk_update([event], [field])
 
         transfer_event.refresh_from_db()
         operation_event.refresh_from_db()
