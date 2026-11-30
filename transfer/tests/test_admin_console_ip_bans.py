@@ -213,6 +213,28 @@ class AdminConsoleIPBanRegistryTests(TestCase):
         self.assertIn(reverse("login"), protected_response.url)
 
 
+
+    def test_ip_ban_management_is_only_available_in_the_global_registry(self):
+        target = self.user_model.objects.create_user(
+            username="ip-ban-detail-target", password="test-password"
+        )
+        UserIPBan.objects.create(
+            ip_address="203.0.113.240",
+            reason="Глобальная блокировка",
+            created_by=self.root,
+        )
+        self.client.force_login(self.root)
+
+        response = self.client.get(
+            reverse("admin_console_user_detail", args=[target.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("ip_bans", response.context)
+        self.assertNotContains(response, "Блокировка IP-адресов")
+        self.assertNotContains(response, "203.0.113.240")
+        self.assertNotIn("admin_console_ban_ip", response.context)
+
     def test_registry_filter_form_is_present_and_uses_named_controls(self):
         self.client.force_login(self.root)
         response = self.client.get(reverse("admin_console_ip_bans"))

@@ -645,8 +645,6 @@ def console_user_detail(request, user_id):
         "security_summary": security_summary,
         "latest_ip_event": latest_ip_event,
         "latest_activity_event": latest_activity_event,
-        "ip_bans": UserIPBan.objects.filter(revoked_at__isnull=True).order_by("-created_at")[:50] if request.user.is_superuser else [],
-        "can_manage_ip_bans": request.user.is_superuser,
         "can_view_security": request.user.is_superuser,
         "groups": current_groups,
         "safe_groups": safe_groups,
@@ -761,55 +759,6 @@ def console_revoke_account_ban(request, user_id, ban_id):
     )
     messages.success(request, "Ограничение снято.")
     return redirect("admin_console_user_detail", user_id=target.pk)
-
-@_staff
-@require_POST
-@transaction.atomic
-def console_ban_ip(request, user_id):
-    if not request.user.is_superuser:
-        raise PermissionDenied
-    target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
-    try:
-        address = str(ipaddress.ip_address((request.POST.get("ip_address") or "").strip()))
-    except ValueError:
-        messages.error(request, "Укажите корректный IP-адрес.")
-        return redirect("admin_console_user_detail", user_id=target.pk)
-    reason = (request.POST.get("reason") or "").strip()[:240]
-    if not reason:
-        messages.error(request, "Укажите причину блокировки.")
-        return redirect("admin_console_user_detail", user_id=target.pk)
-    raw_hours = (request.POST.get("duration_hours") or "").strip()
-    expires_at = None
-    if raw_hours:
-        try:
-            hours = int(raw_hours)
-            if not 1 <= hours <= 8760:
-                raise ValueError
-            expires_at = timezone.now() + timedelta(hours=hours)
-        except ValueError:
-            messages.error(request, "Срок блокировки должен быть от 1 до 8760 часов.")
-            return redirect("admin_console_user_detail", user_id=target.pk)
-    ban = UserIPBan.objects.create(ip_address=address, reason=reason, created_by=request.user, expires_at=expires_at)
-    _record_admin_audit(request, actor=request.user, action="security.ip_banned", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"before": None, "after": {"ip_address": address, "reason": reason, "expires_at": expires_at.isoformat() if expires_at else None, "created_by_id": request.user.pk, "user_id": target.pk, "active": True}})
-    messages.success(request, f"IP-адрес {address} заблокирован.")
-    return redirect("admin_console_user_detail", user_id=target.pk)
-
-
-@_staff
-@require_POST
-@transaction.atomic
-def console_revoke_ip_ban(request, user_id, ban_id):
-    if not request.user.is_superuser:
-        raise PermissionDenied
-    target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
-    ban = get_object_or_404(UserIPBan.objects.select_for_update(), pk=ban_id, revoked_at__isnull=True)
-    ban.revoked_at, ban.revoked_by = timezone.now(), request.user
-    ban.save(update_fields=["revoked_at", "revoked_by"])
-    _record_admin_audit(request, actor=request.user, action="security.ip_ban_revoked", target_type="transfer.UserIPBan", target_id=str(ban.pk), metadata={"before": {"ip_address": str(ban.ip_address), "reason": ban.reason, "expires_at": ban.expires_at.isoformat() if ban.expires_at else None, "active": True}, "after": {"ip_address": str(ban.ip_address), "reason": ban.reason, "expires_at": ban.expires_at.isoformat() if ban.expires_at else None, "revoked_by_id": request.user.pk, "active": False}, "user_id": target.pk})
-    messages.success(request, f"Блокировка IP {ban.ip_address} снята.")
-    return redirect("admin_console_user_detail", user_id=target.pk)
-
-
 
 @_staff
 @require_GET
