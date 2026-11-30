@@ -1392,7 +1392,7 @@ class AdminConsoleDetailTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "История состояния операции")
+        self.assertContains(response, "Хронология операции и восстановления")
         self.assertContains(response, "Выполняется → Требует сверки")
         self.assertContains(response, "Операция создана")
         self.assertNotContains(response, "never-render")
