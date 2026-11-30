@@ -99,28 +99,15 @@
           {% if operation.recovery_guidance %}<small class="{% if operation.status == 'uncertain' or operation.is_stale or operation.status == 'failed' %}admin-transfer-operation-warning{% endif %}">{{ operation.recovery_guidance }}</small>{% endif %}
         </div>
         {% if operation.display_error != "—" %}<small>{{ operation.display_error }}</small>{% endif %}
-        {% if operation.history %}
+        {% if operation.recovery_timeline %}
         <div class="admin-transfer-reconciliation-history">
-          <strong>История состояния операции</strong>
+          <strong>Хронология операции и восстановления</strong>
           <ul>
-            {% for event in operation.history %}
+            {% for entry in operation.recovery_timeline %}
             <li>
-              <span>{% if event.event_type == "created" %}Операция создана{% elif event.event_type == "status_changed" %}Статус: {{ event.from_status_display }} → {{ event.to_status_display }}{% else %}Этап: {{ event.from_stage|default:"—" }} → {{ event.to_stage|default:"—" }}{% endif %}</span>
-              <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"d.m.Y H:i:s" }}</time>
-            </li>
-            {% endfor %}
-          </ul>
-        </div>
-        {% endif %}
-        {% if can_view_operation_audit and operation.reconciliation_records %}
-        <div class="admin-transfer-reconciliation-history">
-          <strong>История ручной сверки</strong>
-          <ul>
-            {% for record in operation.reconciliation_records %}
-            <li>
-              <span>{{ record.outcome_label }} · {{ record.actor_label }}</span>
-              <time datetime="{{ record.created_at|date:'c' }}">{{ record.created_at|date:"d.m.Y H:i:s" }}</time>
-              {% if record.display_note %}<small>{{ record.display_note }}</small>{% endif %}
+              <span>{{ entry.title }}{% if entry.detail %} · {{ entry.detail }}{% endif %}</span>
+              <time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"d.m.Y H:i:s" }}</time>
+              {% if entry.kind == "reconciliation" %}<small>Ответственный: {{ entry.actor }}</small>{% endif %}
             </li>
             {% endfor %}
           </ul>
