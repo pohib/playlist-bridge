@@ -381,3 +381,24 @@ class AdminConsoleEventCenterTests(TestCase):
             target_type="transfer",
             target_id=str(job.pk),
         ).exists())
+
+    def test_stale_library_transfer_cannot_be_acknowledged_after_heartbeat_recovers(self):
+        transfer = self._create_library_transfer(
+            status=LibraryTransfer.Status.RUNNING,
+            heartbeat_at=timezone.now() - timedelta(minutes=10),
+        )
+        self.client.force_login(self.superuser)
+        transfer.heartbeat_at = timezone.now()
+        transfer.save(update_fields=["heartbeat_at"])
+
+        response = self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "library_transfer",
+            "event_id": str(transfer.pk),
+        })
+
+        self.assertRedirects(response, reverse("admin_console_events"))
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="events.acknowledged",
+            target_type="library_transfer",
+            target_id=str(transfer.pk),
+        ).exists())
