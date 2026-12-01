@@ -19,7 +19,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import DatabaseError, connection, transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -387,7 +387,11 @@ def console_integrations(request):
     )
     latest_provider_event = ProviderIntegrationEvent.objects.filter(
         provider=OuterRef("provider")
-    ).order_by("-created_at")
+    ).order_by("-created_at", "-pk")
+    latest_provider_error = ProviderIntegrationEvent.objects.filter(
+        provider=OuterRef("provider"),
+        severity=ProviderIntegrationEvent.Severity.ERROR,
+    ).order_by("-created_at", "-pk")
     provider_stats = {
         item["provider"]: item
         for item in ProviderIntegrationEvent.objects.values("provider").annotate(
@@ -400,6 +404,9 @@ def console_integrations(request):
             latest_at=Subquery(latest_provider_event.values("created_at")[:1]),
             latest_severity=Subquery(latest_provider_event.values("severity")[:1]),
             latest_operation=Subquery(latest_provider_event.values("operation")[:1]),
+            latest_error_at=Subquery(latest_provider_error.values("created_at")[:1]),
+            latest_error_operation=Subquery(latest_provider_error.values("operation")[:1]),
+            latest_error_message=Subquery(latest_provider_error.values("message")[:1]),
         )
     }
     provider_health = []
@@ -419,6 +426,12 @@ def console_integrations(request):
             "errors_24h": stats.get("errors_24h", 0),
             "latest_at": stats.get("latest_at"),
             "latest_operation": stats.get("latest_operation") or "—",
+            "latest_error_at": stats.get("latest_error_at"),
+            "latest_error_operation": stats.get("latest_error_operation") or "—",
+            "latest_error_message": (
+                _safe_admin_error(stats.get("latest_error_message"))
+                if stats.get("latest_error_message") else ""
+            ),
             "latest_severity": latest_severity,
             "latest_severity_label": severity_labels.get(latest_severity, "Нет событий"),
             "state_class": {
