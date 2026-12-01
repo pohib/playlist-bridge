@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -7,6 +8,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.http import HttpResponse
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from transfer.models import AdminAuditEvent, UserIPBan, UserSecurityEvent
 
@@ -101,6 +103,92 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertFalse(AdminAuditEvent.objects.filter(
             action__in=("security.ip_banned", "security.ip_ban_revoked")
         ).exists())
+
+
+    def test_ip_ban_registry_filters_states_and_searches_without_leaking_to_staff(self):
+        expired = UserIPBan.objects.create(
+            ip_address="203.0.113.101",
+            reason="expired abuse report",
+            created_by=self.superuser,
+            expires_at=timezone.now() - timedelta(hours=1),
+        )
+        UserIPBan.objects.create(
+            ip_address="203.0.113.102",
+            reason="active abuse report",
+            created_by=self.superuser,
+        )
+        revoked = UserIPBan.objects.create(
+            ip_address="203.0.113.103",
+            reason="revoked abuse report",
+            created_by=self.superuser,
+            revoked_at=timezone.now(),
+            revoked_by=self.superuser,
+        )
+        self.client.force_login(self.superuser)
+        with patch(
+            "transfer.admin_console_views.render", return_value=HttpResponse("ok")
+        ) as renderer:
+            response = self.client.get(
+                reverse("admin_console_ip_bans"),
+                {"status": "expired", "q": "expired abuse"},
+            )
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(list(context["page"].object_list), [expired])
+        self.assertEqual(context["status"], "expired")
+        self.assertEqual(context["query"], "expired abuse")
+        self.assertEqual(context["active_count"], 1)
+        self.assertEqual(context["expired_count"], 1)
+        self.assertEqual(context["revoked_count"], 1)
+        self.assertNotIn(revoked, context["page"].object_list)
+
+    def test_ip_ban_registry_pagination_preserves_active_filters(self):
+        for index in range(31):
+            UserIPBan.objects.create(
+                ip_address=f"198.51.100.{index + 1}",
+                reason="pagination-case",
+                created_by=self.superuser,
+            )
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse("admin_console_ip_bans"),
+            {"q": "pagination-case", "status": "active", "page": "2"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Страница 2 из 2")
+        self.assertContains(response, "q=pagination-case")
+        self.assertContains(response, "status=active")
+
+    def test_ip_ban_mutations_are_post_only_and_superuser_only(self):
+        ban = UserIPBan.objects.create(
+            ip_address="203.0.113.104", reason="method test", created_by=self.superuser
+        )
+        self.client.force_login(self.superuser)
+        self.assertEqual(
+            self.client.get(reverse("admin_console_create_ip_ban")).status_code, 405
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("admin_console_revoke_ip_ban_global", args=[ban.pk])
+            ).status_code,
+            405,
+        )
+        self.client.force_login(self.staff)
+        self.assertEqual(
+            self.client.post(reverse("admin_console_create_ip_ban"), {
+                "ip_address": "203.0.113.105", "reason": "staff attempt",
+            }).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("admin_console_revoke_ip_ban_global", args=[ban.pk])
+            ).status_code,
+            403,
+        )
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertEqual(UserIPBan.objects.count(), 1)
 
     def test_ip_ban_creation_rolls_back_when_audit_write_fails(self):
         self.client.force_login(self.superuser)
