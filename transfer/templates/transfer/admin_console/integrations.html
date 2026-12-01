@@ -38,7 +38,6 @@
                 {{ item.latest_error_operation }}
               </a>
               <small>{{ item.latest_error_at|date:"d.m.Y H:i:s" }}</small>
-              <div class="admin-event-message">{{ item.latest_error_message }}</div>
             {% else %}
               <span class="admin-muted">Ошибок нет</span>
             {% endif %}
