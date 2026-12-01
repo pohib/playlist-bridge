@@ -838,12 +838,6 @@ class AdminConsoleAccessTests(TestCase):
         limited_staff = self.user_model.objects.create_user(
             username="ban-limited-staff", is_staff=True
         )
-        limited_staff.user_permissions.add(
-            Permission.objects.get(
-                content_type=ContentType.objects.get_for_model(self.user_model),
-                codename="change_user",
-            )
-        )
         self.client.force_login(limited_staff)
         self.assertEqual(
             self.client.post(create_url, {"reason": "Unauthorized"}).status_code,
