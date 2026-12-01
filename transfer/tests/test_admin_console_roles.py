@@ -343,7 +343,11 @@ class AdminConsoleRoleManagementTests(TestCase):
             {"name": "операторы", "permissions": [str(self.safe_permission.pk)]},
         )
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(Group.objects.filter(name__iexact="операторы").count(), 1)
+        matching_groups = [
+            group for group in Group.objects.only("name")
+            if group.name.casefold() == "операторы"
+        ]
+        self.assertEqual(len(matching_groups), 1)
         self.assertFalse(AdminAuditEvent.objects.filter(action="role.created").exists())
 
     def test_role_update_rejects_case_insensitive_duplicate_name(self):
