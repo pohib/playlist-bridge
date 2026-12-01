@@ -940,3 +940,75 @@ class AdminConsoleAccessTests(TestCase):
         self.assertFalse(AdminAuditEvent.objects.filter(
             action="user.account_banned", target_id=str(target.pk)
         ).exists())
+
+
+    def test_account_activation_endpoint_is_post_only_and_permission_scoped(self):
+        root = self.user_model.objects.create_superuser(
+            username="toggle-endpoint-root", email="toggle-endpoint-root@example.test",
+            password="test-password",
+        )
+        target = self.user_model.objects.create_user(
+            username="toggle-endpoint-target", is_active=False
+        )
+        self.client.force_login(root)
+        url = reverse("admin_console_toggle_user", args=[target.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+
+        limited_staff = self.user_model.objects.create_user(
+            username="toggle-limited-staff", is_staff=True
+        )
+        self.client.force_login(limited_staff)
+        self.assertEqual(self.client.post(url).status_code, 403)
+
+        target.refresh_from_db()
+        self.assertFalse(target.is_active)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.activated", target_id=str(target.pk)
+        ).exists())
+
+    def test_account_activation_endpoint_requires_csrf_token(self):
+        root = self.user_model.objects.create_superuser(
+            username="toggle-csrf-root", email="toggle-csrf-root@example.test",
+            password="test-password",
+        )
+        target = self.user_model.objects.create_user(
+            username="toggle-csrf-target", is_active=False
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(root)
+
+        response = csrf_client.post(
+            reverse("admin_console_toggle_user", args=[target.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)
+        target.refresh_from_db()
+        self.assertFalse(target.is_active)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.activated", target_id=str(target.pk)
+        ).exists())
+
+    def test_account_activation_cannot_target_actor_or_superuser(self):
+        root = self.user_model.objects.create_superuser(
+            username="toggle-protected-root", email="toggle-protected-root@example.test",
+            password="test-password",
+        )
+        other_root = self.user_model.objects.create_superuser(
+            username="toggle-protected-other", email="toggle-protected-other@example.test",
+            password="test-password",
+        )
+        self.client.force_login(root)
+
+        for protected_target in (root, other_root):
+            response = self.client.post(
+                reverse("admin_console_toggle_user", args=[protected_target.pk])
+            )
+            self.assertEqual(response.status_code, 403)
+
+        root.refresh_from_db()
+        other_root.refresh_from_db()
+        self.assertTrue(root.is_active)
+        self.assertTrue(other_root.is_active)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action__in=["user.activated", "user.deactivated"]
+        ).exists())
