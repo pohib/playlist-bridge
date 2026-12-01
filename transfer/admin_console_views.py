@@ -47,6 +47,30 @@ from .services.common import TransferError
 logger = logging.getLogger(__name__)
 
 
+ADMIN_AUDIT_ACTION_LABELS = {
+    "user.activated": "Пользователь активирован",
+    "user.deactivated": "Пользователь отключён",
+    "user.account_banned": "Доступ пользователя ограничен",
+    "user.account_ban_revoked": "Ограничение доступа снято",
+    "security.ip_banned": "IP-адрес заблокирован",
+    "security.ip_ban_revoked": "Блокировка IP-адреса снята",
+    "role.created": "Роль создана",
+    "role.updated": "Роль изменена",
+    "role.deleted": "Роль удалена",
+    "user.groups_updated": "Группы пользователя изменены",
+    "auth.login_failed": "Неудачная попытка входа сотрудника",
+    "auth.login_throttled": "Попытка входа заблокирована ограничителем",
+    "auth.login_succeeded": "Сотрудник вошёл в систему",
+    "security.user_events_viewed": "Просмотрена история безопасности пользователя",
+    "security.events_viewed": "Просмотрен журнал безопасности",
+    "privilege.updated": "Изменены привилегии пользователя",
+    "privilege.change_rejected": "Отклонена попытка изменения привилегий",
+    "security.ip_bans_viewed": "Просмотрен реестр IP-блокировок",
+    "events.center_viewed": "Открыт центр событий",
+    "events.acknowledged": "Событие отмечено как проверенное",
+    "library.operation_reconciliation_recorded": "Результат сверки внешней операции записан",
+}
+
 _SECRET_VALUE_PATTERN = re.compile(
     r"(?i)\b(access[_-]?token|refresh[_-]?token|client[_-]?secret|"
     r"password|passwd|authorization|proxy-authorization|cookie|set-cookie|api[_-]?key)\b[\"']?"
@@ -153,6 +177,10 @@ def console_dashboard(request):
         "top_error_routes": [],
         "recent_request_errors": [],
     }
+    for event in context["recent_events"]:
+        event.action_label = ADMIN_AUDIT_ACTION_LABELS.get(
+            event.action, "Системное действие"
+        )
     if request.user.is_superuser:
         day_ago = timezone.now() - timedelta(hours=24)
         week_ago = timezone.now() - timedelta(days=7)
@@ -1760,29 +1788,7 @@ def console_audit(request):
         if date_to:
             events = events.filter(created_at__date__lte=date_to)
     page = Paginator(events, 50).get_page(request.GET.get("page"))
-    action_labels = {
-        "user.activated": "Пользователь активирован",
-        "user.deactivated": "Пользователь отключён",
-        "user.account_banned": "Доступ пользователя ограничен",
-        "user.account_ban_revoked": "Ограничение доступа снято",
-        "security.ip_banned": "IP-адрес заблокирован",
-        "security.ip_ban_revoked": "Блокировка IP-адреса снята",
-        "role.created": "Роль создана",
-        "role.updated": "Роль изменена",
-        "role.deleted": "Роль удалена",
-        "user.groups_updated": "Группы пользователя изменены",
-        "auth.login_failed": "Неудачная попытка входа сотрудника",
-        "auth.login_throttled": "Попытка входа заблокирована ограничителем",
-        "auth.login_succeeded": "Сотрудник вошёл в систему",
-        "security.user_events_viewed": "Просмотрена история безопасности пользователя",
-        "security.events_viewed": "Просмотрен журнал безопасности",
-        "privilege.updated": "Изменены привилегии пользователя",
-        "privilege.change_rejected": "Отклонена попытка изменения привилегий",
-        "security.ip_bans_viewed": "Просмотрен реестр IP-блокировок",
-        "events.center_viewed": "Открыт центр событий",
-        "events.acknowledged": "Событие отмечено как проверенное",
-        "library.operation_reconciliation_recorded": "Результат сверки внешней операции записан",
-    }
+    action_labels = ADMIN_AUDIT_ACTION_LABELS
     user_model = get_user_model()
     for event in page.object_list:
         event.action_label = action_labels.get(event.action, "Системное действие")
@@ -1908,17 +1914,7 @@ def console_events(request):
         ).values_list("target_type", "target_id")
     )
     events = []
-    labels = {
-        "user.activated": "Пользователь активирован",
-        "user.deactivated": "Пользователь отключён",
-        "role.created": "Роль создана",
-        "role.updated": "Роль изменена",
-        "role.deleted": "Роль удалена",
-        "user.groups_updated": "Группы пользователя изменены",
-        "privilege.updated": "Изменены привилегии пользователя",
-        "events.acknowledged": "Событие подтверждено",
-        "library.operation_reconciliation_recorded": "Результат сверки внешней операции записан",
-    }
+    labels = ADMIN_AUDIT_ACTION_LABELS
     user_label = get_user_model()._meta.label
     for item in (
         AdminAuditEvent.objects.exclude(action="events.center_viewed")

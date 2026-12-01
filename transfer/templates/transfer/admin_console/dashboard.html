@@ -32,7 +32,7 @@
     {% for job in recent_jobs %}<div class="admin-list-row"><span class="job-status status-{{ job.status }}"></span><div class="admin-row-main"><strong>{{ job.id|truncatechars:18 }}</strong><small>{{ job.created_at|date:"d.m.Y H:i" }} · {{ job.progress }} / {{ job.total }}</small></div><span class="admin-tag">{{ job.get_status_display }}</span></div>{% empty %}<p class="admin-empty">Задач пока нет.</p>{% endfor %}
   </section>{% endif %}
   {% if can_view_audit %}<section class="admin-panel"><div class="admin-panel-heading"><div><span class="admin-overline">ЖУРНАЛ ДЕЙСТВИЙ</span><h2>Действия администраторов</h2></div>{% if perms.transfer.view_adminauditevent %}<a href="{% url 'admin_console_audit' %}">Журнал →</a>{% endif %}</div>
-    {% for event in recent_events %}<div class="admin-list-row"><span class="audit-mark">↳</span><div class="admin-row-main"><strong>{{ event.action }}</strong><small>{{ event.actor.get_username|default:"Система" }} · {{ event.created_at|date:"d.m.Y H:i" }}</small></div></div>{% empty %}<p class="admin-empty">Привилегированных действий ещё не было.</p>{% endfor %}
+    {% for event in recent_events %}<div class="admin-list-row"><span class="audit-mark">↳</span><div class="admin-row-main"><strong>{{ event.action_label }}</strong><small>{{ event.actor.get_username|default:"Система" }} · {{ event.created_at|date:"d.m.Y H:i" }}</small></div></div>{% empty %}<p class="admin-empty">Привилегированных действий ещё не было.</p>{% endfor %}
   </section>{% endif %}
 </div>
 <div class="admin-notice"><strong>Безопасность панели</strong><span>Доступ закрыт для обычных пользователей. Разделы проверяют Django permissions отдельно; изменение состояния аккаунтов защищено POST + CSRF и записывается в аудит.</span></div>

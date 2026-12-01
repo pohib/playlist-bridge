@@ -436,6 +436,33 @@ class AdminConsoleAccessTests(TestCase):
         self.assertEqual(context["top_error_routes"], [])
         self.assertEqual(context["recent_request_errors"], [])
 
+    def test_dashboard_uses_human_readable_audit_action_labels(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="privilege.change_rejected",
+            target_type="auth.User",
+            target_id="996",
+        )
+        self.client.force_login(self.staff_viewer)
+
+        with patch(
+            "transfer.admin_console_views.render",
+            return_value=HttpResponse("ok"),
+        ) as renderer:
+            response = self.client.get(reverse("admin_console"))
+
+        self.assertEqual(response.status_code, 200)
+        event = renderer.call_args.args[2]["recent_events"][0]
+        self.assertEqual(
+            event.action_label,
+            "Отклонена попытка изменения привилегий",
+        )
+
     def test_staff_panel_responses_are_not_cacheable(self):
         self.client.force_login(self.staff_viewer)
         with patch(
