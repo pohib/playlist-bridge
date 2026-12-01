@@ -103,17 +103,31 @@ def _safe_parse_admin_date(value):
 
 def _redact_audit_metadata(value, *, hide_network=True):
     """Redact credentials for everyone and network identifiers for non-superusers."""
-    network_keys = {"ip_address", "user_agent", "remote_addr", "forwarded_for"}
+    network_keys = {
+        "ipaddress", "useragent", "remoteaddr", "forwardedfor", "xforwardedfor", "xrealip",
+    }
     secret_keys = {
-        "access_token", "refresh_token", "client_secret", "password", "passwd",
-        "authorization", "proxy_authorization", "cookie", "set_cookie", "api_key",
-        "secret", "token",
+        "access_token", "accesstoken", "refresh_token", "refreshtoken",
+        "client_secret", "clientsecret", "password", "passwd", "passwordhash",
+        "authorization", "proxyauthorization", "proxy_authorization",
+        "cookie", "setcookie", "set_cookie", "api_key", "apikey",
+        "secret", "token", "sessionid", "privatekey",
     }
     if isinstance(value, dict):
         redacted = {}
         for key, item in value.items():
             normalized_key = str(key).casefold().replace("-", "_")
-            if normalized_key in secret_keys or (hide_network and normalized_key in network_keys):
+            compact_key = normalized_key.replace("_", "")
+            is_secret = (
+                normalized_key in secret_keys
+                or compact_key in secret_keys
+                or compact_key.endswith((
+                    "accesstoken", "refreshtoken", "clientsecret", "password",
+                    "passwd", "authorization", "cookie", "apikey", "sessionid",
+                    "privatekey",
+                ))
+            )
+            if is_secret or (hide_network and compact_key in network_keys):
                 redacted[key] = "[скрыто]"
             else:
                 redacted[key] = _redact_audit_metadata(item, hide_network=hide_network)
