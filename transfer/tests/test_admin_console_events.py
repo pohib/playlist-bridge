@@ -108,6 +108,32 @@ class AdminConsoleEventCenterTests(TestCase):
         self.assertEqual(len(first.context["page"].object_list), 50)
         self.assertEqual(len(second.context["page"].object_list), 5)
 
+    def test_event_center_warns_when_a_source_exceeds_its_feed_limit(self):
+        AdminAuditEvent.objects.bulk_create([
+            AdminAuditEvent(actor=self.superuser, action=f"test.event.{index}")
+            for index in range(301)
+        ])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("admin_console_events"), {"category": "admin"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["feed_truncated"])
+        self.assertContains(response, "часть более старых событий не попала")
+
+    def test_event_center_does_not_warn_when_sources_fit_their_limits(self):
+        AdminAuditEvent.objects.bulk_create([
+            AdminAuditEvent(actor=self.superuser, action=f"test.event.{index}")
+            for index in range(55)
+        ])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("admin_console_events"), {"category": "admin"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["feed_truncated"])
+        self.assertNotContains(response, "часть более старых событий не попала")
+
     def test_staff_cannot_acknowledge_security_event(self):
         event = UserSecurityEvent.objects.create(
             username_snapshot="blocked-account",
