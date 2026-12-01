@@ -301,3 +301,59 @@ class AdminConsoleRoleManagementTests(TestCase):
             [f"{self.safe_permission.content_type.app_label}.{self.safe_permission.codename}"],
         )
         self.assertIsNone(event.metadata["after"])
+
+    def test_role_creation_rejects_duplicate_permission_ids(self):
+        response = self.client.post(
+            reverse("admin_console_create_group"),
+            {
+                "name": "Повторяющиеся права",
+                "permissions": [
+                    str(self.safe_permission.pk),
+                    str(self.safe_permission.pk),
+                ],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Group.objects.filter(name="Повторяющиеся права").exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(action="role.created").exists())
+
+    def test_role_update_rejects_duplicate_permission_ids_without_mutation(self):
+        response = self.client.post(
+            reverse("admin_console_update_group", args=[self.safe_group.pk]),
+            {
+                "name": "Изменение с дублем",
+                "permissions": [
+                    str(self.safe_permission.pk),
+                    str(self.safe_permission.pk),
+                ],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.safe_group.refresh_from_db()
+        self.assertEqual(self.safe_group.name, "Операторы")
+        self.assertEqual(
+            list(self.safe_group.permissions.values_list("pk", flat=True)),
+            [self.safe_permission.pk],
+        )
+        self.assertFalse(AdminAuditEvent.objects.filter(action="role.updated").exists())
+
+    def test_role_creation_rejects_case_insensitive_duplicate_name(self):
+        response = self.client.post(
+            reverse("admin_console_create_group"),
+            {"name": "операторы", "permissions": [str(self.safe_permission.pk)]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Group.objects.filter(name__iexact="операторы").count(), 1)
+        self.assertFalse(AdminAuditEvent.objects.filter(action="role.created").exists())
+
+    def test_role_update_rejects_case_insensitive_duplicate_name(self):
+        other = Group.objects.create(name="Редакторы")
+        response = self.client.post(
+            reverse("admin_console_update_group", args=[self.safe_group.pk]),
+            {"name": "редакторы", "permissions": [str(self.safe_permission.pk)]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.safe_group.refresh_from_db()
+        self.assertEqual(self.safe_group.name, "Операторы")
+        self.assertEqual(other.name, "Редакторы")
+        self.assertFalse(AdminAuditEvent.objects.filter(action="role.updated").exists())
