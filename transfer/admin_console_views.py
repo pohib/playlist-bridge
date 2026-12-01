@@ -72,15 +72,15 @@ ADMIN_AUDIT_ACTION_LABELS = {
 }
 
 _SECRET_VALUE_PATTERN = re.compile(
-    r"(?i)\\b(access[_-]?token|refresh[_-]?token|client[_-]?secret|"
+    r"(?i)\b(access[_-]?token|refresh[_-]?token|client[_-]?secret|"
     r"password(?:hash)?|passwd|authorization|proxy[_-]?authorization|cookie|"
-    r"set[_-]?cookie|api[_-]?key|session[_-]?id|private[_-]?key)\\b[\\\"']?"
-    r"(\\s*[:=]\\s*)(?:Bearer\\s+\\S+|Basic\\s+\\S+|\\\"[^\\\"]*\\\"|'[^']*'|[^\\s,;}]+)"
+    r"set[_-]?cookie|api[_-]?key|session[_-]?id|private[_-]?key)\b[\"']?"
+    r"(\s*[:=]\s*)(?:Bearer\s+\S+|Basic\s+\S+|\"[^\"]*\"|'[^']*'|[^\s,;}]+)"
 )
-_BEARER_PATTERN = re.compile(r"(?i)\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+/-]+=*")
+_BEARER_PATTERN = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*")
 _SENSITIVE_QUERY_PATTERN = re.compile(
     r"(?i)([?&](?:access[_-]?token|refresh[_-]?token|client[_-]?secret|"
-    r"api[_-]?key|session[_-]?id|private[_-]?key|key)=)[^&#\\s]+"
+    r"api[_-]?key|session[_-]?id|private[_-]?key|key)=)[^&#\s]+"
 )
 
 
