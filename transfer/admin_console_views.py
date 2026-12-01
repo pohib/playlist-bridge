@@ -385,12 +385,55 @@ def console_integrations(request):
         youtube_music=Count("id", filter=Q(provider=ProviderIntegrationEvent.Provider.YOUTUBE_MUSIC)),
         yandex_music=Count("id", filter=Q(provider=ProviderIntegrationEvent.Provider.YANDEX_MUSIC)),
     )
+    latest_provider_event = ProviderIntegrationEvent.objects.filter(
+        provider=OuterRef("provider")
+    ).order_by("-created_at")
+    provider_stats = {
+        item["provider"]: item
+        for item in ProviderIntegrationEvent.objects.values("provider").annotate(
+            total=Count("id"),
+            last_24h=Count("id", filter=Q(created_at__gte=now - timedelta(hours=24))),
+            errors_24h=Count("id", filter=Q(
+                created_at__gte=now - timedelta(hours=24),
+                severity=ProviderIntegrationEvent.Severity.ERROR,
+            )),
+            latest_at=Subquery(latest_provider_event.values("created_at")[:1]),
+            latest_severity=Subquery(latest_provider_event.values("severity")[:1]),
+            latest_operation=Subquery(latest_provider_event.values("operation")[:1]),
+        )
+    }
+    provider_health = []
+    severity_labels = {
+        ProviderIntegrationEvent.Severity.INFO: "Информация",
+        ProviderIntegrationEvent.Severity.WARNING: "Предупреждение",
+        ProviderIntegrationEvent.Severity.ERROR: "Ошибка",
+    }
+    for value, label in ProviderIntegrationEvent.Provider.choices:
+        stats = provider_stats.get(value, {})
+        latest_severity = stats.get("latest_severity")
+        provider_health.append({
+            "value": value,
+            "label": label,
+            "total": stats.get("total", 0),
+            "last_24h": stats.get("last_24h", 0),
+            "errors_24h": stats.get("errors_24h", 0),
+            "latest_at": stats.get("latest_at"),
+            "latest_operation": stats.get("latest_operation") or "—",
+            "latest_severity": latest_severity,
+            "latest_severity_label": severity_labels.get(latest_severity, "Нет событий"),
+            "state_class": {
+                ProviderIntegrationEvent.Severity.INFO: "tag-success",
+                ProviderIntegrationEvent.Severity.WARNING: "tag-warn",
+                ProviderIntegrationEvent.Severity.ERROR: "tag-danger",
+            }.get(latest_severity, ""),
+        })
     page = Paginator(events, 30).get_page(request.GET.get("page"))
     for event in page.object_list:
         event.display_message = _safe_admin_error(event.message)
     return render(request, "transfer/admin_console/integrations.html", {
         "page": page,
         "summary": summary,
+        "provider_health": provider_health,
         "provider": provider,
         "category": category,
         "severity": severity,
