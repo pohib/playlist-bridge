@@ -37,6 +37,12 @@ class AdminConsoleEventCenterTests(TestCase):
 
     def test_event_center_combines_admin_security_and_failed_transfer_events(self):
         AdminAuditEvent.objects.create(actor=self.superuser, action="role.created")
+        AdminAuditEvent.objects.create(
+            actor=self.superuser,
+            action="privilege.change_rejected",
+            target_type="auth.User",
+            target_id="123",
+        )
         UserSecurityEvent.objects.create(
             username_snapshot="suspicious-user",
             event_type=UserSecurityEvent.EventType.LOGIN_THROTTLED,
@@ -52,6 +58,7 @@ class AdminConsoleEventCenterTests(TestCase):
         response = self.client.get(reverse("admin_console_events"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Роль создана")
+        self.assertContains(response, "Отклонена попытка изменения привилегий")
         self.assertContains(response, "Попытка входа ограничена")
         self.assertContains(response, "Перенос завершился ошибкой")
         self.assertNotContains(response, "internal failure text")
