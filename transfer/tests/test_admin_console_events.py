@@ -382,6 +382,66 @@ class AdminConsoleEventCenterTests(TestCase):
             target_id=str(job.pk),
         ).exists())
 
+
+    def test_event_center_detects_stale_queued_library_transfers(self):
+        queued = self._create_library_transfer(status=LibraryTransfer.Status.QUEUED)
+        queued.created_at = timezone.now() - timedelta(minutes=10)
+        queued.save(update_fields=["created_at"])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            reverse("admin_console_events"),
+            {"category": "transfer", "state": "open"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        events = response.context["page"].object_list
+        queued_event = next(
+            event for event in events
+            if event.get("event_type") == "library_transfer"
+            and event.get("event_id") == str(queued.pk)
+        )
+        self.assertEqual(queued_event["title"], "Возможно, перенос медиатеки завис")
+        self.assertTrue(queued_event["acknowledgeable"])
+
+    def test_stale_queued_library_transfer_can_be_acknowledged(self):
+        queued = self._create_library_transfer(status=LibraryTransfer.Status.QUEUED)
+        queued.created_at = timezone.now() - timedelta(minutes=10)
+        queued.save(update_fields=["created_at"])
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "library_transfer",
+            "event_id": str(queued.pk),
+        })
+
+        self.assertRedirects(response, reverse("admin_console_events"))
+        self.assertTrue(AdminAuditEvent.objects.filter(
+            action="events.acknowledged",
+            target_type="library_transfer",
+            target_id=str(queued.pk),
+        ).exists())
+
+    def test_stale_queued_library_transfer_cannot_be_acknowledged_after_dispatch_recovers(self):
+        queued = self._create_library_transfer(status=LibraryTransfer.Status.QUEUED)
+        queued.created_at = timezone.now() - timedelta(minutes=10)
+        queued.save(update_fields=["created_at"])
+        self.client.force_login(self.superuser)
+        queued.heartbeat_at = timezone.now()
+        queued.save(update_fields=["heartbeat_at"])
+
+        response = self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "library_transfer",
+            "event_id": str(queued.pk),
+        })
+
+        self.assertRedirects(response, reverse("admin_console_events"))
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="events.acknowledged",
+            target_type="library_transfer",
+            target_id=str(queued.pk),
+        ).exists())
+
     def test_stale_library_transfer_cannot_be_acknowledged_after_heartbeat_recovers(self):
         transfer = self._create_library_transfer(
             status=LibraryTransfer.Status.RUNNING,
