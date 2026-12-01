@@ -19,6 +19,27 @@
   <article class="admin-stat"><span>Яндекс Музыка</span><strong>{{ summary.yandex_music }}</strong></article>
 </div>
 <section class="admin-panel">
+  <div class="admin-panel-heading"><div><span class="admin-overline">СОСТОЯНИЕ ПО ЖУРНАЛУ</span><h2>Активность сервисов</h2></div></div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>Сервис</th><th>Событий всего</th><th>За 24 часа</th><th>Ошибок за 24 часа</th><th>Последнее событие</th><th>Последняя операция</th></tr></thead>
+      <tbody>
+      {% for item in provider_health %}
+        <tr>
+          <td><strong>{{ item.label }}</strong></td>
+          <td>{{ item.total }}</td>
+          <td>{{ item.last_24h }}</td>
+          <td>{% if item.errors_24h %}<span class="admin-tag tag-danger">{{ item.errors_24h }}</span>{% else %}0{% endif %}</td>
+          <td>{% if item.latest_at %}<span class="admin-tag {{ item.state_class }}">{{ item.latest_severity_label }}</span><small>{{ item.latest_at|date:"d.m.Y H:i:s" }}</small>{% else %}<span class="admin-muted">Нет событий в журнале</span>{% endif %}</td>
+          <td>{{ item.latest_operation }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="admin-muted">Это сводка последних записанных событий, а не активная проверка доступности API. Отсутствие событий не означает, что сервис недоступен.</p>
+</section>
+<section class="admin-panel">
   <div class="admin-panel-heading"><div><span class="admin-overline">ЖУРНАЛ</span><h2>События интеграций</h2></div></div>
   <form method="get" class="admin-filter admin-filter-wrap">
     <label>Сервис<select name="provider"><option value="">Все сервисы</option>{% for value,label in providers %}<option value="{{ value }}" {% if provider == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
