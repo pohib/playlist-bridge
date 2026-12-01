@@ -2,12 +2,13 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.db import DatabaseError
 from django.contrib.contenttypes.models import ContentType
 from django.http import HttpResponse
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
-from transfer.models import AdminAuditEvent, UserSecurityEvent
+from transfer.models import AdminAuditEvent, UserIPBan, UserSecurityEvent
 
 
 class AdminConsoleSecurityTests(TestCase):
@@ -18,6 +19,119 @@ class AdminConsoleSecurityTests(TestCase):
         user_type = ContentType.objects.get_for_model(self.user_model)
         self.staff.user_permissions.add(Permission.objects.get(content_type=user_type, codename="view_user"))
         self.superuser = self.user_model.objects.create_superuser(username="security-root", email="root@example.test", password="test-password")
+
+
+    def test_ip_ban_registry_is_superuser_only(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("admin_console_ip_bans")).status_code, 403)
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_ip_bans"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            AdminAuditEvent.objects.filter(
+                actor=self.superuser, action="security.ip_bans_viewed"
+            ).exists()
+        )
+
+    def test_ip_ban_creation_normalizes_address_and_records_audit(self):
+        self.client.force_login(self.superuser)
+        response = self.client.post(reverse("admin_console_create_ip_ban"), {
+            "ip_address": "2001:0db8:0:0:0:0:0:1",
+            "reason": "  Abuse report  ",
+            "duration_hours": "24",
+        })
+        self.assertRedirects(response, reverse("admin_console_ip_bans"))
+        ban = UserIPBan.objects.get()
+        self.assertEqual(ban.ip_address, "2001:db8::1")
+        self.assertEqual(ban.reason, "Abuse report")
+        self.assertEqual(ban.created_by, self.superuser)
+        self.assertIsNotNone(ban.expires_at)
+        event = AdminAuditEvent.objects.get(action="security.ip_banned")
+        self.assertEqual(event.actor, self.superuser)
+        self.assertEqual(event.target_id, str(ban.pk))
+        self.assertEqual(event.metadata["after"]["ip_address"], "2001:db8::1")
+
+    def test_ip_ban_creation_rejects_invalid_address_and_missing_reason(self):
+        self.client.force_login(self.superuser)
+        endpoint = reverse("admin_console_create_ip_ban")
+        for payload in (
+            {"ip_address": "not-an-ip", "reason": "Abuse"},
+            {"ip_address": "203.0.113.9", "reason": "   "},
+        ):
+            response = self.client.post(endpoint, payload)
+            self.assertRedirects(response, reverse("admin_console_ip_bans"))
+        self.assertFalse(UserIPBan.objects.exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(action="security.ip_banned").exists())
+
+    def test_ip_ban_revocation_is_audited_and_cannot_be_repeated(self):
+        ban = UserIPBan.objects.create(
+            ip_address="203.0.113.90", reason="Abuse", created_by=self.superuser
+        )
+        self.client.force_login(self.superuser)
+        endpoint = reverse("admin_console_revoke_ip_ban_global", args=[ban.pk])
+        response = self.client.post(endpoint)
+        self.assertRedirects(response, reverse("admin_console_ip_bans"))
+        ban.refresh_from_db()
+        self.assertEqual(ban.revoked_by, self.superuser)
+        self.assertIsNotNone(ban.revoked_at)
+        event = AdminAuditEvent.objects.get(action="security.ip_ban_revoked")
+        self.assertEqual(event.target_id, str(ban.pk))
+        self.assertEqual(event.metadata["before"]["active"], True)
+        self.assertEqual(event.metadata["after"]["active"], False)
+        self.assertEqual(self.client.post(endpoint).status_code, 404)
+        self.assertEqual(AdminAuditEvent.objects.filter(action="security.ip_ban_revoked").count(), 1)
+
+    def test_ip_ban_mutations_require_csrf(self):
+        ban = UserIPBan.objects.create(
+            ip_address="203.0.113.91", reason="CSRF test", created_by=self.superuser
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.superuser)
+        create_response = csrf_client.post(reverse("admin_console_create_ip_ban"), {
+            "ip_address": "203.0.113.92", "reason": "CSRF create",
+        })
+        revoke_response = csrf_client.post(
+            reverse("admin_console_revoke_ip_ban_global", args=[ban.pk])
+        )
+        self.assertEqual(create_response.status_code, 403)
+        self.assertEqual(revoke_response.status_code, 403)
+        self.assertEqual(UserIPBan.objects.count(), 1)
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action__in=("security.ip_banned", "security.ip_ban_revoked")
+        ).exists())
+
+    def test_ip_ban_creation_rolls_back_when_audit_write_fails(self):
+        self.client.force_login(self.superuser)
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(reverse("admin_console_create_ip_ban"), {
+                "ip_address": "203.0.113.93", "reason": "Atomic create",
+            })
+        self.assertFalse(UserIPBan.objects.exists())
+
+    def test_ip_ban_revocation_rolls_back_when_audit_write_fails(self):
+        ban = UserIPBan.objects.create(
+            ip_address="203.0.113.94", reason="Atomic revoke", created_by=self.superuser
+        )
+        self.client.force_login(self.superuser)
+        with (
+            patch(
+                "transfer.admin_console_views.AdminAuditEvent.objects.create",
+                side_effect=DatabaseError("audit storage unavailable"),
+            ),
+            self.assertRaises(DatabaseError),
+        ):
+            self.client.post(reverse("admin_console_revoke_ip_ban_global", args=[ban.pk]))
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertIsNone(ban.revoked_by)
 
     def test_only_superuser_sees_security_history_on_user_detail(self):
         UserSecurityEvent.objects.create(user=self.target, username_snapshot=self.target.get_username(), event_type=UserSecurityEvent.EventType.LOGIN_SUCCEEDED, ip_address="203.0.113.8", user_agent="Test browser")
