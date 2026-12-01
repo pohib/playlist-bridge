@@ -13,6 +13,10 @@ from django.utils import timezone
 from transfer.models import AdminAuditEvent, UserIPBan, UserSecurityEvent
 
 
+@override_settings(STORAGES={
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
 class AdminConsoleSecurityTests(TestCase):
     def setUp(self):
         self.user_model = get_user_model()
