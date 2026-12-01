@@ -442,6 +442,46 @@ class AdminConsoleEventCenterTests(TestCase):
             target_id=str(queued.pk),
         ).exists())
 
+
+    def test_recent_dispatch_attempt_prevents_queued_transfer_from_being_marked_stale(self):
+        queued = self._create_library_transfer(status=LibraryTransfer.Status.QUEUED)
+        queued.created_at = timezone.now() - timedelta(minutes=10)
+        queued.dispatch_attempted_at = timezone.now()
+        queued.save(update_fields=["created_at", "dispatch_attempted_at"])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            reverse("admin_console_events"),
+            {"category": "transfer", "state": "open"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        events = response.context["page"].object_list
+        self.assertFalse(any(
+            event.get("event_type") == "library_transfer"
+            and event.get("event_id") == str(queued.pk)
+            for event in events
+        ))
+
+    def test_recent_dispatch_attempt_blocks_stale_queued_transfer_acknowledgement(self):
+        queued = self._create_library_transfer(status=LibraryTransfer.Status.QUEUED)
+        queued.created_at = timezone.now() - timedelta(minutes=10)
+        queued.dispatch_attempted_at = timezone.now()
+        queued.save(update_fields=["created_at", "dispatch_attempted_at"])
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "library_transfer",
+            "event_id": str(queued.pk),
+        })
+
+        self.assertRedirects(response, reverse("admin_console_events"))
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="events.acknowledged",
+            target_type="library_transfer",
+            target_id=str(queued.pk),
+        ).exists())
+
     def test_stale_library_transfer_cannot_be_acknowledged_after_heartbeat_recovers(self):
         transfer = self._create_library_transfer(
             status=LibraryTransfer.Status.RUNNING,
