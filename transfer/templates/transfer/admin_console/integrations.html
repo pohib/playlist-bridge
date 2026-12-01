@@ -22,7 +22,7 @@
   <div class="admin-panel-heading"><div><span class="admin-overline">СОСТОЯНИЕ ПО ЖУРНАЛУ</span><h2>Активность сервисов</h2></div></div>
   <div class="admin-table-wrap">
     <table class="admin-table">
-      <thead><tr><th>Сервис</th><th>Событий всего</th><th>За 24 часа</th><th>Ошибок за 24 часа</th><th>Последнее событие</th><th>Последняя операция</th></tr></thead>
+      <thead><tr><th>Сервис</th><th>Событий всего</th><th>За 24 часа</th><th>Ошибок за 24 часа</th><th>Последнее событие</th><th>Последняя операция</th><th>Последняя ошибка</th></tr></thead>
       <tbody>
       {% for item in provider_health %}
         <tr>
@@ -32,6 +32,17 @@
           <td>{% if item.errors_24h %}<span class="admin-tag tag-danger">{{ item.errors_24h }}</span>{% else %}0{% endif %}</td>
           <td>{% if item.latest_at %}<span class="admin-tag {{ item.state_class }}">{{ item.latest_severity_label }}</span><small>{{ item.latest_at|date:"d.m.Y H:i:s" }}</small>{% else %}<span class="admin-muted">Нет событий в журнале</span>{% endif %}</td>
           <td>{{ item.latest_operation }}</td>
+          <td>
+            {% if item.latest_error_at %}
+              <a href="{% url 'admin_console_integrations' %}?provider={{ item.value|urlencode }}&amp;severity=error">
+                {{ item.latest_error_operation }}
+              </a>
+              <small>{{ item.latest_error_at|date:"d.m.Y H:i:s" }}</small>
+              <div class="admin-event-message">{{ item.latest_error_message }}</div>
+            {% else %}
+              <span class="admin-muted">Ошибок нет</span>
+            {% endif %}
+          </td>
         </tr>
       {% endfor %}
       </tbody>
