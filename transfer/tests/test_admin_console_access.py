@@ -590,6 +590,14 @@ class AdminConsoleAccessTests(TestCase):
             ],
             "x_forwarded_for": "198.51.100.10",
             "x-real-ip": "198.51.100.11",
+            "provider_error": (
+                "accessToken=access-inline refreshToken:refresh-inline "
+                "apiKey=api-inline sessionId=session-inline privateKey=private-inline"
+            ),
+            "provider_url": (
+                "https://provider.test/callback?refreshToken=query-refresh"
+                "&privateKey=query-private&apiKey=query-api"
+            ),
         }
         event = AdminAuditEvent.objects.create(
             actor=self.staff_viewer,
@@ -617,6 +625,16 @@ class AdminConsoleAccessTests(TestCase):
         self.assertEqual(staff_event.display_metadata["nested"][2]["privateKey"], "[скрыто]")
         self.assertEqual(staff_event.display_metadata["x_forwarded_for"], "[скрыто]")
         self.assertEqual(staff_event.display_metadata["x-real-ip"], "[скрыто]")
+        self.assertEqual(
+            staff_event.display_metadata["provider_error"],
+            "accessToken=[скрыто] refreshToken:[скрыто] apiKey=[скрыто] "
+            "sessionId=[скрыто] privateKey=[скрыто]",
+        )
+        self.assertEqual(
+            staff_event.display_metadata["provider_url"],
+            "https://provider.test/callback?refreshToken=[скрыто]"
+            "&privateKey=[скрыто]&apiKey=[скрыто]",
+        )
 
         root = self.user_model.objects.create_superuser(
             username="credential-audit-root",
@@ -635,6 +653,10 @@ class AdminConsoleAccessTests(TestCase):
         self.assertEqual(root_event.display_metadata["oauth_access_token"], "[скрыто]")
         self.assertEqual(root_event.display_metadata["nested"][0]["Authorization"], "[скрыто]")
         self.assertEqual(root_event.display_metadata["x_forwarded_for"], "198.51.100.10")
+        self.assertIn("[скрыто]", root_event.display_metadata["provider_error"])
+        self.assertNotIn("query-refresh", root_event.display_metadata["provider_url"])
+        self.assertNotIn("query-private", root_event.display_metadata["provider_url"])
+        self.assertNotIn("query-api", root_event.display_metadata["provider_url"])
 
     def test_audit_action_labels_cover_security_and_event_center_operations(self):
         permission = Permission.objects.get(
