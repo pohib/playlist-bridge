@@ -5,7 +5,7 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db import DatabaseError
 from django.http import HttpResponse
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -812,4 +812,131 @@ class AdminConsoleAccessTests(TestCase):
         self.assertTrue(Group.objects.filter(pk=role.pk).exists())
         self.assertFalse(AdminAuditEvent.objects.filter(
             action="role.deleted", target_id=str(role.pk)
+        ).exists())
+
+
+    def test_account_ban_endpoints_are_post_only_and_permission_scoped(self):
+        from transfer.models import UserAccountBan
+
+        root = self.user_model.objects.create_superuser(
+            username="ban-endpoint-root", email="ban-endpoint-root@example.test",
+            password="test-password",
+        )
+        target = self.user_model.objects.create_user(username="ban-endpoint-target")
+        ban = UserAccountBan.objects.create(
+            user=target, reason="Endpoint guard", created_by=root
+        )
+        self.client.force_login(root)
+
+        create_url = reverse("admin_console_create_account_ban", args=[target.pk])
+        revoke_url = reverse(
+            "admin_console_revoke_account_ban", args=[target.pk, ban.pk]
+        )
+        self.assertEqual(self.client.get(create_url).status_code, 405)
+        self.assertEqual(self.client.get(revoke_url).status_code, 405)
+
+        limited_staff = self.user_model.objects.create_user(
+            username="ban-limited-staff", is_staff=True
+        )
+        limited_staff.user_permissions.add(
+            Permission.objects.get(
+                content_type=ContentType.objects.get_for_model(self.user_model),
+                codename="change_user",
+            )
+        )
+        self.client.force_login(limited_staff)
+        self.assertEqual(
+            self.client.post(create_url, {"reason": "Unauthorized"}).status_code,
+            403,
+        )
+        self.assertEqual(self.client.post(revoke_url).status_code, 403)
+
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertFalse(UserAccountBan.objects.filter(
+            user=target, reason="Unauthorized"
+        ).exists())
+
+    def test_account_ban_endpoints_require_csrf_tokens(self):
+        from transfer.models import UserAccountBan
+
+        root = self.user_model.objects.create_superuser(
+            username="ban-csrf-root", email="ban-csrf-root@example.test",
+            password="test-password",
+        )
+        target = self.user_model.objects.create_user(username="ban-csrf-target")
+        ban = UserAccountBan.objects.create(
+            user=target, reason="CSRF guard", created_by=root
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(root)
+
+        create_response = csrf_client.post(
+            reverse("admin_console_create_account_ban", args=[target.pk]),
+            {"reason": "Forged request"},
+        )
+        revoke_response = csrf_client.post(
+            reverse("admin_console_revoke_account_ban", args=[target.pk, ban.pk])
+        )
+
+        self.assertEqual(create_response.status_code, 403)
+        self.assertEqual(revoke_response.status_code, 403)
+        self.assertFalse(UserAccountBan.objects.filter(
+            user=target, reason="Forged request"
+        ).exists())
+        ban.refresh_from_db()
+        self.assertIsNone(ban.revoked_at)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action__in=["user.account_banned", "user.account_ban_revoked"],
+            target_id=str(target.pk),
+        ).exists())
+
+    def test_account_ban_cannot_target_actor_or_superuser(self):
+        from transfer.models import UserAccountBan
+
+        root = self.user_model.objects.create_superuser(
+            username="ban-protected-root", email="ban-protected-root@example.test",
+            password="test-password",
+        )
+        other_root = self.user_model.objects.create_superuser(
+            username="ban-protected-other", email="ban-protected-other@example.test",
+            password="test-password",
+        )
+        self.client.force_login(root)
+
+        for protected_target in (root, other_root):
+            response = self.client.post(
+                reverse("admin_console_create_account_ban", args=[protected_target.pk]),
+                {"reason": "Must be rejected"},
+            )
+            self.assertEqual(response.status_code, 403)
+
+        self.assertFalse(UserAccountBan.objects.exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.account_banned"
+        ).exists())
+
+    def test_account_ban_validation_rejects_blank_reason_and_invalid_duration(self):
+        from transfer.models import UserAccountBan
+
+        root = self.user_model.objects.create_superuser(
+            username="ban-validation-root", email="ban-validation-root@example.test",
+            password="test-password",
+        )
+        target = self.user_model.objects.create_user(username="ban-validation-target")
+        self.client.force_login(root)
+        url = reverse("admin_console_create_account_ban", args=[target.pk])
+
+        for payload in (
+            {"reason": "   ", "duration_hours": "24"},
+            {"reason": "Invalid duration", "duration_hours": "8761"},
+            {"reason": "Invalid duration", "duration_hours": "1.5"},
+            {"reason": "Invalid duration", "duration_hours": "-1"},
+        ):
+            response = self.client.post(url, payload)
+            self.assertEqual(response.status_code, 302)
+
+        self.assertFalse(UserAccountBan.objects.filter(user=target).exists())
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="user.account_banned", target_id=str(target.pk)
         ).exists())
