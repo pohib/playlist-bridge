@@ -511,24 +511,10 @@ def console_user_detail(request, user_id):
         target_type=user_model._meta.label,
         target_id=str(account.pk),
     ).select_related("actor")[:20]
-    action_labels = {
-        "user.activated": "Пользователь активирован",
-        "user.deactivated": "Пользователь отключён",
-        "user.groups_updated": "Группы пользователя изменены",
-        "auth.login_failed": "Неудачная попытка входа сотрудника",
-        "auth.login_throttled": "Попытка входа заблокирована ограничителем",
-        "auth.login_succeeded": "Сотрудник вошёл в систему",
-        "security.user_events_viewed": "Просмотрена история безопасности пользователя",
-        "security.events_viewed": "Просмотрен журнал безопасности",
-        "security.ip_banned": "IP-адрес заблокирован",
-        "security.ip_ban_revoked": "Блокировка IP снята",
-        "user.account_banned": "Учётная запись заблокирована",
-        "user.account_ban_revoked": "Ограничение учётной записи снято",
-        "privilege.updated": "Изменены привилегии пользователя",
-        "privilege.change_rejected": "Отклонена попытка изменения привилегий",
-    }
     for event in audit_events:
-        event.action_label = action_labels.get(event.action, "Системное действие")
+        event.action_label = ADMIN_AUDIT_ACTION_LABELS.get(
+            event.action, "Системное действие"
+        )
     can_change_users = request.user.has_perm("auth.change_user")
     current_groups = list(account.groups.prefetch_related("permissions__content_type").order_by("name"))
     has_unsafe_groups = any(not _is_safe_group(group) for group in current_groups)
