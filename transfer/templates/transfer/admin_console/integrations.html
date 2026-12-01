@@ -26,7 +26,7 @@
       <tbody>
       {% for item in provider_health %}
         <tr>
-          <td><strong>{{ item.label }}</strong></td>
+          <td><strong><a href="{% url 'admin_console_integrations' %}?provider={{ item.value|urlencode }}">{{ item.label }}</a></strong></td>
           <td>{{ item.total }}</td>
           <td>{{ item.last_24h }}</td>
           <td>{% if item.errors_24h %}<span class="admin-tag tag-danger">{{ item.errors_24h }}</span>{% else %}0{% endif %}</td>
