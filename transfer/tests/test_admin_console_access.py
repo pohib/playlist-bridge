@@ -267,6 +267,48 @@ class AdminConsoleAccessTests(TestCase):
         self.assertEqual(context["account"].pk, self.regular_user.pk)
         self.assertFalse(context["can_toggle_account"])
 
+
+    def test_user_detail_uses_shared_human_readable_audit_action_labels(self):
+        content_type = ContentType.objects.get_for_model(self.user_model)
+        self.staff_viewer.user_permissions.add(
+            Permission.objects.get(content_type=content_type, codename="view_user")
+        )
+        AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="events.acknowledged",
+            target_type=self.user_model._meta.label,
+            target_id=str(self.regular_user.pk),
+        )
+        AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="privilege.change_rejected",
+            target_type=self.user_model._meta.label,
+            target_id=str(self.regular_user.pk),
+        )
+        self.client.force_login(self.staff_viewer)
+
+        with patch(
+            "transfer.admin_console_views.render",
+            return_value=HttpResponse("ok"),
+        ) as renderer:
+            response = self.client.get(
+                reverse("admin_console_user_detail", args=[self.regular_user.pk])
+            )
+
+        self.assertEqual(response.status_code, 200)
+        audit_events = {
+            event.action: event.action_label
+            for event in renderer.call_args.args[2]["audit_events"]
+        }
+        self.assertEqual(
+            audit_events["privilege.change_rejected"],
+            "Отклонена попытка изменения привилегий",
+        )
+        self.assertEqual(
+            audit_events["events.acknowledged"],
+            "Событие отмечено как проверенное",
+        )
+
     def test_user_detail_rejects_regular_users(self):
         self.client.force_login(self.regular_user)
         response = self.client.get(reverse("admin_console_user_detail", args=[self.regular_user.pk]))
