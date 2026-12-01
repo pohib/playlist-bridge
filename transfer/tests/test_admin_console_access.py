@@ -598,6 +598,14 @@ class AdminConsoleAccessTests(TestCase):
                 "https://provider.test/callback?refreshToken=query-refresh"
                 "&privateKey=query-private&apiKey=query-api"
             ),
+            "provider_error_aliases": (
+                "token=plain-token secret=plain-secret api_token=api-token"
+                " webhook_secret=webhook-secret signingKey=signing-secret"
+            ),
+            "provider_url_aliases": (
+                "https://provider.test/callback?token=query-token"
+                "&secret=query-secret&api_token=query-api-token"
+            ),
         }
         event = AdminAuditEvent.objects.create(
             actor=self.staff_viewer,
@@ -634,6 +642,16 @@ class AdminConsoleAccessTests(TestCase):
             staff_event.display_metadata["provider_url"],
             "https://provider.test/callback?refreshToken=[скрыто]"
             "&privateKey=[скрыто]&apiKey=[скрыто]",
+        )
+        self.assertEqual(
+            staff_event.display_metadata["provider_error_aliases"],
+            "token=[скрыто] secret=[скрыто] api_token=[скрыто] "
+            "webhook_secret=[скрыто] signingKey=[скрыто]",
+        )
+        self.assertEqual(
+            staff_event.display_metadata["provider_url_aliases"],
+            "https://provider.test/callback?token=[скрыто]"
+            "&secret=[скрыто]&api_token=[скрыто]",
         )
 
         root = self.user_model.objects.create_superuser(
