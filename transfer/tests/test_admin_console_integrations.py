@@ -155,6 +155,42 @@ class AdminConsoleIntegrationEventTests(TestCase):
         self.assertEqual(response.context["summary"]["spotify"], 1)
         self.assertEqual(response.context["summary"]["vk"], 1)
 
+    def test_provider_activity_summary_shows_latest_recorded_status_per_service(self):
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.SPOTIFY,
+            operation="search_catalog",
+            category=ProviderIntegrationEvent.Category.PROVIDER,
+            severity=ProviderIntegrationEvent.Severity.ERROR,
+            message="Spotify returned an error",
+        )
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.VK,
+            operation="audio_search",
+            category=ProviderIntegrationEvent.Category.INFO if hasattr(
+                ProviderIntegrationEvent.Category, "INFO"
+            ) else ProviderIntegrationEvent.Category.UNKNOWN,
+            severity=ProviderIntegrationEvent.Severity.INFO,
+            message="VK request completed",
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("admin_console_integrations"))
+
+        self.assertEqual(response.status_code, 200)
+        health = {
+            item["value"]: item for item in response.context["provider_health"]
+        }
+        self.assertEqual(health["spotify"]["total"], 1)
+        self.assertEqual(health["spotify"]["errors_24h"], 1)
+        self.assertEqual(health["spotify"]["latest_severity"], "error")
+        self.assertEqual(health["spotify"]["latest_operation"], "search_catalog")
+        self.assertEqual(health["vk"]["latest_severity"], "info")
+        self.assertEqual(health["vk"]["latest_operation"], "audio_search")
+        self.assertEqual(health["soundcloud"]["total"], 0)
+        self.assertIsNone(health["soundcloud"]["latest_at"])
+        self.assertContains(response, "Активность сервисов")
+        self.assertContains(response, "не активная проверка доступности API")
+
     def test_failure_recorder_redacts_secrets_and_classifies_provider(self):
         error = RuntimeError(
             "Spotify API failed: Authorization: Bearer very-secret-token "
