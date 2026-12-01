@@ -119,7 +119,7 @@ class AdminConsoleEventCenterTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["feed_truncated"])
-        self.assertContains(response, "часть более старых событий не попала")
+        self.assertContains(response, "Показана не вся история событий")
 
     def test_event_center_does_not_warn_when_sources_fit_their_limits(self):
         AdminAuditEvent.objects.bulk_create([
