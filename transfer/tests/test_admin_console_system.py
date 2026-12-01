@@ -73,6 +73,55 @@ class AdminConsoleSystemTests(TestCase):
         self.assertNotContains(response, "TOKEN_ENCRYPTION_KEY")
         self.assertNotContains(response, "root@example.test")
 
+    @override_settings(
+        DEBUG=False,
+        SECURE_SSL_REDIRECT=True,
+        SESSION_COOKIE_SECURE=True,
+        CSRF_COOKIE_SECURE=True,
+        SECURE_HSTS_SECONDS=31536000,
+        SECURE_CONTENT_TYPE_NOSNIFF=True,
+        X_FRAME_OPTIONS="DENY",
+    )
+    def test_deployment_security_diagnostics_report_hardened_configuration(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_system"))
+
+        self.assertEqual(response.status_code, 200)
+        checks = {item["label"]: item for item in response.context["deployment_checks"]}
+        self.assertEqual(len(checks), 7)
+        self.assertTrue(all(item["status"] == "ok" for item in checks.values()))
+        self.assertContains(response, "Secure cookie сессии")
+        self.assertContains(response, "Secure cookie CSRF")
+        self.assertContains(response, "HSTS")
+
+    @override_settings(
+        DEBUG=True,
+        SECURE_SSL_REDIRECT=False,
+        SESSION_COOKIE_SECURE=False,
+        CSRF_COOKIE_SECURE=False,
+        SECURE_HSTS_SECONDS=0,
+        SECURE_CONTENT_TYPE_NOSNIFF=False,
+        X_FRAME_OPTIONS="ALLOW",
+    )
+    def test_deployment_security_diagnostics_flag_weak_configuration(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin_console_system"))
+
+        self.assertEqual(response.status_code, 200)
+        checks = {item["label"]: item for item in response.context["deployment_checks"]}
+        self.assertEqual(checks["DEBUG"]["status"], "error")
+        self.assertTrue(all(
+            checks[label]["status"] == "warning"
+            for label in (
+                "Принудительный HTTPS",
+                "Secure cookie сессии",
+                "Secure cookie CSRF",
+                "HSTS",
+                "Защита MIME-типа",
+                "Защита от clickjacking",
+            )
+        ))
+
     def test_yandex_music_diagnostics_do_not_expose_oauth_token_values(self):
         self.client.force_login(self.superuser)
         response = self.client.get(reverse("admin_console_system"))
