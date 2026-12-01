@@ -2027,14 +2027,20 @@ def console_events(request):
     )
     stale_library_transfers = (
         LibraryTransfer.objects.filter(
-            status__in=(LibraryTransfer.Status.QUEUED, LibraryTransfer.Status.RUNNING)
-        )
-        .filter(
-            Q(heartbeat_at__lt=stale_before)
-            | Q(heartbeat_at__isnull=True, created_at__lt=stale_before)
+            Q(status=LibraryTransfer.Status.RUNNING)
+            & (
+                Q(heartbeat_at__lt=stale_before)
+                | Q(heartbeat_at__isnull=True, created_at__lt=stale_before)
+            )
+            | Q(status=LibraryTransfer.Status.QUEUED, created_at__lt=stale_before)
+            & (
+                Q(dispatch_attempted_at__isnull=True)
+                | Q(dispatch_attempted_at__lt=stale_before)
+            )
+            & (Q(heartbeat_at__isnull=True) | Q(heartbeat_at__lt=stale_before))
         )
         .select_related("source_playlist")
-        .order_by("heartbeat_at", "created_at")[:150]
+        .order_by("heartbeat_at", "dispatch_attempted_at", "created_at")[:150]
     )
     for item in failed_library_transfers:
         events.append({
@@ -2055,7 +2061,11 @@ def console_events(request):
         })
     for item in stale_library_transfers:
         events.append({
-            "occurred_at": item.heartbeat_at or item.created_at,
+            "occurred_at": max(
+                value for value in (
+                    item.heartbeat_at, item.dispatch_attempted_at, item.created_at
+                ) if value is not None
+            ),
             "category": "transfer",
             "category_label": "Переносы",
             "severity": "warning",
@@ -2189,7 +2199,11 @@ def console_acknowledge_event(request):
                 LibraryTransfer.objects.select_for_update(),
                 pk=event_id,
             )
-            activity_at = event.heartbeat_at or event.created_at
+            activity_at = max(
+                value for value in (
+                    event.heartbeat_at, event.dispatch_attempted_at, event.created_at
+                ) if value is not None
+            )
             stale = bool(
                 event.status in {
                     LibraryTransfer.Status.QUEUED,
