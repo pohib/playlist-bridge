@@ -2470,20 +2470,27 @@ def console_groups(request):
     })
 
 
+def _group_name_exists(name, *, exclude_pk=None):
+    normalized_name = name.casefold()
+    groups = Group.objects.only("pk", "name").iterator()
+    return any(
+        group.name.casefold() == normalized_name and group.pk != exclude_pk
+        for group in groups
+    )
+
+
 @_staff
 @permission_required("auth.view_group", raise_exception=True)
 @permission_required("auth.add_group", raise_exception=True)
 @require_POST
 @transaction.atomic
 def console_create_group(request):
-    from django.contrib.auth.models import Group
-
     name = (request.POST.get("name") or "").strip()[:150]
     selected_ids = request.POST.getlist("permissions")
     if not name:
         messages.error(request, "Укажите название роли.")
         return redirect("admin_console_groups")
-    if Group.objects.filter(name__iexact=name).exists():
+    if _group_name_exists(name):
         messages.error(request, "Роль с таким названием уже существует.")
         return redirect("admin_console_groups")
     allowed = _safe_role_permissions()
@@ -2544,7 +2551,7 @@ def console_update_group(request, group_id):
     if not name:
         messages.error(request, "Укажите название роли.")
         return redirect("admin_console_groups")
-    if Group.objects.filter(name__iexact=name).exclude(pk=group.pk).exists():
+    if _group_name_exists(name, exclude_pk=group.pk):
         messages.error(request, "Роль с таким названием уже существует.")
         return redirect("admin_console_groups")
     if any(not value.isdecimal() for value in selected_ids) or len(selected_ids) != len(set(selected_ids)):
