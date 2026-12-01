@@ -26,8 +26,13 @@
   </tbody></table></div>
 </section>
 <section class="admin-panel">
-  <div class="admin-panel-heading"><div><span class="admin-overline">БЕЗОПАСНОСТЬ РАЗВЁРТЫВАНИЯ</span><h2>Режим приложения</h2></div></div>
-  <div class="admin-list-row"><div class="admin-row-main"><strong>Режим DEBUG</strong><small>В production должен быть выключен.</small></div><span class="admin-tag {% if debug_enabled %}tag-danger{% else %}tag-success{% endif %}">{% if debug_enabled %}Включён{% else %}Выключен{% endif %}</span></div>
-  <div class="admin-list-row"><div class="admin-row-main"><strong>Принудительный HTTPS</strong><small>Проверка настройки SECURE_SSL_REDIRECT.</small></div><span class="admin-tag {% if secure_redirect %}tag-success{% else %}tag-warn{% endif %}">{% if secure_redirect %}Включён{% else %}Выключен{% endif %}</span></div>
+  <div class="admin-panel-heading"><div><span class="admin-overline">БЕЗОПАСНОСТЬ РАЗВЁРТЫВАНИЯ</span><h2>Проверки защитных настроек</h2></div></div>
+  <p class="admin-muted">Проверяются значения конфигурации Django. Это статическая проверка настроек, а не внешний аудит HTTPS-контура или reverse proxy.</p>
+  {% for item in deployment_checks %}
+  <div class="admin-list-row">
+    <div class="admin-row-main"><strong>{{ item.label }}</strong><small>{{ item.detail }}</small></div>
+    <span class="admin-tag {% if item.status == 'error' %}tag-danger{% elif item.status == 'warning' %}tag-warn{% else %}tag-success{% endif %}">{{ item.state_label }}</span>
+  </div>
+  {% endfor %}
 </section>
 {% endblock %}
