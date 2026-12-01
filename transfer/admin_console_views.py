@@ -530,7 +530,59 @@ def console_system(request):
         },
     ]
     database_backend = {"postgresql": "PostgreSQL", "sqlite": "SQLite"}.get(connection.vendor, connection.vendor)
-    return render(request, "transfer/admin_console/system.html", {"checks": checks, "integrations": integrations, "debug_enabled": settings.DEBUG, "secure_redirect": settings.SECURE_SSL_REDIRECT, "database_backend": database_backend, "database_backend_is_sqlite": connection.vendor == "sqlite"})
+    deployment_checks = [
+        {
+            "label": "DEBUG",
+            "status": "error" if settings.DEBUG else "ok",
+            "state_label": "Включён" if settings.DEBUG else "Выключен",
+            "detail": "В production DEBUG должен быть выключен.",
+        },
+        {
+            "label": "Принудительный HTTPS",
+            "status": "ok" if settings.SECURE_SSL_REDIRECT else "warning",
+            "state_label": "Включён" if settings.SECURE_SSL_REDIRECT else "Выключен",
+            "detail": "SECURE_SSL_REDIRECT перенаправляет HTTP-запросы на HTTPS.",
+        },
+        {
+            "label": "Secure cookie сессии",
+            "status": "ok" if settings.SESSION_COOKIE_SECURE else "warning",
+            "state_label": "Включён" if settings.SESSION_COOKIE_SECURE else "Выключен",
+            "detail": "SESSION_COOKIE_SECURE запрещает отправку cookie сессии по обычному HTTP.",
+        },
+        {
+            "label": "Secure cookie CSRF",
+            "status": "ok" if settings.CSRF_COOKIE_SECURE else "warning",
+            "state_label": "Включён" if settings.CSRF_COOKIE_SECURE else "Выключен",
+            "detail": "CSRF_COOKIE_SECURE ограничивает передачу CSRF-cookie защищённым соединением.",
+        },
+        {
+            "label": "HSTS",
+            "status": "ok" if settings.SECURE_HSTS_SECONDS >= 31536000 else "warning",
+            "state_label": f"{settings.SECURE_HSTS_SECONDS} сек.",
+            "detail": "Для production рекомендуется HSTS не менее одного года после проверки HTTPS на всех доменах.",
+        },
+        {
+            "label": "Защита MIME-типа",
+            "status": "ok" if settings.SECURE_CONTENT_TYPE_NOSNIFF else "warning",
+            "state_label": "Включена" if settings.SECURE_CONTENT_TYPE_NOSNIFF else "Выключена",
+            "detail": "X-Content-Type-Options: nosniff снижает риск MIME-sniffing.",
+        },
+        {
+            "label": "Защита от clickjacking",
+            "status": "ok" if settings.X_FRAME_OPTIONS in {"DENY", "SAMEORIGIN"} else "warning",
+            "state_label": settings.X_FRAME_OPTIONS,
+            "detail": "Для приложения обычно достаточно DENY или SAMEORIGIN, если встраивание не требуется.",
+        },
+    ]
+    return render(request, "transfer/admin_console/system.html", {
+        "checks": checks,
+        "integrations": integrations,
+        "deployment_checks": deployment_checks,
+        "debug_enabled": settings.DEBUG,
+        "secure_redirect": settings.SECURE_SSL_REDIRECT,
+        "database_backend": database_backend,
+        "database_backend_is_sqlite": connection.vendor == "sqlite",
+    })
 
 
 @_staff
