@@ -1917,6 +1917,31 @@ def console_events(request):
             target_type__in=("security", "transfer", "library_transfer"),
         ).values_list("target_type", "target_id")
     )
+    feed_truncated = any((
+        AdminAuditEvent.objects.exclude(action="events.center_viewed").count() > 300,
+        UserSecurityEvent.objects.exclude(
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY
+        ).count() > 300,
+        TransferJob.objects.filter(status=TransferJob.Status.FAILED).count() > 150,
+        TransferJob.objects.filter(status=TransferJob.Status.RUNNING).filter(
+            Q(heartbeat_at__lt=stale_before)
+            | Q(heartbeat_at__isnull=True, started_at__lt=stale_before)
+        ).count() > 150,
+        LibraryTransfer.objects.filter(status=LibraryTransfer.Status.FAILED).count() > 150,
+        LibraryTransfer.objects.filter(
+            Q(status=LibraryTransfer.Status.RUNNING)
+            & (
+                Q(heartbeat_at__lt=stale_before)
+                | Q(heartbeat_at__isnull=True, created_at__lt=stale_before)
+            )
+            | Q(status=LibraryTransfer.Status.QUEUED, created_at__lt=stale_before)
+            & (
+                Q(dispatch_attempted_at__isnull=True)
+                | Q(dispatch_attempted_at__lt=stale_before)
+            )
+            & (Q(heartbeat_at__isnull=True) | Q(heartbeat_at__lt=stale_before))
+        ).count() > 150,
+    ))
     events = []
     labels = ADMIN_AUDIT_ACTION_LABELS
     user_label = get_user_model()._meta.label
@@ -2143,6 +2168,7 @@ def console_events(request):
     )
     return render(request, "transfer/admin_console/events.html", {
         "page": page,
+        "feed_truncated": feed_truncated,
         "query": query,
         "category": category,
         "severity": severity,
