@@ -1911,37 +1911,49 @@ def console_events(request):
 
     now = timezone.now()
     stale_before = now - timedelta(minutes=5)
+    category = (request.GET.get("category") or "").strip()
+    if category not in {"admin", "security", "transfer"}:
+        category = ""
     acknowledged_keys = set(
         AdminAuditEvent.objects.filter(
             action="events.acknowledged",
             target_type__in=("security", "transfer", "library_transfer"),
         ).values_list("target_type", "target_id")
     )
-    feed_truncated = any((
-        AdminAuditEvent.objects.exclude(action="events.center_viewed").count() > 300,
-        UserSecurityEvent.objects.exclude(
-            event_type=UserSecurityEvent.EventType.USER_ACTIVITY
-        ).count() > 300,
-        TransferJob.objects.filter(status=TransferJob.Status.FAILED).count() > 150,
-        TransferJob.objects.filter(status=TransferJob.Status.RUNNING).filter(
-            Q(heartbeat_at__lt=stale_before)
-            | Q(heartbeat_at__isnull=True, started_at__lt=stale_before)
-        ).count() > 150,
-        LibraryTransfer.objects.filter(status=LibraryTransfer.Status.FAILED).count() > 150,
-        LibraryTransfer.objects.filter(
-            Q(status=LibraryTransfer.Status.RUNNING)
-            & (
+    feed_limits = []
+    if not category or category == "admin":
+        feed_limits.append(
+            AdminAuditEvent.objects.exclude(action="events.center_viewed").count() > 300
+        )
+    if not category or category == "security":
+        feed_limits.append(
+            UserSecurityEvent.objects.exclude(
+                event_type=UserSecurityEvent.EventType.USER_ACTIVITY
+            ).count() > 300
+        )
+    if not category or category == "transfer":
+        feed_limits.extend((
+            TransferJob.objects.filter(status=TransferJob.Status.FAILED).count() > 150,
+            TransferJob.objects.filter(status=TransferJob.Status.RUNNING).filter(
                 Q(heartbeat_at__lt=stale_before)
-                | Q(heartbeat_at__isnull=True, created_at__lt=stale_before)
-            )
-            | Q(status=LibraryTransfer.Status.QUEUED, created_at__lt=stale_before)
-            & (
-                Q(dispatch_attempted_at__isnull=True)
-                | Q(dispatch_attempted_at__lt=stale_before)
-            )
-            & (Q(heartbeat_at__isnull=True) | Q(heartbeat_at__lt=stale_before))
-        ).count() > 150,
-    ))
+                | Q(heartbeat_at__isnull=True, started_at__lt=stale_before)
+            ).count() > 150,
+            LibraryTransfer.objects.filter(status=LibraryTransfer.Status.FAILED).count() > 150,
+            LibraryTransfer.objects.filter(
+                Q(status=LibraryTransfer.Status.RUNNING)
+                & (
+                    Q(heartbeat_at__lt=stale_before)
+                    | Q(heartbeat_at__isnull=True, created_at__lt=stale_before)
+                )
+                | Q(status=LibraryTransfer.Status.QUEUED, created_at__lt=stale_before)
+                & (
+                    Q(dispatch_attempted_at__isnull=True)
+                    | Q(dispatch_attempted_at__lt=stale_before)
+                )
+                & (Q(heartbeat_at__isnull=True) | Q(heartbeat_at__lt=stale_before))
+            ).count() > 150,
+        ))
+    feed_truncated = any(feed_limits)
     events = []
     labels = ADMIN_AUDIT_ACTION_LABELS
     user_label = get_user_model()._meta.label
@@ -2086,10 +2098,12 @@ def console_events(request):
         })
     for item in stale_library_transfers:
         events.append({
-            "occurred_at": max(
-                value for value in (
+            "occurred_at": (
+                max(value for value in (
                     item.heartbeat_at, item.dispatch_attempted_at, item.created_at
-                ) if value is not None
+                ) if value is not None)
+                if item.status == LibraryTransfer.Status.QUEUED
+                else item.heartbeat_at or item.created_at
             ),
             "category": "transfer",
             "category_label": "Переносы",
@@ -2106,7 +2120,6 @@ def console_events(request):
             "event_id": str(item.pk),
         })
 
-    category = (request.GET.get("category") or "").strip()
     severity = (request.GET.get("severity") or "").strip()
     state = (request.GET.get("state") or "").strip()
     query = (request.GET.get("q") or "").strip()[:100]
