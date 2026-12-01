@@ -311,3 +311,66 @@ class AdminConsoleEventCenterTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["date_from"], "")
         self.assertEqual(response.context["date_to"], "")
+
+    def test_acknowledgement_endpoint_is_post_only(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("admin_console_acknowledge_event"))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(AdminAuditEvent.objects.filter(action="events.acknowledged").exists())
+
+    def test_acknowledgement_requires_csrf_token(self):
+        from django.test import Client
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.superuser)
+
+        response = client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "security",
+            "event_id": "00000000-0000-0000-0000-000000000001",
+        })
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(AdminAuditEvent.objects.filter(action="events.acknowledged").exists())
+
+    def test_malformed_and_unknown_acknowledgement_requests_do_not_create_audit_events(self):
+        self.client.force_login(self.superuser)
+        endpoint = reverse("admin_console_acknowledge_event")
+
+        malformed = self.client.post(endpoint, {
+            "event_type": "security",
+            "event_id": "not-a-uuid",
+        })
+        unsupported = self.client.post(endpoint, {
+            "event_type": "unknown",
+            "event_id": "00000000-0000-0000-0000-000000000001",
+        })
+
+        self.assertRedirects(malformed, reverse("admin_console_events"))
+        self.assertRedirects(unsupported, reverse("admin_console_events"))
+        self.assertFalse(AdminAuditEvent.objects.filter(action="events.acknowledged").exists())
+
+    def test_stale_transfer_cannot_be_acknowledged_after_heartbeat_recovers(self):
+        job = TransferJob.objects.create(
+            session_fingerprint="f" * 64,
+            source_url="https://vk.com/music/playlist/6",
+            status=TransferJob.Status.RUNNING,
+            started_at=timezone.now() - timedelta(minutes=10),
+            heartbeat_at=timezone.now() - timedelta(minutes=10),
+        )
+        self.client.force_login(self.superuser)
+        job.heartbeat_at = timezone.now()
+        job.save(update_fields=["heartbeat_at"])
+
+        response = self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "transfer",
+            "event_id": str(job.pk),
+        })
+
+        self.assertRedirects(response, reverse("admin_console_events"))
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="events.acknowledged",
+            target_type="transfer",
+            target_id=str(job.pk),
+        ).exists())
