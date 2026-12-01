@@ -572,6 +572,70 @@ class AdminConsoleAccessTests(TestCase):
         self.assertIn('"ip_address": "203.0.113.77"', root_event.display_metadata_text)
         self.assertIn('"user_agent": "private browser"', root_event.display_metadata_text)
 
+    def test_audit_metadata_redacts_secret_key_variants_for_every_admin_role(self):
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(AdminAuditEvent),
+            codename="view_adminauditevent",
+        )
+        self.staff_viewer.user_permissions.add(permission)
+        secret_metadata = {
+            "oauth_access_token": "access-secret",
+            "refreshToken": "refresh-secret",
+            "client-Secret": "client-secret",
+            "apiKey": "api-secret",
+            "nested": [
+                {"Authorization": "Bearer private-secret"},
+                {"session_id": "session-secret"},
+                {"privateKey": "private-key-secret"},
+            ],
+            "x_forwarded_for": "198.51.100.10",
+            "x-real-ip": "198.51.100.11",
+        }
+        event = AdminAuditEvent.objects.create(
+            actor=self.staff_viewer,
+            action="security.credentials_checked",
+            target_type="security",
+            target_id="credential-redaction",
+            metadata=secret_metadata,
+        )
+
+        self.client.force_login(self.staff_viewer)
+        with patch(
+            "transfer.admin_console_views.render",
+            return_value=HttpResponse("ok"),
+        ) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {"q": event.action})
+
+        self.assertEqual(response.status_code, 200)
+        staff_event = renderer.call_args.args[2]["page"].object_list[0]
+        self.assertEqual(staff_event.display_metadata["oauth_access_token"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["refreshToken"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["client-Secret"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["apiKey"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["nested"][0]["Authorization"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["nested"][1]["session_id"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["nested"][2]["privateKey"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["x_forwarded_for"], "[скрыто]")
+        self.assertEqual(staff_event.display_metadata["x-real-ip"], "[скрыто]")
+
+        root = self.user_model.objects.create_superuser(
+            username="credential-audit-root",
+            email="credential-audit-root@example.test",
+            password="test-password",
+        )
+        self.client.force_login(root)
+        with patch(
+            "transfer.admin_console_views.render",
+            return_value=HttpResponse("ok"),
+        ) as renderer:
+            response = self.client.get(reverse("admin_console_audit"), {"q": event.action})
+
+        self.assertEqual(response.status_code, 200)
+        root_event = renderer.call_args.args[2]["page"].object_list[0]
+        self.assertEqual(root_event.display_metadata["oauth_access_token"], "[скрыто]")
+        self.assertEqual(root_event.display_metadata["nested"][0]["Authorization"], "[скрыто]")
+        self.assertEqual(root_event.display_metadata["x_forwarded_for"], "198.51.100.10")
+
     def test_audit_action_labels_cover_security_and_event_center_operations(self):
         permission = Permission.objects.get(
             content_type=ContentType.objects.get_for_model(AdminAuditEvent),
