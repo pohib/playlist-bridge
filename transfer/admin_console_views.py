@@ -2491,7 +2491,8 @@ def console_create_group(request):
     if (
         not selected_ids
         or any(not value.isdecimal() for value in selected_ids)
-        or selected.count() != len(set(selected_ids))
+        or len(selected_ids) != len(set(selected_ids))
+        or selected.count() != len(selected_ids)
     ):
         messages.error(request, "Выберите только разрешённые права чтения.")
         return redirect("admin_console_groups")
