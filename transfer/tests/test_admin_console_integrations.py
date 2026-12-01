@@ -161,14 +161,19 @@ class AdminConsoleIntegrationEventTests(TestCase):
             operation="search_catalog",
             category=ProviderIntegrationEvent.Category.PROVIDER,
             severity=ProviderIntegrationEvent.Severity.ERROR,
-            message="Spotify returned an error",
+            message="Spotify returned an error access_token=provider-secret",
+        )
+        ProviderIntegrationEvent.objects.create(
+            provider=ProviderIntegrationEvent.Provider.VK,
+            operation="audio_search_failed",
+            category=ProviderIntegrationEvent.Category.NETWORK,
+            severity=ProviderIntegrationEvent.Severity.ERROR,
+            message="VK request timed out",
         )
         ProviderIntegrationEvent.objects.create(
             provider=ProviderIntegrationEvent.Provider.VK,
             operation="audio_search",
-            category=ProviderIntegrationEvent.Category.INFO if hasattr(
-                ProviderIntegrationEvent.Category, "INFO"
-            ) else ProviderIntegrationEvent.Category.UNKNOWN,
+            category=ProviderIntegrationEvent.Category.UNKNOWN,
             severity=ProviderIntegrationEvent.Severity.INFO,
             message="VK request completed",
         )
@@ -184,12 +189,21 @@ class AdminConsoleIntegrationEventTests(TestCase):
         self.assertEqual(health["spotify"]["errors_24h"], 1)
         self.assertEqual(health["spotify"]["latest_severity"], "error")
         self.assertEqual(health["spotify"]["latest_operation"], "search_catalog")
+        self.assertEqual(health["spotify"]["latest_error_operation"], "search_catalog")
+        self.assertIn("[скрыто]", health["spotify"]["latest_error_message"])
+        self.assertNotIn("provider-secret", health["spotify"]["latest_error_message"])
         self.assertEqual(health["vk"]["latest_severity"], "info")
         self.assertEqual(health["vk"]["latest_operation"], "audio_search")
+        self.assertEqual(health["vk"]["latest_error_operation"], "audio_search_failed")
+        self.assertEqual(health["vk"]["latest_error_message"], "VK request timed out")
+        self.assertIsNotNone(health["vk"]["latest_error_at"])
         self.assertEqual(health["soundcloud"]["total"], 0)
         self.assertIsNone(health["soundcloud"]["latest_at"])
         self.assertContains(response, "Активность сервисов")
         self.assertContains(response, "не активная проверка доступности API")
+        self.assertContains(response, "Последняя ошибка")
+        self.assertContains(response, "audio_search_failed")
+        self.assertNotContains(response, "provider-secret")
 
     def test_failure_recorder_redacts_secrets_and_classifies_provider(self):
         error = RuntimeError(
