@@ -121,6 +121,22 @@ class AdminConsoleEventCenterTests(TestCase):
         self.assertTrue(response.context["feed_truncated"])
         self.assertContains(response, "Показана не вся история событий")
 
+    def test_event_center_warning_ignores_truncation_outside_selected_category(self):
+        AdminAuditEvent.objects.bulk_create([
+            AdminAuditEvent(actor=self.superuser, action=f"test.event.{index}")
+            for index in range(301)
+        ])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            reverse("admin_console_events"),
+            {"category": "transfer"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["feed_truncated"])
+        self.assertNotContains(response, "Показана не вся история событий")
+
     def test_event_center_does_not_warn_when_sources_fit_their_limits(self):
         AdminAuditEvent.objects.bulk_create([
             AdminAuditEvent(actor=self.superuser, action=f"test.event.{index}")
@@ -252,6 +268,29 @@ class AdminConsoleEventCenterTests(TestCase):
             by_id[str(failed.pk)]["target_url"],
             reverse("admin_console_library_transfer_detail", args=[failed.pk]),
         )
+
+    def test_running_library_transfer_event_uses_heartbeat_as_activity_time(self):
+        heartbeat = timezone.now() - timedelta(minutes=8)
+        transfer = self._create_library_transfer(
+            status=LibraryTransfer.Status.RUNNING,
+            heartbeat_at=heartbeat,
+        )
+        transfer.dispatch_attempted_at = timezone.now()
+        transfer.save(update_fields=["dispatch_attempted_at"])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            reverse("admin_console_events"),
+            {"category": "transfer"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        event = next(
+            event for event in response.context["page"].object_list
+            if event.get("event_type") == "library_transfer"
+            and event.get("event_id") == str(transfer.pk)
+        )
+        self.assertEqual(event["occurred_at"], heartbeat)
 
     def test_library_transfer_event_acknowledgement_is_limited_to_failed_or_stale(self):
         failed = self._create_library_transfer(status=LibraryTransfer.Status.FAILED)
