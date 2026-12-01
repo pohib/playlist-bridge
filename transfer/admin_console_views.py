@@ -2026,7 +2026,9 @@ def console_events(request):
         .order_by("-completed_at", "-created_at")[:150]
     )
     stale_library_transfers = (
-        LibraryTransfer.objects.filter(status=LibraryTransfer.Status.RUNNING)
+        LibraryTransfer.objects.filter(
+            status__in=(LibraryTransfer.Status.QUEUED, LibraryTransfer.Status.RUNNING)
+        )
         .filter(
             Q(heartbeat_at__lt=stale_before)
             | Q(heartbeat_at__isnull=True, created_at__lt=stale_before)
@@ -2189,7 +2191,10 @@ def console_acknowledge_event(request):
             )
             activity_at = event.heartbeat_at or event.created_at
             stale = bool(
-                event.status == LibraryTransfer.Status.RUNNING
+                event.status in {
+                    LibraryTransfer.Status.QUEUED,
+                    LibraryTransfer.Status.RUNNING,
+                }
                 and activity_at < timezone.now() - timedelta(minutes=5)
             )
             if event.status != LibraryTransfer.Status.FAILED and not stale:
