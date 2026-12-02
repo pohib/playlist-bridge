@@ -11,7 +11,6 @@ from django.utils import timezone
 
 from transfer.models import (
     AdminAuditEvent,
-    UserAccountBan,
     LibraryPlaylist,
     LibraryProfile,
     LibraryTrack,
@@ -22,6 +21,7 @@ from transfer.models import (
     LibraryTransferOperationEvent,
     ProviderIntegrationEvent,
     TransferJob,
+    UserAccountBan,
     UserSecurityEvent,
 )
 
