@@ -58,12 +58,85 @@ class AdminConsoleDetailTests(TestCase):
     def test_library_detail_shows_collection_without_private_fingerprints(self):
         self.grant("view_libraryprofile", LibraryProfile)
         self.client.force_login(self.staff)
-        response = self.client.get(reverse("admin_console_library_detail", args=[self.profile.pk]))
+        response = self.client.get(
+            reverse("admin_console_library_detail", args=[self.profile.pk]),
+            {"playlist": str(self.playlist.pk)},
+        )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Private playlist")
         self.assertContains(response, "Track title")
         self.assertNotContains(response, "private-session-fingerprint")
         self.assertNotContains(response, "private-external-id")
+
+    def test_library_detail_paginates_playlists_tracks_and_transfer_history(self):
+        playlists = [self.playlist]
+        for index in range(10):
+            playlists.append(LibraryPlaylist.objects.create(
+                profile=self.profile,
+                title=f"Admin playlist {index:02d}",
+                provider=LibraryPlaylist.Provider.VK,
+            ))
+        for index in range(51):
+            LibraryTrack.objects.create(
+                playlist=self.playlist,
+                title=f"Paged track {index:02d}",
+                artist="Test artist",
+                position=index,
+            )
+        for playlist in playlists:
+            LibraryTransfer.objects.create(
+                profile=self.profile,
+                source_playlist=playlist,
+                target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                provider_playlist_id="",
+                status=LibraryTransfer.Status.COMPLETED,
+            )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+        url = reverse("admin_console_library_detail", args=[self.profile.pk])
+
+        first = self.client.get(url)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(len(first.context["playlist_page"].object_list), 10)
+        self.assertEqual(first.context["playlist_page"].paginator.count, 11)
+        self.assertEqual(len(first.context["transfer_page"].object_list), 11)
+        self.assertContains(first, "Страница 1 из 2 · 11 плейлистов")
+        self.assertContains(first, "playlist_page=2")
+
+        second = self.client.get(url, {"playlist_page": "2"})
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(second.context["playlist_page"].object_list), 1)
+
+        tracks_first = self.client.get(url, {"playlist": str(self.playlist.pk)})
+        self.assertEqual(len(tracks_first.context["track_page"].object_list), 50)
+        self.assertEqual(tracks_first.context["track_page"].paginator.count, 51)
+        self.assertContains(tracks_first, "track_page=2")
+        tracks_second = self.client.get(
+            url, {"playlist": str(self.playlist.pk), "track_page": "2"}
+        )
+        self.assertEqual(len(tracks_second.context["track_page"].object_list), 1)
+        self.assertContains(tracks_second, "Paged track 50")
+
+        transfers_second = self.client.get(url, {"transfer_page": "2"})
+        self.assertEqual(len(transfers_second.context["transfer_page"].object_list), 0)
+        self.assertFalse(transfers_second.context["transfer_page"].has_next())
+
+    def test_library_detail_cannot_select_playlist_from_another_profile(self):
+        other_profile = LibraryProfile.objects.create(
+            session_fingerprint="other-profile-fingerprint"
+        )
+        foreign_playlist = LibraryPlaylist.objects.create(
+            profile=other_profile,
+            title="Foreign playlist",
+            provider=LibraryPlaylist.Provider.VK,
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("admin_console_library_detail", args=[self.profile.pk]),
+            {"playlist": str(foreign_playlist.pk)},
+        )
+        self.assertEqual(response.status_code, 404)
 
 
     def test_jobs_overview_reports_queue_backlog_and_stale_workers(self):
