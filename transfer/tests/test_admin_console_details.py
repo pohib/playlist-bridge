@@ -10,6 +10,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from transfer.models import (
+    AdminAuditEvent,
+    UserAccountBan,
     LibraryPlaylist,
     LibraryProfile,
     LibraryTrack,
@@ -150,6 +152,58 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(len(response.context["security_events"]), 1)
         self.assertEqual(response.context["security_events"][0].pk, expected_oldest)
         self.assertEqual(response.context["security_page"].paginator.count, 21)
+
+    def test_user_detail_paginates_account_bans_and_audit_history(self):
+        timestamp = timezone.now() - timedelta(minutes=2)
+        bans = [
+            UserAccountBan.objects.create(
+                user=self.owner,
+                reason=f"Ban reason {index:02d}",
+                created_by=self.superuser,
+            )
+            for index in range(21)
+        ]
+        audit_events = [
+            AdminAuditEvent.objects.create(
+                actor=self.superuser,
+                action="user.activated",
+                target_type=get_user_model()._meta.label,
+                target_id=str(self.owner.pk),
+            )
+            for _ in range(21)
+        ]
+        UserAccountBan.objects.filter(pk__in=[ban.pk for ban in bans]).update(
+            created_at=timestamp
+        )
+        AdminAuditEvent.objects.filter(pk__in=[event.pk for event in audit_events]).update(
+            created_at=timestamp
+        )
+        self.grant("view_user", get_user_model())
+        self.grant("change_user", get_user_model())
+        self.client.force_login(self.staff)
+        url = reverse("admin_console_user_detail", args=[self.owner.pk])
+
+        first = self.client.get(url)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.context["account_ban_page"].paginator.count, 21)
+        self.assertEqual(len(first.context["account_ban_page"].object_list), 20)
+        self.assertEqual(first.context["audit_page"].paginator.count, 21)
+        self.assertEqual(len(first.context["audit_page"].object_list), 20)
+        self.assertContains(first, "ban_page=2")
+        self.assertContains(first, "audit_page=2")
+
+        second = self.client.get(url, {"ban_page": "2", "audit_page": "2"})
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(second.context["account_ban_page"].object_list), 1)
+        self.assertEqual(len(second.context["audit_page"].object_list), 1)
+        self.assertEqual(
+            second.context["account_ban_page"].object_list[0].pk,
+            min(ban.pk for ban in bans),
+        )
+        self.assertEqual(
+            second.context["audit_page"].object_list[0].pk,
+            min(event.pk for event in audit_events),
+        )
 
     def test_library_detail_cannot_select_playlist_from_another_profile(self):
         other_profile = LibraryProfile.objects.create(
