@@ -83,10 +83,10 @@ class AdminConsoleDetailTests(TestCase):
                 artist="Test artist",
                 position=index,
             )
-        for playlist in playlists:
+        for index in range(21):
             LibraryTransfer.objects.create(
                 profile=self.profile,
-                source_playlist=playlist,
+                source_playlist=playlists[index % len(playlists)],
                 target_provider=LibraryPlaylist.Provider.SPOTIFY,
                 provider_playlist_id="",
                 status=LibraryTransfer.Status.COMPLETED,
@@ -99,7 +99,9 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(len(first.context["playlist_page"].object_list), 10)
         self.assertEqual(first.context["playlist_page"].paginator.count, 11)
-        self.assertEqual(len(first.context["transfer_page"].object_list), 11)
+        self.assertEqual(len(first.context["transfer_page"].object_list), 20)
+        self.assertEqual(first.context["transfer_page"].paginator.count, 21)
+        self.assertContains(first, "transfer_page=2")
         self.assertContains(first, "Страница 1 из 2 · 11 плейлистов")
         self.assertContains(first, "playlist_page=2")
 
@@ -118,8 +120,8 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(tracks_second, "Paged track 50")
 
         transfers_second = self.client.get(url, {"transfer_page": "2"})
-        self.assertEqual(len(transfers_second.context["transfer_page"].object_list), 0)
-        self.assertFalse(transfers_second.context["transfer_page"].has_next())
+        self.assertEqual(len(transfers_second.context["transfer_page"].object_list), 1)
+        self.assertTrue(transfers_second.context["transfer_page"].has_previous())
 
     def test_library_detail_cannot_select_playlist_from_another_profile(self):
         other_profile = LibraryProfile.objects.create(
