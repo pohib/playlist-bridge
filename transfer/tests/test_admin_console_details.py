@@ -155,27 +155,24 @@ class AdminConsoleDetailTests(TestCase):
 
     def test_user_detail_paginates_account_bans_and_audit_history(self):
         timestamp = timezone.now() - timedelta(minutes=2)
-        bans = [
-            UserAccountBan.objects.create(
-                user=self.owner,
-                reason=f"Ban reason {index:02d}",
-                created_by=self.superuser,
-            )
-            for index in range(21)
-        ]
-        audit_events = [
-            AdminAuditEvent.objects.create(
-                actor=self.superuser,
-                action="user.activated",
-                target_type=get_user_model()._meta.label,
-                target_id=str(self.owner.pk),
-                created_at=timestamp,
-            )
-            for _ in range(21)
-        ]
-        UserAccountBan.objects.filter(pk__in=[ban.pk for ban in bans]).update(
-            created_at=timestamp
-        )
+        with patch("django.utils.timezone.now", return_value=timestamp):
+            bans = [
+                UserAccountBan.objects.create(
+                    user=self.owner,
+                    reason=f"Ban reason {index:02d}",
+                    created_by=self.superuser,
+                )
+                for index in range(21)
+            ]
+            audit_events = [
+                AdminAuditEvent.objects.create(
+                    actor=self.superuser,
+                    action="user.activated",
+                    target_type=get_user_model()._meta.label,
+                    target_id=str(self.owner.pk),
+                )
+                for _ in range(21)
+            ]
         self.grant("view_user", get_user_model())
         self.grant("change_user", get_user_model())
         self.client.force_login(self.staff)
@@ -205,31 +202,29 @@ class AdminConsoleDetailTests(TestCase):
 
     def test_global_audit_and_security_pages_use_stable_tie_breakers(self):
         timestamp = timezone.now() - timedelta(minutes=3)
-        audit_events = [
-            AdminAuditEvent.objects.create(
-                actor=self.superuser,
-                action="user.activated",
-                target_type=get_user_model()._meta.label,
-                target_id=str(self.owner.pk),
-                created_at=timestamp,
-            )
-            for _ in range(51)
-        ]
-        security_events = [
-            UserSecurityEvent.objects.create(
-                user=self.owner,
-                username_snapshot=self.owner.username,
-                event_type=UserSecurityEvent.EventType.LOGIN_FAILED,
-            )
-            for _ in range(51)
-        ]
-        UserSecurityEvent.objects.filter(
-            pk__in=[event.pk for event in security_events]
-        ).update(created_at=timestamp)
+        with patch("django.utils.timezone.now", return_value=timestamp):
+            audit_events = [
+                AdminAuditEvent.objects.create(
+                    actor=self.superuser,
+                    action="admin.pagination.tie_breaker",
+                    target_type=get_user_model()._meta.label,
+                    target_id=str(self.owner.pk),
+                )
+                for _ in range(51)
+            ]
+            security_events = [
+                UserSecurityEvent.objects.create(
+                    user=self.owner,
+                    username_snapshot=self.owner.username,
+                    event_type=UserSecurityEvent.EventType.LOGIN_FAILED,
+                )
+                for _ in range(51)
+            ]
         self.client.force_login(self.superuser)
 
         audit_response = self.client.get(
-            reverse("admin_console_audit"), {"page": "2"}
+            reverse("admin_console_audit"),
+            {"page": "2", "action": "admin.pagination.tie_breaker"},
         )
         self.assertEqual(audit_response.status_code, 200)
         self.assertEqual(audit_response.context["page"].paginator.count, 51)
