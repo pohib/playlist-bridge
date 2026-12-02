@@ -9,20 +9,23 @@
 <div class="admin-detail-section">
   <div class="admin-detail-heading"><div><strong>{{ playlist.title }}</strong><span>{{ playlist.get_provider_display }} · {{ playlist.tracks_count }} треков</span></div><small>Обновлён {{ playlist.updated_at|date:"d.m.Y H:i" }}</small></div>
   <p><a href="?playlist={{ playlist.pk }}{% for key, value in request.GET.items %}{% if key != 'playlist' and key != 'track_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">Просмотреть треки ({{ playlist.tracks_count }})</a></p>
-  {% if selected_playlist.pk == playlist.pk and track_page %}
-  <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>#</th><th>Исполнитель</th><th>Название</th><th>Альбом</th><th>Источник</th><th>Длительность</th></tr></thead><tbody>
-  {% for track in track_page.object_list %}<tr><td>{{ track.position|add:1 }}</td><td>{{ track.artist }}</td><td>{{ track.title }}</td><td>{{ track.album|default:"—" }}</td><td>{{ track.get_source_provider_display|default:"—" }}</td><td>{{ track.duration_display }}</td></tr>{% empty %}<tr><td colspan="6" class="admin-empty">В плейлисте пока нет треков.</td></tr>{% endfor %}
-  </tbody></table></div>
-  {% if track_page.has_other_pages %}
-  <nav class="admin-pagination" aria-label="Страницы треков">
-    {% if track_page.has_previous %}<a href="?playlist={{ selected_playlist.pk }}&track_page={{ track_page.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist' and key != 'track_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">← Назад</a>{% endif %}
-    <span>Страница {{ track_page.number }} из {{ track_page.paginator.num_pages }} · {{ track_page.paginator.count }} треков</span>
-    {% if track_page.has_next %}<a href="?playlist={{ selected_playlist.pk }}&track_page={{ track_page.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist' and key != 'track_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">Вперёд →</a>{% endif %}
-  </nav>
-  {% endif %}
-  {% endif %}
+
 </div>
 {% empty %}<p class="admin-empty">В этой библиотеке пока нет плейлистов.</p>{% endfor %}
+{% if selected_playlist and track_page %}
+<section class="admin-panel"><div class="admin-panel-heading"><h2>Треки: {{ selected_playlist.title }}</h2><a href="{% url 'admin_console_library_detail' profile.pk %}">Закрыть список треков</a></div>
+<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>#</th><th>Исполнитель</th><th>Название</th><th>Альбом</th><th>Источник</th><th>Длительность</th></tr></thead><tbody>
+{% for track in track_page.object_list %}<tr><td>{{ track.position|add:1 }}</td><td>{{ track.artist }}</td><td>{{ track.title }}</td><td>{{ track.album|default:"—" }}</td><td>{{ track.get_source_provider_display|default:"—" }}</td><td>{{ track.duration_display }}</td></tr>{% empty %}<tr><td colspan="6" class="admin-empty">В плейлисте пока нет треков.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if track_page.has_other_pages %}
+<nav class="admin-pagination" aria-label="Страницы треков">
+{% if track_page.has_previous %}<a href="?playlist={{ selected_playlist.pk }}&track_page={{ track_page.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist' and key != 'track_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">← Назад</a>{% endif %}
+<span>Страница {{ track_page.number }} из {{ track_page.paginator.num_pages }} · {{ track_page.paginator.count }} треков</span>
+{% if track_page.has_next %}<a href="?playlist={{ selected_playlist.pk }}&track_page={{ track_page.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist' and key != 'track_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">Вперёд →</a>{% endif %}
+</nav>
+{% endif %}
+</section>
+{% endif %}
 {% if playlist_page.has_other_pages %}
 <nav class="admin-pagination" aria-label="Страницы плейлистов">
   {% if playlist_page.has_previous %}<a href="?playlist_page={{ playlist_page.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">← Назад</a>{% endif %}
