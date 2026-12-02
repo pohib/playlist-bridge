@@ -234,7 +234,11 @@ class AdminConsoleDetailTests(TestCase):
         )
 
         security_response = self.client.get(
-            reverse("admin_console_security"), {"page": "2"}
+            reverse("admin_console_security"),
+            {
+                "page": "2",
+                "event_type": UserSecurityEvent.EventType.LOGIN_FAILED,
+            },
         )
         self.assertEqual(security_response.status_code, 200)
         self.assertEqual(security_response.context["page"].paginator.count, 51)
