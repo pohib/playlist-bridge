@@ -1844,16 +1844,41 @@ def console_library_detail(request, profile_id):
     )
     playlists = profile.playlists.annotate(
         tracks_count=Count("tracks", distinct=True)
-    ).prefetch_related("tracks").order_by("-updated_at")
+    ).order_by("-updated_at", "-pk")
+    playlist_page = Paginator(playlists, 10).get_page(
+        request.GET.get("playlist_page")
+    )
+
+    selected_playlist_id = (request.GET.get("playlist") or "").strip()
+    selected_playlist = None
+    track_page = None
+    if selected_playlist_id:
+        selected_playlist = get_object_or_404(
+            LibraryPlaylist.objects.filter(profile=profile),
+            pk=selected_playlist_id,
+        )
+        tracks = selected_playlist.tracks.order_by("position", "created_at", "pk")
+        track_page = Paginator(tracks, 50).get_page(
+            request.GET.get("track_page")
+        )
+
     transfers = profile.transfers.select_related(
         "source_playlist", "target_playlist"
-    ).order_by("-created_at")[:30]
+    ).order_by("-created_at", "-pk")
+    transfer_page = Paginator(transfers, 20).get_page(
+        request.GET.get("transfer_page")
+    )
     return render(request, "transfer/admin_console/library_detail.html", {
-        "profile": profile, "playlists": playlists, "transfers": transfers,
-        "playlist_count": playlists.count(),
+        "profile": profile,
+        "playlist_page": playlist_page,
+        "selected_playlist": selected_playlist,
+        "track_page": track_page,
+        "transfer_page": transfer_page,
+        "playlist_count": playlist_page.paginator.count,
         "track_count": LibraryPlaylist.objects.filter(
             profile=profile
         ).aggregate(total=Count("tracks"))["total"] or 0,
+        "transfer_count": transfer_page.paginator.count,
     })
 
 
