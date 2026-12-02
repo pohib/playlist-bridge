@@ -633,10 +633,20 @@ def console_user_detail(request, user_id):
         user_model.objects.prefetch_related("groups", "user_permissions__content_type"),
         pk=user_id,
     )
-    audit_events = AdminAuditEvent.objects.filter(
+    audit_queryset = AdminAuditEvent.objects.filter(
         target_type=user_model._meta.label,
         target_id=str(account.pk),
-    ).select_related("actor").order_by("-created_at", "-pk")[:20]
+    ).select_related("actor").order_by("-created_at", "-pk")
+    audit_page = Paginator(audit_queryset, 20).get_page(request.GET.get("audit_page"))
+    audit_events = list(audit_page.object_list)
+    audit_page_query = request.GET.copy()
+    audit_page_query.pop("audit_page", None)
+    audit_previous_query = audit_page_query.copy()
+    audit_next_query = audit_page_query.copy()
+    if audit_page.has_previous():
+        audit_previous_query["audit_page"] = audit_page.previous_page_number()
+    if audit_page.has_next():
+        audit_next_query["audit_page"] = audit_page.next_page_number()
     for event in audit_events:
         event.action_label = ADMIN_AUDIT_ACTION_LABELS.get(
             event.action, "Системное действие"
@@ -779,7 +789,15 @@ def console_user_detail(request, user_id):
         _present_permission(permission)
     return render(request, "transfer/admin_console/user_detail.html", {
         "account": account,
-        "account_bans": UserAccountBan.objects.filter(user=account).select_related("created_by", "revoked_by")[:30],
+        "account_ban_page": Paginator(
+            UserAccountBan.objects.filter(user=account).select_related(
+                "created_by", "revoked_by"
+            ).order_by("-created_at", "-pk"),
+            20,
+        ).get_page(request.GET.get("ban_page")),
+        "audit_page": audit_page,
+        "audit_previous_query": audit_previous_query.urlencode(),
+        "audit_next_query": audit_next_query.urlencode(),
         "can_manage_account_bans": request.user.has_perm("auth.change_user") and account.pk != request.user.pk and not account.is_superuser,
         "security_events": security_events,
         "security_page": security_page,
