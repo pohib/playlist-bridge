@@ -1854,7 +1854,7 @@ def console_library(request):
     profiles = LibraryProfile.objects.select_related("user").annotate(
         playlists_count=Count("playlists", distinct=True),
         tracks_count=Count("playlists__tracks", distinct=True),
-    ) .order_by("-updated_at", "-pk")
+    ).order_by("-updated_at", "-pk")
     if query:
         profiles = profiles.filter(
             Q(display_name__icontains=query) | Q(user__username__icontains=query)
