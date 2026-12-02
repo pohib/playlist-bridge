@@ -76,7 +76,7 @@ class AdminConsoleDetailTests(TestCase):
                 title=f"Admin playlist {index:02d}",
                 provider=LibraryPlaylist.Provider.VK,
             ))
-        for index in range(51):
+        for index in range(50):
             LibraryTrack.objects.create(
                 playlist=self.playlist,
                 title=f"Paged track {index:02d}",
@@ -117,7 +117,7 @@ class AdminConsoleDetailTests(TestCase):
             url, {"playlist": str(self.playlist.pk), "track_page": "2"}
         )
         self.assertEqual(len(tracks_second.context["track_page"].object_list), 1)
-        self.assertContains(tracks_second, "Paged track 50")
+        self.assertContains(tracks_second, "Paged track 49")
 
         transfers_second = self.client.get(url, {"transfer_page": "2"})
         self.assertEqual(len(transfers_second.context["transfer_page"].object_list), 1)
