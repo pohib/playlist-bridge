@@ -636,7 +636,7 @@ def console_user_detail(request, user_id):
     audit_events = AdminAuditEvent.objects.filter(
         target_type=user_model._meta.label,
         target_id=str(account.pk),
-    ).select_related("actor")[:20]
+    ).select_related("actor").order_by("-created_at", "-pk")[:20]
     for event in audit_events:
         event.action_label = ADMIN_AUDIT_ACTION_LABELS.get(
             event.action, "Системное действие"
@@ -677,10 +677,10 @@ def console_user_detail(request, user_id):
     latest_activity_event = None
     if request.user.is_superuser:
         user_security_events = UserSecurityEvent.objects.filter(user=account)
-        latest_ip_event = user_security_events.exclude(ip_address="").order_by("-created_at").first()
+        latest_ip_event = user_security_events.exclude(ip_address="").order_by("-created_at", "-pk").first()
         latest_activity_event = user_security_events.filter(
             event_type=UserSecurityEvent.EventType.USER_ACTIVITY
-        ).order_by("-created_at").first()
+        ).order_by("-created_at", "-pk").first()
         recent_activity = UserSecurityEvent.objects.filter(
             user=account, created_at__gte=timezone.now() - timedelta(days=30)
         )
@@ -752,6 +752,7 @@ def console_user_detail(request, user_id):
                 activity_queryset = activity_queryset.filter(created_at__date__gte=activity_date_from)
             if activity_date_to:
                 activity_queryset = activity_queryset.filter(created_at__date__lte=activity_date_to)
+        activity_queryset = activity_queryset.order_by("-created_at", "-pk")
         security_page = Paginator(activity_queryset, 20).get_page(request.GET.get("activity_page"))
         security_events = list(security_page.object_list)
         security_filters["activity_count"] = security_page.paginator.count
