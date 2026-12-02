@@ -4,11 +4,42 @@
 {% block content %}
 <div class="admin-page-intro"><div><span class="admin-overline">LIBRARY / PROFILE</span><h1>{{ profile.display_name }}</h1><p>Просмотр данных библиотеки без доступа к session fingerprint, OAuth-токенам и локальным аудиофайлам.</p></div><a href="{% url 'admin_console_library' %}">← К библиотекам</a></div>
 <div class="admin-stats-grid"><article class="admin-stat"><span>Владелец</span><strong>{{ profile.user.get_username|default:"Legacy session" }}</strong></article><article class="admin-stat"><span>Плейлисты</span><strong>{{ playlist_count }}</strong></article><article class="admin-stat"><span>Треки</span><strong>{{ track_count }}</strong></article><article class="admin-stat"><span>Обновлена</span><strong>{{ profile.updated_at|date:"d.m.Y H:i" }}</strong></article></div>
-<section class="admin-panel"><div class="admin-panel-heading"><h2>Плейлисты и треки</h2></div>
-{% for playlist in playlists %}<div class="admin-detail-section"><div class="admin-detail-heading"><div><strong>{{ playlist.title }}</strong><span>{{ playlist.get_provider_display }} · {{ playlist.tracks_count }} треков</span></div><small>Обновлён {{ playlist.updated_at|date:"d.m.Y H:i" }}</small></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>#</th><th>Исполнитель</th><th>Название</th><th>Альбом</th><th>Источник</th><th>Длительность</th></tr></thead><tbody>
-{% for track in playlist.tracks.all %}<tr><td>{{ track.position|add:1 }}</td><td>{{ track.artist }}</td><td>{{ track.title }}</td><td>{{ track.album|default:"—" }}</td><td>{{ track.get_source_provider_display|default:"—" }}</td><td>{{ track.duration_display }}</td></tr>{% empty %}<tr><td colspan="6" class="admin-empty">В плейлисте пока нет треков.</td></tr>{% endfor %}
-</tbody></table></div></div>{% empty %}<p class="admin-empty">В этой библиотеке пока нет плейлистов.</p>{% endfor %}</section>
+<section class="admin-panel"><div class="admin-panel-heading"><h2>Плейлисты</h2></div>
+{% for playlist in playlist_page.object_list %}
+<div class="admin-detail-section">
+  <div class="admin-detail-heading"><div><strong>{{ playlist.title }}</strong><span>{{ playlist.get_provider_display }} · {{ playlist.tracks_count }} треков</span></div><small>Обновлён {{ playlist.updated_at|date:"d.m.Y H:i" }}</small></div>
+  <p><a href="?playlist={{ playlist.pk }}{% for key, value in request.GET.items %}{% if key != 'playlist' and key != 'track_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">Просмотреть треки ({{ playlist.tracks_count }})</a></p>
+  {% if selected_playlist.pk == playlist.pk and track_page %}
+  <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>#</th><th>Исполнитель</th><th>Название</th><th>Альбом</th><th>Источник</th><th>Длительность</th></tr></thead><tbody>
+  {% for track in track_page.object_list %}<tr><td>{{ track.position|add:1 }}</td><td>{{ track.artist }}</td><td>{{ track.title }}</td><td>{{ track.album|default:"—" }}</td><td>{{ track.get_source_provider_display|default:"—" }}</td><td>{{ track.duration_display }}</td></tr>{% empty %}<tr><td colspan="6" class="admin-empty">В плейлисте пока нет треков.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if track_page.has_other_pages %}
+  <nav class="admin-pagination" aria-label="Страницы треков">
+    {% if track_page.has_previous %}<a href="?playlist={{ selected_playlist.pk }}&track_page={{ track_page.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist' and key != 'track_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">← Назад</a>{% endif %}
+    <span>Страница {{ track_page.number }} из {{ track_page.paginator.num_pages }} · {{ track_page.paginator.count }} треков</span>
+    {% if track_page.has_next %}<a href="?playlist={{ selected_playlist.pk }}&track_page={{ track_page.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist' and key != 'track_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">Вперёд →</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% endif %}
+</div>
+{% empty %}<p class="admin-empty">В этой библиотеке пока нет плейлистов.</p>{% endfor %}
+{% if playlist_page.has_other_pages %}
+<nav class="admin-pagination" aria-label="Страницы плейлистов">
+  {% if playlist_page.has_previous %}<a href="?playlist_page={{ playlist_page.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">← Назад</a>{% endif %}
+  <span>Страница {{ playlist_page.number }} из {{ playlist_page.paginator.num_pages }} · {{ playlist_page.paginator.count }} плейлистов</span>
+  {% if playlist_page.has_next %}<a href="?playlist_page={{ playlist_page.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'playlist_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">Вперёд →</a>{% endif %}
+</nav>
+{% endif %}
+</section>
 <section class="admin-panel"><div class="admin-panel-heading"><h2>История переносов библиотеки</h2></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Исходный плейлист</th><th>Назначение</th><th>Статус</th><th>Треки</th><th>Создан</th><th>Завершён</th></tr></thead><tbody>
-{% for transfer in transfers %}<tr><td>{{ transfer.source_playlist.title }}</td><td>{{ transfer.get_target_provider_display }}</td><td>{{ transfer.get_status_display }}</td><td>{{ transfer.matched }}/{{ transfer.total }} · пропущено {{ transfer.skipped }}</td><td>{{ transfer.created_at|date:"d.m.Y H:i" }}</td><td>{{ transfer.completed_at|date:"d.m.Y H:i"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="6" class="admin-empty">История переносов пуста.</td></tr>{% endfor %}
-</tbody></table></div></section>
+{% for transfer in transfer_page.object_list %}<tr><td>{{ transfer.source_playlist.title }}</td><td>{{ transfer.get_target_provider_display }}</td><td>{{ transfer.get_status_display }}</td><td>{{ transfer.matched }}/{{ transfer.total }} · пропущено {{ transfer.skipped }}</td><td>{{ transfer.created_at|date:"d.m.Y H:i" }}</td><td>{{ transfer.completed_at|date:"d.m.Y H:i"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="6" class="admin-empty">История переносов пуста.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if transfer_page.has_other_pages %}
+<nav class="admin-pagination" aria-label="Страницы истории переносов">
+  {% if transfer_page.has_previous %}<a href="?transfer_page={{ transfer_page.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'transfer_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">← Назад</a>{% endif %}
+  <span>Страница {{ transfer_page.number }} из {{ transfer_page.paginator.num_pages }} · {{ transfer_page.paginator.count }} переносов</span>
+  {% if transfer_page.has_next %}<a href="?transfer_page={{ transfer_page.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'transfer_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">Вперёд →</a>{% endif %}
+</nav>
+{% endif %}
+</section>
 {% endblock %}
