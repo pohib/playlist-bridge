@@ -169,13 +169,11 @@ class AdminConsoleDetailTests(TestCase):
                 action="user.activated",
                 target_type=get_user_model()._meta.label,
                 target_id=str(self.owner.pk),
+                created_at=timestamp,
             )
             for _ in range(21)
         ]
         UserAccountBan.objects.filter(pk__in=[ban.pk for ban in bans]).update(
-            created_at=timestamp
-        )
-        AdminAuditEvent.objects.filter(pk__in=[event.pk for event in audit_events]).update(
             created_at=timestamp
         )
         self.grant("view_user", get_user_model())
@@ -213,6 +211,7 @@ class AdminConsoleDetailTests(TestCase):
                 action="user.activated",
                 target_type=get_user_model()._meta.label,
                 target_id=str(self.owner.pk),
+                created_at=timestamp,
             )
             for _ in range(51)
         ]
@@ -224,9 +223,6 @@ class AdminConsoleDetailTests(TestCase):
             )
             for _ in range(51)
         ]
-        AdminAuditEvent.objects.filter(
-            pk__in=[event.pk for event in audit_events]
-        ).update(created_at=timestamp)
         UserSecurityEvent.objects.filter(
             pk__in=[event.pk for event in security_events]
         ).update(created_at=timestamp)
