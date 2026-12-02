@@ -126,9 +126,8 @@ def _redact_audit_metadata(value, *, hide_network=True):
                 normalized_key in secret_keys
                 or compact_key in secret_keys
                 or compact_key.endswith((
-                    "accesstoken", "refreshtoken", "clientsecret", "password",
-                    "passwd", "authorization", "cookie", "apikey", "sessionid",
-                    "privatekey",
+                    "token", "secret", "password", "passwd", "authorization",
+                    "cookie", "apikey", "sessionid", "privatekey",
                 ))
             )
             if is_secret or (hide_network and compact_key in network_keys):
