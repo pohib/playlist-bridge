@@ -782,6 +782,20 @@ def console_user_detail(request, user_id):
                 ),
             },
         )
+    account_ban_queryset = UserAccountBan.objects.filter(user=account).select_related(
+        "created_by", "revoked_by"
+    ).order_by("-created_at", "-pk")
+    account_ban_page = Paginator(account_ban_queryset, 20).get_page(
+        request.GET.get("ban_page")
+    )
+    ban_page_query = request.GET.copy()
+    ban_page_query.pop("ban_page", None)
+    ban_previous_query = ban_page_query.copy()
+    ban_next_query = ban_page_query.copy()
+    if account_ban_page.has_previous():
+        ban_previous_query["ban_page"] = account_ban_page.previous_page_number()
+    if account_ban_page.has_next():
+        ban_next_query["ban_page"] = account_ban_page.next_page_number()
     individual_permissions = list(account.user_permissions.all().order_by(
         "content_type__app_label", "codename"
     ))
@@ -789,12 +803,9 @@ def console_user_detail(request, user_id):
         _present_permission(permission)
     return render(request, "transfer/admin_console/user_detail.html", {
         "account": account,
-        "account_ban_page": Paginator(
-            UserAccountBan.objects.filter(user=account).select_related(
-                "created_by", "revoked_by"
-            ).order_by("-created_at", "-pk"),
-            20,
-        ).get_page(request.GET.get("ban_page")),
+        "account_ban_page": account_ban_page,
+        "ban_previous_query": ban_previous_query.urlencode(),
+        "ban_next_query": ban_next_query.urlencode(),
         "audit_page": audit_page,
         "audit_previous_query": audit_previous_query.urlencode(),
         "audit_next_query": audit_next_query.urlencode(),
