@@ -1128,6 +1128,7 @@ def console_jobs(request):
     can_view_library_transfers = request.user.has_perm("transfer.view_libraryprofile")
     library_transfer_summary = None
     library_transfers = []
+    library_page = None
     oldest_library_queued = None
     oldest_library_running = None
     library_oldest_queued_age = "—"
@@ -1283,7 +1284,8 @@ def console_jobs(request):
                 | Q(target_provider__icontains=library_query)
                 | Q(error__icontains=library_query)
             )
-        library_transfers = list(library_transfers_query.order_by("-created_at")[:20])
+        library_page = Paginator(library_transfers_query.order_by("-created_at"), 20).get_page(request.GET.get("library_page"))
+        library_transfers = list(library_page.object_list)
         for library_transfer in library_transfers:
             library_transfer.target_label = library_transfer.get_target_provider_display()
             library_transfer.stage_label = (
@@ -1349,6 +1351,7 @@ def console_jobs(request):
             transfers_with_stale_operations if can_view_library_transfers else 0
         ),
         "library_transfers": library_transfers,
+        "library_page": library_page,
         "library_statuses": LibraryTransfer.Status.choices,
         "library_status": library_status,
         "library_provider": library_provider,
