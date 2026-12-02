@@ -387,7 +387,8 @@ class AdminConsoleSecurityTests(TestCase):
                     "provider_secret": "provider-private-secret",
                     "token_count": 3,
                     "nested": {"authorization": "Bearer abc.def.ghi"},
-                    "note": "refresh_token=another-secret",
+                    "note": "vk_token=another-secret",
+                    "callback": "https://provider.example/callback?vk_token=query-secret",
                 },
             },
         )
@@ -403,6 +404,7 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(root_metadata["after"]["token_count"], 3)
         self.assertEqual(root_metadata["after"]["nested"]["authorization"], "[скрыто]")
         self.assertNotIn("another-secret", root_metadata["after"]["note"])
+        self.assertNotIn("query-secret", root_metadata["after"]["callback"])
 
         self.client.force_login(self.staff)
         audit_permission = Permission.objects.get(
