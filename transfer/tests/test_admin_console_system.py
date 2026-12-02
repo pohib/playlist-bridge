@@ -84,7 +84,7 @@ class AdminConsoleSystemTests(TestCase):
     )
     def test_deployment_security_diagnostics_report_hardened_configuration(self):
         self.client.force_login(self.superuser)
-        response = self.client.get(reverse("admin_console_system"))
+        response = self.client.get(reverse("admin_console_system"), secure=True)
 
         self.assertEqual(response.status_code, 200)
         checks = {item["label"]: item for item in response.context["deployment_checks"]}
@@ -105,7 +105,7 @@ class AdminConsoleSystemTests(TestCase):
     )
     def test_deployment_security_diagnostics_flag_weak_configuration(self):
         self.client.force_login(self.superuser)
-        response = self.client.get(reverse("admin_console_system"))
+        response = self.client.get(reverse("admin_console_system"), secure=True)
 
         self.assertEqual(response.status_code, 200)
         checks = {item["label"]: item for item in response.context["deployment_checks"]}
