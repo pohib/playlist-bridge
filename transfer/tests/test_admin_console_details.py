@@ -202,6 +202,7 @@ class AdminConsoleDetailTests(TestCase):
                 provider_playlist_id="",
                 status=LibraryTransfer.Status.QUEUED,
             )
+        self.grant("view_transferjob", TransferJob)
         self.grant("view_libraryprofile", LibraryProfile)
         self.client.force_login(self.staff)
 
