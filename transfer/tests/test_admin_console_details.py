@@ -188,6 +188,49 @@ class AdminConsoleDetailTests(TestCase):
         filtered = self.client.get(reverse("admin_console_jobs"), {"library_attention": "awaiting_dispatch"})
         self.assertEqual({row.pk for row in filtered.context["library_transfers"]}, {pending.pk, retryable.pk})
 
+    def test_library_transfer_queue_paginates_and_preserves_filters(self):
+        for index in range(21):
+            playlist = LibraryPlaylist.objects.create(
+                profile=self.profile,
+                title=f"Paged playlist {index:02d}",
+                provider=LibraryPlaylist.Provider.VK,
+            )
+            LibraryTransfer.objects.create(
+                profile=self.profile,
+                source_playlist=playlist,
+                target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                provider_playlist_id="",
+                status=LibraryTransfer.Status.QUEUED,
+            )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        filters = {
+            "library_status": LibraryTransfer.Status.QUEUED,
+            "library_provider": LibraryPlaylist.Provider.SPOTIFY,
+            "library_q": "Paged playlist",
+        }
+        first_page = self.client.get(reverse("admin_console_jobs"), filters)
+
+        self.assertEqual(first_page.status_code, 200)
+        self.assertEqual(len(first_page.context["library_transfers"]), 20)
+        self.assertEqual(first_page.context["library_page"].paginator.count, 21)
+        self.assertTrue(first_page.context["library_page"].has_next())
+        self.assertContains(first_page, "Страница 1 из 2 · 21 переносов")
+        self.assertContains(first_page, "library_page=2")
+        self.assertContains(first_page, "library_status=queued")
+        self.assertContains(first_page, "library_provider=spotify")
+        self.assertContains(first_page, "library_q=Paged")
+
+        second_page = self.client.get(
+            reverse("admin_console_jobs"),
+            {**filters, "library_page": "2"},
+        )
+        self.assertEqual(second_page.status_code, 200)
+        self.assertEqual(len(second_page.context["library_transfers"]), 1)
+        self.assertTrue(second_page.context["library_page"].has_previous())
+        self.assertContains(second_page, "library_page=1")
+
     def test_library_transfer_detail_exposes_dispatch_attempt_history(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile, source_playlist=self.playlist,
