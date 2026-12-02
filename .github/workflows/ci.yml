@@ -115,25 +115,25 @@ jobs:
           severity: MEDIUM,HIGH,CRITICAL
       - name: Upload Bandit findings to Code Scanning
         if: always() && github.event_name != 'pull_request' && hashFiles('bandit.sarif') != ''
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: bandit.sarif
           category: bandit
       - name: Upload Semgrep findings to Code Scanning
         if: always() && github.event_name != 'pull_request' && hashFiles('semgrep.sarif') != ''
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: semgrep.sarif
           category: semgrep
       - name: Upload Gitleaks findings to Code Scanning
         if: always() && github.event_name != 'pull_request' && hashFiles('gitleaks.sarif') != ''
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: gitleaks.sarif
           category: gitleaks
       - name: Upload Trivy findings to Code Scanning
         if: always() && github.event_name != 'pull_request' && hashFiles('trivy-fs.sarif') != ''
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-filesystem
@@ -193,7 +193,7 @@ jobs:
           trivyignores: .trivyignore
       - name: Upload Trivy image findings to Code Scanning
         if: always() && github.event_name != 'pull_request' && hashFiles('trivy-image.sarif') != ''
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: trivy-image.sarif
           category: trivy-container
