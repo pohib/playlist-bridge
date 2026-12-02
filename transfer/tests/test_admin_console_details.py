@@ -205,6 +205,53 @@ class AdminConsoleDetailTests(TestCase):
             min(event.pk for event in audit_events),
         )
 
+    def test_global_audit_and_security_pages_use_stable_tie_breakers(self):
+        timestamp = timezone.now() - timedelta(minutes=3)
+        audit_events = [
+            AdminAuditEvent.objects.create(
+                actor=self.superuser,
+                action="user.activated",
+                target_type=get_user_model()._meta.label,
+                target_id=str(self.owner.pk),
+            )
+            for _ in range(51)
+        ]
+        security_events = [
+            UserSecurityEvent.objects.create(
+                user=self.owner,
+                username_snapshot=self.owner.username,
+                event_type=UserSecurityEvent.EventType.LOGIN_FAILED,
+            )
+            for _ in range(51)
+        ]
+        AdminAuditEvent.objects.filter(
+            pk__in=[event.pk for event in audit_events]
+        ).update(created_at=timestamp)
+        UserSecurityEvent.objects.filter(
+            pk__in=[event.pk for event in security_events]
+        ).update(created_at=timestamp)
+        self.client.force_login(self.superuser)
+
+        audit_response = self.client.get(
+            reverse("admin_console_audit"), {"page": "2"}
+        )
+        self.assertEqual(audit_response.status_code, 200)
+        self.assertEqual(audit_response.context["page"].paginator.count, 51)
+        self.assertEqual(
+            audit_response.context["page"].object_list[0].pk,
+            min(event.pk for event in audit_events),
+        )
+
+        security_response = self.client.get(
+            reverse("admin_console_security"), {"page": "2"}
+        )
+        self.assertEqual(security_response.status_code, 200)
+        self.assertEqual(security_response.context["page"].paginator.count, 51)
+        self.assertEqual(
+            security_response.context["page"].object_list[0].pk,
+            min(event.pk for event in security_events),
+        )
+
     def test_library_detail_cannot_select_playlist_from_another_profile(self):
         other_profile = LibraryProfile.objects.create(
             session_fingerprint="other-profile-fingerprint"
