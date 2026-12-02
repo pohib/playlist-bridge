@@ -327,7 +327,7 @@ def console_integrations(request):
         raise PermissionDenied
 
     now = timezone.now()
-    events = ProviderIntegrationEvent.objects.select_related("transfer_job")
+    events = ProviderIntegrationEvent.objects.select_related("transfer_job").order_by("-created_at", "-pk")
     provider = (request.GET.get("provider") or "").strip()
     category = (request.GET.get("category") or "").strip()
     severity = (request.GET.get("severity") or "").strip()
@@ -592,7 +592,7 @@ def console_users(request):
     query = (request.GET.get("q") or "").strip()[:100]
     status = (request.GET.get("status") or "").strip()
     access = (request.GET.get("access") or "").strip()
-    users = get_user_model().objects.all().order_by("-date_joined")
+    users = get_user_model().objects.all().order_by("-date_joined", "-pk")
     if query:
         users = users.filter(Q(username__icontains=query) | Q(email__icontains=query))
     active_bans = UserAccountBan.objects.filter(
@@ -965,7 +965,7 @@ def console_ip_bans(request):
             | Q(created_by__username__icontains=query)
             | Q(revoked_by__username__icontains=query)
         )
-    page = Paginator(bans.order_by("-created_at"), 30).get_page(request.GET.get("page"))
+    page = Paginator(bans.order_by("-created_at", "-pk"), 30).get_page(request.GET.get("page"))
     context = {
         "page": page,
         "query": query,
@@ -1061,7 +1061,7 @@ def console_jobs(request):
     now = timezone.now()
     stale_cutoff = now - timedelta(minutes=5)
     dispatch_retry_cutoff = now - timedelta(seconds=120)
-    all_jobs = TransferJob.objects.all()
+    all_jobs = TransferJob.objects.all().order_by("-created_at", "-pk")
     job_summary = all_jobs.aggregate(
         queued=Count("id", filter=Q(status=TransferJob.Status.QUEUED)),
         running=Count("id", filter=Q(status=TransferJob.Status.RUNNING)),
@@ -1314,7 +1314,7 @@ def console_jobs(request):
                 | Q(target_provider__icontains=library_query)
                 | Q(error__icontains=library_query)
             )
-        library_page = Paginator(library_transfers_query.order_by("-created_at"), 20).get_page(request.GET.get("library_page"))
+        library_page = Paginator(library_transfers_query.order_by("-created_at", "-pk"), 20).get_page(request.GET.get("library_page"))
         library_transfers = list(library_page.object_list)
         for library_transfer in library_transfers:
             library_transfer.target_label = library_transfer.get_target_provider_display()
@@ -1480,7 +1480,7 @@ def console_library_transfer_detail(request, transfer_id):
         matched=Count("id", filter=Q(status=LibraryTransferItem.Status.MATCHED)),
         skipped=Count("id", filter=Q(status=LibraryTransferItem.Status.SKIPPED)),
     )
-    items = all_items.select_related("source_track").order_by("position")
+    items = all_items.select_related("source_track").order_by("position", "pk")
     item_status = (request.GET.get("status") or "").strip()
     valid_item_statuses = {
         value for value, _label in LibraryTransferItem.Status.choices
@@ -1854,7 +1854,7 @@ def console_library(request):
     profiles = LibraryProfile.objects.select_related("user").annotate(
         playlists_count=Count("playlists", distinct=True),
         tracks_count=Count("playlists__tracks", distinct=True),
-    ).order_by("-updated_at")
+    ) .order_by("-updated_at", "-pk")
     if query:
         profiles = profiles.filter(
             Q(display_name__icontains=query) | Q(user__username__icontains=query)
@@ -1922,7 +1922,7 @@ def console_audit(request):
     target_type = (request.GET.get("target_type") or "").strip()[:100]
     date_from = _safe_parse_admin_date((request.GET.get("date_from") or "").strip())
     date_to = _safe_parse_admin_date((request.GET.get("date_to") or "").strip())
-    events = AdminAuditEvent.objects.select_related("actor")
+    events = AdminAuditEvent.objects.select_related("actor").order_by("-created_at", "-pk")
     if query:
         query_filter = (
             Q(actor__username__icontains=query)
@@ -2015,7 +2015,7 @@ def console_security(request):
         raw_response_status = ""
     date_from = _safe_parse_admin_date((request.GET.get("date_from") or "").strip())
     date_to = _safe_parse_admin_date((request.GET.get("date_to") or "").strip())
-    events = UserSecurityEvent.objects.select_related("user")
+    events = UserSecurityEvent.objects.select_related("user").order_by("-created_at", "-pk")
     valid_types = {value for value, _label in UserSecurityEvent.EventType.choices}
     if event_type in valid_types:
         events = events.filter(event_type=event_type)
