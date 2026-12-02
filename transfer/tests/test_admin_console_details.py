@@ -20,6 +20,7 @@ from transfer.models import (
     LibraryTransferOperationEvent,
     ProviderIntegrationEvent,
     TransferJob,
+    UserSecurityEvent,
 )
 
 
@@ -122,6 +123,33 @@ class AdminConsoleDetailTests(TestCase):
         transfers_second = self.client.get(url, {"transfer_page": "2"})
         self.assertEqual(len(transfers_second.context["transfer_page"].object_list), 1)
         self.assertTrue(transfers_second.context["transfer_page"].has_previous())
+
+    def test_user_security_activity_pagination_is_stable_for_equal_timestamps(self):
+        timestamp = timezone.now() - timedelta(minutes=1)
+        events = [
+            UserSecurityEvent.objects.create(
+                user=self.owner,
+                username_snapshot=self.owner.username,
+                event_type=UserSecurityEvent.EventType.LOGIN_FAILED,
+                created_at=timestamp,
+            )
+            for _ in range(21)
+        ]
+        UserSecurityEvent.objects.filter(pk__in=[event.pk for event in events]).update(
+            created_at=timestamp
+        )
+        expected_oldest = min(event.pk for event in events)
+
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse("admin_console_user_detail", args=[self.owner.pk]),
+            {"activity_page": "2"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["security_events"]), 1)
+        self.assertEqual(response.context["security_events"][0].pk, expected_oldest)
+        self.assertEqual(response.context["security_page"].paginator.count, 21)
 
     def test_library_detail_cannot_select_playlist_from_another_profile(self):
         other_profile = LibraryProfile.objects.create(
