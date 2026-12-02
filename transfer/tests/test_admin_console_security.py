@@ -382,6 +382,10 @@ class AdminConsoleSecurityTests(TestCase):
                 "after": {
                     "email": "new@example.test",
                     "access_token": "top-secret-token",
+                    "vk_token": "vk-private-token",
+                    "api_token": "api-private-token",
+                    "provider_secret": "provider-private-secret",
+                    "token_count": 3,
                     "nested": {"authorization": "Bearer abc.def.ghi"},
                     "note": "refresh_token=another-secret",
                 },
@@ -393,6 +397,10 @@ class AdminConsoleSecurityTests(TestCase):
         root_metadata = renderer.call_args.args[2]["page"].object_list[0].display_metadata
         self.assertEqual(root_metadata["before"]["ip_address"], "203.0.113.8")
         self.assertEqual(root_metadata["after"]["access_token"], "[скрыто]")
+        self.assertEqual(root_metadata["after"]["vk_token"], "[скрыто]")
+        self.assertEqual(root_metadata["after"]["api_token"], "[скрыто]")
+        self.assertEqual(root_metadata["after"]["provider_secret"], "[скрыто]")
+        self.assertEqual(root_metadata["after"]["token_count"], 3)
         self.assertEqual(root_metadata["after"]["nested"]["authorization"], "[скрыто]")
         self.assertNotIn("another-secret", root_metadata["after"]["note"])
 
