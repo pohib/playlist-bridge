@@ -84,7 +84,19 @@
       </tbody>
     </table>
   </div>
-  <p class="admin-muted">Показаны последние 20 переносов с учётом фильтров.</p>
+  {% if library_page and library_page.has_other_pages %}
+  <nav class="admin-pagination" aria-label="Страницы переносов библиотеки">
+    {% if library_page.has_previous %}
+      <a href="?library_page={{ library_page.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'library_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">← Назад</a>
+    {% endif %}
+    <span>Страница {{ library_page.number }} из {{ library_page.paginator.num_pages }} · {{ library_page.paginator.count }} переносов</span>
+    {% if library_page.has_next %}
+      <a href="?library_page={{ library_page.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'library_page' %}&{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">Вперёд →</a>
+    {% endif %}
+  </nav>
+  {% elif library_page %}
+  <p class="admin-muted">Всего переносов по выбранным фильтрам: {{ library_page.paginator.count }}.</p>
+  {% endif %}
 </section>
 {% endif %}
 {% endblock %}
