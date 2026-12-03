@@ -72,9 +72,9 @@ ADMIN_AUDIT_ACTION_LABELS = {
 }
 
 _SECRET_VALUE_PATTERN = re.compile(
-    r"(?i)\b[\w.-]*(?:token|secret|password(?:hash)?|passwd|authorization|"
+    r"(?i)\b([\w.-]*(?:token|secret|password(?:hash)?|passwd|authorization|"
     r"proxy[_-]?authorization|cookie|set[_-]?cookie|api[_-]?key|"
-    r"session[_-]?(?:id|key)|private[_-]?key)\b[\"']?"
+    r"session[_-]?(?:id|key)|private[_-]?key))\b[\"']?"
     r"(\s*[:=]\s*)(?:Bearer\s+\S+|Basic\s+\S+|\"[^\"]*\"|'[^']*'|[^\s,;}& #]+)"
 )
 _BEARER_PATTERN = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*")
