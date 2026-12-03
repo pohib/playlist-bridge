@@ -5,7 +5,7 @@ import logging
 import re
 from datetime import timedelta
 from functools import wraps
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
 from django.conf import settings
@@ -2364,6 +2364,34 @@ def console_events(request):
 
 @_staff
 @require_POST
+def _redirect_event_center(request):
+    """Return to the filtered event feed without accepting an arbitrary redirect URL."""
+    filters = {}
+    query = (request.POST.get("return_q") or "").strip()[:100]
+    category = (request.POST.get("return_category") or "").strip()
+    severity = (request.POST.get("return_severity") or "").strip()
+    state = (request.POST.get("return_state") or "").strip()
+    date_from = _safe_parse_admin_date((request.POST.get("return_date_from") or "")[:10])
+    date_to = _safe_parse_admin_date((request.POST.get("return_date_to") or "")[:10])
+
+    if query:
+        filters["q"] = query
+    if category in {"admin", "security", "transfer"}:
+        filters["category"] = category
+    if severity in {"info", "warning", "danger"}:
+        filters["severity"] = severity
+    if state in {"open", "acknowledged"}:
+        filters["state"] = state
+    if date_from:
+        filters["date_from"] = date_from.isoformat()
+    if date_to:
+        filters["date_to"] = date_to.isoformat()
+
+    if filters:
+        return redirect(f"{reverse('admin_console_events')}?{urlencode(filters)}")
+    return redirect("admin_console_events")
+
+
 def console_acknowledge_event(request):
     if not request.user.is_superuser:
         raise PermissionDenied
@@ -2374,7 +2402,7 @@ def console_acknowledge_event(request):
         event_id = UUID(raw_event_id)
     except (TypeError, ValueError, AttributeError):
         messages.error(request, "Не удалось определить событие для подтверждения.")
-        return redirect("admin_console_events")
+        return _redirect_event_center(request)
 
     with transaction.atomic():
         if event_type == "security":
@@ -2387,7 +2415,7 @@ def console_acknowledge_event(request):
                 UserSecurityEvent.EventType.LOGIN_THROTTLED,
             }:
                 messages.error(request, "Это событие не требует подтверждения.")
-                return redirect("admin_console_events")
+                return _redirect_event_center(request)
             target_type = "security"
         elif event_type == "transfer":
             event = get_object_or_404(
@@ -2402,7 +2430,7 @@ def console_acknowledge_event(request):
             )
             if event.status != TransferJob.Status.FAILED and not stale:
                 messages.error(request, "Задача больше не требует подтверждения.")
-                return redirect("admin_console_events")
+                return _redirect_event_center(request)
             target_type = "transfer"
         elif event_type == "library_transfer":
             event = get_object_or_404(
@@ -2422,11 +2450,11 @@ def console_acknowledge_event(request):
             )
             if event.status != LibraryTransfer.Status.FAILED and not stale:
                 messages.error(request, "Перенос медиатеки больше не требует подтверждения.")
-                return redirect("admin_console_events")
+                return _redirect_event_center(request)
             target_type = "library_transfer"
         else:
             messages.error(request, "Неизвестный тип события.")
-            return redirect("admin_console_events")
+            return _redirect_event_center(request)
 
         already_acknowledged = AdminAuditEvent.objects.filter(
             action="events.acknowledged",
@@ -2445,7 +2473,7 @@ def console_acknowledge_event(request):
             )
             messages.success(request, "Событие отмечено как проверенное.")
 
-    return redirect("admin_console_events")
+    return _redirect_event_center(request)
 
 @_staff
 @require_GET

@@ -1,6 +1,7 @@
 import uuid
 from datetime import timedelta
 from unittest.mock import patch
+from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -595,3 +596,55 @@ class AdminConsoleEventCenterTests(TestCase):
             target_type="library_transfer",
             target_id=str(transfer.pk),
         ).exists())
+
+    def test_acknowledgement_preserves_event_center_filters(self):
+        event = UserSecurityEvent.objects.create(
+            username_snapshot="filtered-account",
+            event_type=UserSecurityEvent.EventType.LOGIN_FAILED,
+        )
+        self.client.force_login(self.superuser)
+        filters = {
+            "q": "filtered-account",
+            "category": "security",
+            "severity": "warning",
+            "state": "open",
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-03",
+        }
+
+        page = self.client.get(reverse("admin_console_events"), filters)
+        self.assertEqual(page.status_code, 200)
+        for name, value in filters.items():
+            self.assertContains(page, f'name="return_{name}" value="{value}"')
+
+        response = self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "security",
+            "event_id": str(event.pk),
+            **{f"return_{name}": value for name, value in filters.items()},
+        })
+
+        expected_url = f"{reverse('admin_console_events')}?{urlencode(filters)}"
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], expected_url)
+        self.assertTrue(AdminAuditEvent.objects.filter(
+            action="events.acknowledged",
+            target_type="security",
+            target_id=str(event.pk),
+        ).exists())
+
+    def test_acknowledgement_redirect_ignores_untrusted_return_url(self):
+        event = UserSecurityEvent.objects.create(
+            username_snapshot="safe-redirect-account",
+            event_type=UserSecurityEvent.EventType.LOGIN_FAILED,
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "security",
+            "event_id": str(event.pk),
+            "return_url": "https://attacker.example/",
+            "return_category": "invalid",
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("admin_console_events"))
