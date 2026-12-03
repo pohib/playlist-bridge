@@ -1,4 +1,6 @@
+import uuid
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -107,6 +109,32 @@ class AdminConsoleEventCenterTests(TestCase):
         self.assertEqual(first.context["page"].paginator.count, 55)
         self.assertEqual(len(first.context["page"].object_list), 50)
         self.assertEqual(len(second.context["page"].object_list), 5)
+
+    def test_event_center_uses_stable_tie_breakers_for_pagination(self):
+        timestamp = timezone.now()
+        with patch("django.utils.timezone.now", return_value=timestamp):
+            AdminAuditEvent.objects.bulk_create([
+                AdminAuditEvent(
+                    pk=uuid.UUID(int=index),
+                    actor=self.superuser,
+                    action="test.pagination.tie_breaker",
+                )
+                for index in range(1, 56)
+            ])
+
+        self.client.force_login(self.superuser)
+        first = self.client.get(
+            reverse("admin_console_events"), {"category": "admin", "page": "1"}
+        )
+        second = self.client.get(
+            reverse("admin_console_events"), {"category": "admin", "page": "2"}
+        )
+
+        self.assertEqual(first.context["page"].paginator.count, 55)
+        self.assertEqual(
+            [event["event_id"] for event in second.context["page"].object_list],
+            [str(uuid.UUID(int=index)) for index in range(5, 0, -1)],
+        )
 
     def test_event_center_warns_when_a_source_exceeds_its_feed_limit(self):
         AdminAuditEvent.objects.bulk_create([
