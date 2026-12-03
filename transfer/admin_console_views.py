@@ -74,13 +74,13 @@ ADMIN_AUDIT_ACTION_LABELS = {
 _SECRET_VALUE_PATTERN = re.compile(
     r"(?i)\b([\w.-]*(?:token|secret|password(?:hash)?|passwd|authorization|"
     r"proxy[_-]?authorization|cookie|set[_-]?cookie|api[_-]?key|"
-    r"session[_-]?(?:id|key)|private[_-]?key))\b[\"']?"
+    r"session[_-]?(?:id|key)|private[_-]?key|signing[_-]?key))\b[\"']?"
     r"(\s*[:=]\s*)(?:Bearer\s+\S+|Basic\s+\S+|\"[^\"]*\"|'[^']*'|[^\s,;}& #]+)"
 )
 _BEARER_PATTERN = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*")
 _SENSITIVE_QUERY_PATTERN = re.compile(
     r"(?i)([?&][\w.-]*(?:token|secret|api[_-]?key|"
-    r"session[_-]?(?:id|key)|private[_-]?key)=)[^&#\s]+"
+    r"session[_-]?(?:id|key)|private[_-]?key|signing[_-]?key)=)[^&#\s]+"
 )
 
 
@@ -113,7 +113,7 @@ def _redact_audit_metadata(value, *, hide_network=True):
         "client_secret", "clientsecret", "password", "passwd", "passwordhash",
         "authorization", "proxyauthorization", "proxy_authorization",
         "cookie", "setcookie", "set_cookie", "api_key", "apikey",
-        "secret", "token", "sessionid", "privatekey",
+        "secret", "token", "sessionid", "privatekey", "signingkey",
     }
     if isinstance(value, dict):
         redacted = {}
@@ -125,7 +125,7 @@ def _redact_audit_metadata(value, *, hide_network=True):
                 or compact_key in secret_keys
                 or compact_key.endswith((
                     "token", "secret", "password", "passwd", "authorization",
-                    "cookie", "apikey", "sessionid", "privatekey",
+                    "cookie", "apikey", "sessionid", "privatekey", "signingkey",
                 ))
             )
             if is_secret or (hide_network and compact_key in network_keys):
