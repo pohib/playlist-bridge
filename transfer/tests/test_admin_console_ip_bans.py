@@ -183,7 +183,6 @@ class AdminConsoleIPBanRegistryTests(TestCase):
             ).count(),
             0,
         )
-        self.assertContains(response.wsgi_request, "") if False else None
 
     def test_expired_ip_ban_allows_a_new_active_ban_for_same_address(self):
         previous = UserIPBan.objects.create(
