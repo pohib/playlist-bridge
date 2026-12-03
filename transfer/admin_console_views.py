@@ -2456,10 +2456,17 @@ def console_acknowledge_event(request):
                 LibraryTransfer.objects.select_for_update(),
                 pk=event_id,
             )
-            activity_candidates = [event.heartbeat_at, event.created_at]
             if event.status == LibraryTransfer.Status.QUEUED:
-                activity_candidates.append(event.dispatch_attempted_at)
-            activity_at = max(value for value in activity_candidates if value is not None)
+                activity_candidates = [
+                    event.created_at,
+                    event.dispatch_attempted_at,
+                    event.heartbeat_at,
+                ]
+                activity_at = max(
+                    value for value in activity_candidates if value is not None
+                )
+            else:
+                activity_at = event.heartbeat_at or event.created_at
             stale = bool(
                 event.status in {
                     LibraryTransfer.Status.QUEUED,
