@@ -597,6 +597,51 @@ class AdminConsoleEventCenterTests(TestCase):
             target_id=str(transfer.pk),
         ).exists())
 
+    def test_new_stale_library_transfer_episode_reopens_after_previous_acknowledgement(self):
+        initial_heartbeat = timezone.now() - timedelta(minutes=12)
+        transfer = self._create_library_transfer(
+            status=LibraryTransfer.Status.RUNNING,
+            heartbeat_at=initial_heartbeat,
+        )
+        self.client.force_login(self.superuser)
+        acknowledged_at = timezone.now()
+
+        with patch("transfer.admin_console_views.timezone.now", return_value=acknowledged_at):
+            response = self.client.post(reverse("admin_console_acknowledge_event"), {
+                "event_type": "library_transfer",
+                "event_id": str(transfer.pk),
+            })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            AdminAuditEvent.objects.filter(
+                action="events.acknowledged",
+                target_type="library_transfer",
+                target_id=str(transfer.pk),
+            ).count(),
+            1,
+        )
+
+        renewed_heartbeat = acknowledged_at + timedelta(minutes=1)
+        transfer.heartbeat_at = renewed_heartbeat
+        transfer.save(update_fields=["heartbeat_at"])
+        later_check = acknowledged_at + timedelta(minutes=7)
+
+        with patch("transfer.admin_console_views.timezone.now", return_value=later_check):
+            response = self.client.get(
+                reverse("admin_console_events"),
+                {"category": "transfer", "state": "open"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        event = next(
+            event for event in response.context["page"].object_list
+            if event.get("event_type") == "library_transfer"
+            and event.get("event_id") == str(transfer.pk)
+        )
+        self.assertEqual(event["occurred_at"], renewed_heartbeat)
+        self.assertFalse(event["is_acknowledged"])
+
     def test_acknowledgement_preserves_event_center_filters(self):
         event = UserSecurityEvent.objects.create(
             username_snapshot="filtered-account",

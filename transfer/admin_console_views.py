@@ -2077,12 +2077,21 @@ def console_events(request):
     category = (request.GET.get("category") or "").strip()
     if category not in {"admin", "security", "transfer"}:
         category = ""
-    acknowledged_keys = set(
+    acknowledged_at_by_key = {}
+    for target_type, target_id, acknowledged_at in (
         AdminAuditEvent.objects.filter(
             action="events.acknowledged",
             target_type__in=("security", "transfer", "library_transfer"),
-        ).values_list("target_type", "target_id")
-    )
+        )
+        .order_by("created_at", "pk")
+        .values_list("target_type", "target_id", "created_at")
+    ):
+        acknowledged_at_by_key[(target_type, target_id)] = acknowledged_at
+
+    def _was_acknowledged(target_type, target_id, occurred_at):
+        acknowledged_at = acknowledged_at_by_key.get((target_type, str(target_id)))
+        return acknowledged_at is not None and acknowledged_at >= occurred_at
+
     feed_limits = []
     if not category or category == "admin":
         feed_limits.append(
@@ -2174,7 +2183,7 @@ def console_events(request):
             "target_url": reverse("admin_console_user_detail", args=[item.user_id]) if item.user_id else "",
             "detail": "Событие авторизации. Подробности доступны в журнале безопасности.",
             "acknowledgeable": acknowledgeable,
-            "is_acknowledged": ("security", str(item.pk)) in acknowledged_keys,
+            "is_acknowledged": _was_acknowledged("security", item.pk, item.created_at),
             "event_type": "security",
             "event_id": str(item.pk),
         })
@@ -2199,7 +2208,7 @@ def console_events(request):
             "target_url": reverse("admin_console_job_detail", args=[item.pk]),
             "detail": "Откройте карточку задачи для безопасной диагностики.",
             "acknowledgeable": True,
-            "is_acknowledged": ("transfer", str(item.pk)) in acknowledged_keys,
+            "is_acknowledged": _was_acknowledged("transfer", item.pk, item.finished_at or item.created_at),
             "event_type": "transfer",
             "event_id": str(item.pk),
         })
@@ -2216,7 +2225,7 @@ def console_events(request):
             "target_url": reverse("admin_console_job_detail", args=[item.pk]),
             "detail": "Нет обновления состояния более пяти минут.",
             "acknowledgeable": True,
-            "is_acknowledged": ("transfer", str(item.pk)) in acknowledged_keys,
+            "is_acknowledged": _was_acknowledged("transfer", item.pk, item.heartbeat_at or item.started_at or item.created_at),
             "event_type": "transfer",
             "event_id": str(item.pk),
         })
@@ -2256,7 +2265,7 @@ def console_events(request):
             "target_url": reverse("admin_console_library_transfer_detail", args=[item.pk]),
             "detail": "Откройте карточку переноса для просмотра этапов и журнала операций.",
             "acknowledgeable": True,
-            "is_acknowledged": ("library_transfer", str(item.pk)) in acknowledged_keys,
+            "is_acknowledged": _was_acknowledged("library_transfer", item.pk, item.completed_at or item.created_at),
             "event_type": "library_transfer",
             "event_id": str(item.pk),
         })
@@ -2279,7 +2288,17 @@ def console_events(request):
             "target_url": reverse("admin_console_library_transfer_detail", args=[item.pk]),
             "detail": "Нет обновления heartbeat более пяти минут.",
             "acknowledgeable": True,
-            "is_acknowledged": ("library_transfer", str(item.pk)) in acknowledged_keys,
+            "is_acknowledged": _was_acknowledged(
+                "library_transfer",
+                item.pk,
+                (
+                    max(value for value in (
+                        item.heartbeat_at, item.dispatch_attempted_at, item.created_at
+                    ) if value is not None)
+                    if item.status == LibraryTransfer.Status.QUEUED
+                    else item.heartbeat_at or item.created_at
+                ),
+            ),
             "event_type": "library_transfer",
             "event_id": str(item.pk),
         })
