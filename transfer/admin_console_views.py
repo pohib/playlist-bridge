@@ -2133,6 +2133,7 @@ def console_events(request):
         events.append({
             "occurred_at": item.created_at,
             "category": "admin",
+            "event_id": str(item.pk),
             "category_label": "Администрирование",
             "severity": "info",
             "severity_label": "Информация",
@@ -2331,7 +2332,14 @@ def console_events(request):
                 event for event in events
                 if timezone.localtime(event["occurred_at"]).date() <= date_to
             ]
-    events.sort(key=lambda event: event["occurred_at"], reverse=True)
+    events.sort(
+        key=lambda event: (
+            event["occurred_at"],
+            event["category"],
+            event.get("event_id") or event["target"],
+        ),
+        reverse=True,
+    )
     page = Paginator(events, 50).get_page(request.GET.get("page"))
     _record_admin_audit(request, 
         actor=request.user,
