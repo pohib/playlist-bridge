@@ -1007,6 +1007,21 @@ def console_create_ip_ban(request):
         except ValueError:
             messages.error(request, "Срок блокировки должен быть от 1 до 8760 часов.")
             return redirect("admin_console_ip_bans")
+    now = timezone.now()
+    existing_active_ban = (
+        UserIPBan.objects.select_for_update()
+        .filter(ip_address=address, revoked_at__isnull=True)
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+    if existing_active_ban:
+        messages.info(
+            request,
+            f"IP-адрес {address} уже заблокирован. Сначала снимите действующую блокировку.",
+        )
+        return redirect("admin_console_ip_bans")
+
     ban = UserIPBan.objects.create(
         ip_address=address,
         reason=reason,
