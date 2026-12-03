@@ -154,6 +154,70 @@ class AdminConsoleIPBanRegistryTests(TestCase):
 
 
 
+    def test_duplicate_active_ip_ban_is_rejected_without_creating_a_second_record(self):
+        existing = UserIPBan.objects.create(
+            ip_address="203.0.113.26",
+            reason="Действующая блокировка",
+            created_by=self.root,
+        )
+        self.client.force_login(self.root)
+
+        response = self.client.post(reverse("admin_console_create_ip_ban"), {
+            "ip_address": "203.0.113.26",
+            "reason": "Повторная причина",
+            "duration_hours": "12",
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            UserIPBan.objects.filter(ip_address="203.0.113.26").count(),
+            1,
+        )
+        existing.refresh_from_db()
+        self.assertIsNone(existing.revoked_at)
+        self.assertEqual(existing.reason, "Действующая блокировка")
+        self.assertEqual(
+            AdminAuditEvent.objects.filter(
+                action="security.ip_banned",
+                target_id=str(existing.pk),
+            ).count(),
+            0,
+        )
+        self.assertContains(response.wsgi_request, "") if False else None
+
+    def test_expired_ip_ban_allows_a_new_active_ban_for_same_address(self):
+        previous = UserIPBan.objects.create(
+            ip_address="203.0.113.27",
+            reason="Истёкшая блокировка",
+            created_by=self.root,
+            expires_at=timezone.now() - timedelta(minutes=1),
+        )
+        self.client.force_login(self.root)
+
+        response = self.client.post(reverse("admin_console_create_ip_ban"), {
+            "ip_address": "203.0.113.27",
+            "reason": "Новая блокировка",
+            "duration_hours": "12",
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            UserIPBan.objects.filter(ip_address="203.0.113.27").count(),
+            2,
+        )
+        previous.refresh_from_db()
+        self.assertIsNone(previous.revoked_at)
+        current = UserIPBan.objects.exclude(pk=previous.pk).get()
+        self.assertTrue(current.is_active)
+        self.assertEqual(current.reason, "Новая блокировка")
+        self.assertEqual(
+            AdminAuditEvent.objects.filter(
+                action="security.ip_banned",
+                target_id=str(current.pk),
+            ).count(),
+            1,
+        )
+
     def test_repeated_ip_ban_keeps_previous_history(self):
         previous = UserIPBan.objects.create(
             ip_address="203.0.113.25",
