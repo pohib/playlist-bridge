@@ -496,6 +496,9 @@ class TransferStatusPresentationTests(TestCase):
         self.assertContains(response, 'id="transfer-history"')
         self.assertContains(response, 'data-status-url=')
         self.assertContains(response, 'data-transfer-summary')
+        self.assertContains(response, "<title>Переносы</title>")
+        rendered = response.content.decode()
+        self.assertLess(rendered.index('id="transfer-history"'), rendered.index('const rows ='))
 
     def test_review_status_endpoint_returns_track_details_and_candidates(self):
         item = self.transfer.items.get(status=LibraryTransferItem.Status.PENDING)
