@@ -983,9 +983,6 @@ def console_ip_bans(request):
     return render(request, "transfer/admin_console/ip_bans.html", context)
 
 
-@_staff
-@require_POST
-@transaction.atomic
 def _lock_ip_ban_address(address):
     """Serialize concurrent first-time bans for the same address on PostgreSQL."""
     if connection.vendor != "postgresql":
@@ -999,6 +996,9 @@ def _lock_ip_ban_address(address):
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [lock_key])
 
 
+@_staff
+@require_POST
+@transaction.atomic
 def console_create_ip_ban(request):
     if not request.user.is_superuser:
         raise PermissionDenied
@@ -1007,6 +1007,7 @@ def console_create_ip_ban(request):
     except ValueError:
         messages.error(request, "Укажите корректный IP-адрес.")
         return redirect("admin_console_ip_bans")
+    _lock_ip_ban_address(address)
     reason = (request.POST.get("reason") or "").strip()[:240]
     if not reason:
         messages.error(request, "Укажите причину блокировки.")
