@@ -84,6 +84,7 @@ def reconcile_uncertain_manual_match(operation_id):
         )
 
     result = operation.result if isinstance(operation.result, dict) else {}
+    target_provider = operation.transfer.target_provider
     playlist_id = (
         result.get("playlist_id")
         or result.get("target_playlist_id")
@@ -152,13 +153,48 @@ def reconcile_uncertain_manual_match(operation_id):
             raise TransferError(
                 "Статус операции изменился во время сверки. Обновите карточку переноса."
             )
+        locked_result = (
+            locked_operation.result
+            if isinstance(locked_operation.result, dict)
+            else {}
+        )
+        if locked_result != result:
+            raise TransferError(
+                "Контрольные данные операции изменились во время сверки. Повторите проверку."
+            )
+
         transfer = LibraryTransfer.objects.select_for_update().get(
             pk=locked_operation.transfer_id,
         )
+        if transfer.target_provider != target_provider:
+            raise TransferError(
+                "Целевой сервис изменился во время сверки. Повторите проверку."
+            )
+        current_playlist_id = (
+            locked_result.get("playlist_id")
+            or locked_result.get("target_playlist_id")
+            or transfer.provider_playlist_id
+        )
+        if not current_playlist_id or str(current_playlist_id) != str(playlist_id):
+            raise TransferError(
+                "Контрольный плейлист изменился во время сверки. Повторите проверку."
+            )
+
         item = LibraryTransferItem.objects.select_for_update().get(
             pk=locked_operation.item_id,
             transfer=transfer,
         )
+        locked_candidate = next(
+            (
+                entry for entry in (item.candidates or [])
+                if str(entry.get("id", "")) == candidate_id
+            ),
+            None,
+        )
+        if locked_candidate != candidate:
+            raise TransferError(
+                "Сохранённый вариант композиции изменился во время сверки. Повторите проверку."
+            )
         if item.status == LibraryTransferItem.Status.MATCHED:
             if item.target_external_id != candidate_id:
                 raise TransferError("Композиция уже сопоставлена с другим вариантом.")

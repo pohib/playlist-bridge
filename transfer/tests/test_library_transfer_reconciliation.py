@@ -342,6 +342,57 @@ class LibraryTransferReconciliationTests(TestCase):
         self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
         self.assertEqual(self.transfer.matched, 0)
 
+    def test_operation_result_change_during_snapshot_prevents_stale_recovery(self):
+        from transfer.services.common import TransferError
+
+        def change_result_then_return_snapshot(*_args):
+            LibraryTransferOperation.objects.filter(pk=self.operation.pk).update(
+                result={
+                    **self.operation.result,
+                    "candidate_id": "replacement-track-id",
+                },
+            )
+            return {"spotify-track-id"}
+
+        with (
+            patch(
+                "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
+                side_effect=change_result_then_return_snapshot,
+            ),
+            self.assertRaisesRegex(TransferError, "Контрольные данные операции изменились"),
+        ):
+            reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.operation.refresh_from_db()
+        self.item.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(self.operation.result["candidate_id"], "replacement-track-id")
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+
+    def test_candidate_change_during_snapshot_prevents_stale_recovery(self):
+        from transfer.services.common import TransferError
+
+        def change_candidates_then_return_snapshot(*_args):
+            LibraryTransferItem.objects.filter(pk=self.item.pk).update(
+                candidates=[{"id": "replacement-track-id"}],
+            )
+            return {"spotify-track-id"}
+
+        with (
+            patch(
+                "transfer.services.library_transfer_reconciliation._fetch_provider_track_identities",
+                side_effect=change_candidates_then_return_snapshot,
+            ),
+            self.assertRaisesRegex(TransferError, "Сохранённый вариант композиции изменился"),
+        ):
+            reconcile_uncertain_manual_match(self.operation.pk)
+
+        self.operation.refresh_from_db()
+        self.item.refresh_from_db()
+        self.assertEqual(self.operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+        self.assertEqual(self.item.candidates, [{"id": "replacement-track-id"}])
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+
     @patch("transfer.services.library_transfer_reconciliation._fetch_provider_track_identities")
     def test_already_matched_item_only_repairs_transfer_checkpoint(self, fetch_tracks):
         self.item.status = LibraryTransferItem.Status.MATCHED
