@@ -80,7 +80,6 @@ def transfer_review(request, transfer_id):
     return render(request, "transfer/transfer_review.html", {
         "transfer": review,
         "items": items,
-        "items_cursor": items_cursor,
         "first_pending_id": first_pending_id,
         "matched_count": matched_count,
         "pending_count": pending_count,
