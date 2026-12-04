@@ -43,6 +43,30 @@ class LibraryTransferTaskClaimTests(TestCase):
         )
         workflow.assert_not_called()
 
+    @patch("transfer.tasks.record_library_transfer_event")
+    @patch("transfer.services.library_transfer_workflow.create_library_transfer_workflow")
+    def test_worker_failure_rolls_back_if_failure_event_cannot_be_recorded(
+        self, workflow, record_event
+    ):
+        from transfer.services import TransferError
+
+        def record(event_transfer, **kwargs):
+            if kwargs.get("event_type") == LibraryTransferEvent.Type.FAILED:
+                raise RuntimeError("event store unavailable")
+            return None
+
+        record_event.side_effect = record
+        workflow.side_effect = TransferError("provider rejected operation")
+
+        with self.assertRaisesMessage(RuntimeError, "event store unavailable"):
+            run_library_transfer.run(str(self.transfer.pk), str(self.transfer.dispatch_token))
+
+        self.transfer.refresh_from_db()
+        self.assertEqual(self.transfer.status, LibraryTransfer.Status.RUNNING)
+        self.assertFalse(
+            self.transfer.events.filter(event_type=LibraryTransferEvent.Type.FAILED).exists()
+        )
+
     @patch("transfer.tasks.record_library_transfer_event", side_effect=RuntimeError("event store unavailable"))
     def test_worker_start_rolls_back_if_start_event_cannot_be_recorded(self, record_event):
         with self.assertRaisesMessage(RuntimeError, "event store unavailable"):

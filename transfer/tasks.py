@@ -135,42 +135,44 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
             )
     except TransferError as exc:
         logger.warning("Library transfer %s failed: %s", transfer_id, exc)
-        updated = LibraryTransfer.objects.filter(
-            pk=transfer.pk,
-            status=LibraryTransfer.Status.RUNNING,
-        ).update(
-            status=LibraryTransfer.Status.FAILED,
-            stage="failed",
-            error=str(exc)[:500],
-            heartbeat_at=timezone.now(),
-        )
-        if updated == 1:
-            record_library_transfer_event(
-                transfer=transfer,
-                event_type=LibraryTransferEvent.Type.FAILED,
-                from_status=LibraryTransfer.Status.RUNNING,
-                to_status=LibraryTransfer.Status.FAILED,
+        with transaction.atomic():
+            updated = LibraryTransfer.objects.filter(
+                pk=transfer.pk,
+                status=LibraryTransfer.Status.RUNNING,
+            ).update(
+                status=LibraryTransfer.Status.FAILED,
                 stage="failed",
+                error=str(exc)[:500],
+                heartbeat_at=timezone.now(),
             )
+            if updated == 1:
+                record_library_transfer_event(
+                    transfer=transfer,
+                    event_type=LibraryTransferEvent.Type.FAILED,
+                    from_status=LibraryTransfer.Status.RUNNING,
+                    to_status=LibraryTransfer.Status.FAILED,
+                    stage="failed",
+                )
     except Exception:
         logger.exception("Library transfer %s failed unexpectedly", transfer_id)
-        updated = LibraryTransfer.objects.filter(
-            pk=transfer.pk,
-            status=LibraryTransfer.Status.RUNNING,
-        ).update(
-            status=LibraryTransfer.Status.FAILED,
-            stage="failed",
-            error="Не удалось завершить перенос. Подробности сохранены в журнале сервера.",
-            heartbeat_at=timezone.now(),
-        )
-        if updated == 1:
-            record_library_transfer_event(
-                transfer=transfer,
-                event_type=LibraryTransferEvent.Type.FAILED,
-                from_status=LibraryTransfer.Status.RUNNING,
-                to_status=LibraryTransfer.Status.FAILED,
+        with transaction.atomic():
+            updated = LibraryTransfer.objects.filter(
+                pk=transfer.pk,
+                status=LibraryTransfer.Status.RUNNING,
+            ).update(
+                status=LibraryTransfer.Status.FAILED,
                 stage="failed",
+                error="Не удалось завершить перенос. Подробности сохранены в журнале сервера.",
+                heartbeat_at=timezone.now(),
             )
+            if updated == 1:
+                record_library_transfer_event(
+                    transfer=transfer,
+                    event_type=LibraryTransferEvent.Type.FAILED,
+                    from_status=LibraryTransfer.Status.RUNNING,
+                    to_status=LibraryTransfer.Status.FAILED,
+                    stage="failed",
+                )
 
 
 @shared_task(bind=True, max_retries=0)
