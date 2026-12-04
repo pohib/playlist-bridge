@@ -651,7 +651,7 @@ class AdminConsoleEventCenterTests(TestCase):
         filters = {
             "q": "filtered-account",
             "category": "security",
-            "severity": "warning",
+            "severity": "danger",
             "state": "open",
             "date_from": "2026-12-01",
             "date_to": "2026-12-03",
