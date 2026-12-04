@@ -112,6 +112,16 @@ class AdminConsoleRoleManagementTests(TestCase):
         self.assertEqual(event.metadata["before"], [])
         self.assertEqual(event.metadata["after"][0]["name"], self.safe_group.name)
 
+    def test_unchanged_group_assignment_does_not_write_duplicate_audit_event(self):
+        self.target.groups.add(self.safe_group)
+        response = self.client.post(
+            reverse("admin_console_update_user_groups", args=[self.target.pk]),
+            {"groups": [str(self.safe_group.pk)]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(list(self.target.groups.all()), [self.safe_group])
+        self.assertFalse(AdminAuditEvent.objects.filter(action="user.groups_updated").exists())
+
     def test_user_cannot_receive_group_with_dangerous_permissions(self):
         response = self.client.post(
             reverse("admin_console_update_user_groups", args=[self.target.pk]),

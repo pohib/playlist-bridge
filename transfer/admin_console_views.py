@@ -3063,6 +3063,10 @@ def console_update_user_groups(request, user_id):
         ({"id": group.pk, "name": group.name} for group in selected),
         key=lambda item: item["id"],
     )
+    if before == after:
+        messages.info(request, "У пользователя уже назначены выбранные роли.")
+        return redirect("admin_console_user_detail", user_id=account.pk)
+
     account.groups.set(selected)
     _record_admin_audit(request, 
         actor=request.user,
