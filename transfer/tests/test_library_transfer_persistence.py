@@ -95,6 +95,40 @@ class LibraryTransferPersistenceTests(TestCase):
         self.assertEqual(event.from_status, LibraryTransfer.Status.RUNNING)
         self.assertEqual(event.to_status, LibraryTransfer.Status.COMPLETED)
 
+    def test_stale_worker_cannot_persist_result_after_dispatch_token_rotation(self):
+        import uuid
+
+        from transfer.services import TransferError
+
+        original_token = uuid.uuid4()
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.source,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="matching",
+            dispatch_token=uuid.uuid4(),
+        )
+        with self.assertRaisesMessage(TransferError, "Попытка переноса устарела"):
+            persist_library_transfer(
+                playlist=self.source,
+                target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                tracks=[self.first],
+                matched={self.first.pk: {"id": "remote-1", "url": ""}},
+                unmatched=[],
+                target_id="remote-playlist",
+                target_url="",
+                review=review,
+                dispatch_token=original_token,
+            )
+
+        review.refresh_from_db()
+        self.assertEqual(review.status, LibraryTransfer.Status.RUNNING)
+        self.assertEqual(review.provider_playlist_id, "")
+        self.assertFalse(review.items.exists())
+        self.assertFalse(review.events.exists())
+
     def test_persistence_rolls_back_transfer_when_review_items_fail(self):
         before = LibraryPlaylist.objects.count()
         with (
