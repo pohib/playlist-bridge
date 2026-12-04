@@ -109,7 +109,7 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
             dispatch_token=dispatch_token,
         )
         transfer.refresh_from_db()
-        if transfer.dispatch_token != dispatch_token or transfer.status != LibraryTransfer.Status.RUNNING:
+        if str(transfer.dispatch_token) != str(dispatch_token):
             return
         if transfer.status in {
             LibraryTransfer.Status.REVIEW,

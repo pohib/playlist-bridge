@@ -53,7 +53,7 @@ class LibraryTransferTaskClaimTests(TestCase):
         def record(**kwargs):
             if kwargs.get("event_type") == LibraryTransferEvent.Type.FAILED:
                 raise RuntimeError("event store unavailable")
-        
+
         record_event.side_effect = record
         workflow.side_effect = TransferError("provider rejected operation")
 
@@ -75,7 +75,7 @@ class LibraryTransferTaskClaimTests(TestCase):
                 dispatch_token=uuid.uuid4()
             )
             kwargs["progress_callback"]("matching", 48, "Старый worker")
-        
+
         workflow.side_effect = rotate_token
         run_library_transfer.run(str(self.transfer.pk), str(original_token))
 
