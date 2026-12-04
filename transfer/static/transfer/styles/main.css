@@ -2391,6 +2391,7 @@ select[multiple]:focus { outline:0; border-color:rgba(105,226,157,.68); box-shad
   .library-transfer-form { max-width: none; }
 }
 @media (max-width: 760px) {
+  .transfer-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .transfer-review-heading { align-items: flex-start; }
   .transfer-target-link { width: 100%; }
 }
@@ -2414,6 +2415,6 @@ select[multiple]:focus { outline:0; border-color:rgba(105,226,157,.68); box-shad
   .transfer-review-item .review-search-form button { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .transfer-running-spinner,
-  .transfer-progress-track > span { animation: none; transition: none; }
+  .transfer-running-spinner { animation: none; }
+  .transfer-progress-track > span { transition: none; }
 }
