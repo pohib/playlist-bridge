@@ -364,6 +364,33 @@ class AdminConsoleRoleManagementTests(TestCase):
         )
         self.assertFalse(AdminAuditEvent.objects.filter(action="role.updated").exists())
 
+    def test_role_creation_locks_name_namespace_before_duplicate_check(self):
+        with patch(
+            "transfer.admin_console_views._lock_group_name_namespace",
+            wraps=__import__("transfer.admin_console_views", fromlist=["_lock_group_name_namespace"])._lock_group_name_namespace,
+        ) as lock_namespace:
+            response = self.client.post(
+                reverse("admin_console_create_group"),
+                {"name": "Новая роль", "permissions": [str(self.safe_permission.pk)]},
+            )
+        self.assertEqual(response.status_code, 302)
+        lock_namespace.assert_called_once_with()
+        self.assertTrue(Group.objects.filter(name="Новая роль").exists())
+
+    def test_role_update_locks_name_namespace_before_duplicate_check(self):
+        with patch(
+            "transfer.admin_console_views._lock_group_name_namespace",
+            wraps=__import__("transfer.admin_console_views", fromlist=["_lock_group_name_namespace"])._lock_group_name_namespace,
+        ) as lock_namespace:
+            response = self.client.post(
+                reverse("admin_console_update_group", args=[self.safe_group.pk]),
+                {"name": "Переименованные операторы", "permissions": [str(self.safe_permission.pk)]},
+            )
+        self.assertEqual(response.status_code, 302)
+        lock_namespace.assert_called_once_with()
+        self.safe_group.refresh_from_db()
+        self.assertEqual(self.safe_group.name, "Переименованные операторы")
+
     def test_role_creation_rejects_case_insensitive_duplicate_name(self):
         response = self.client.post(
             reverse("admin_console_create_group"),

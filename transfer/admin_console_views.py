@@ -16,6 +16,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import permission_required
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -2860,6 +2861,16 @@ def console_groups(request):
     })
 
 
+def _lock_group_name_namespace():
+    """Serialize role-name checks across concurrent admin-console mutations.
+
+    This lock coordinates the create/update endpoints in this panel. Writes made
+    directly through other interfaces must enforce the same rule separately.
+    """
+    content_type = ContentType.objects.get_for_model(Group)
+    ContentType.objects.select_for_update().get(pk=content_type.pk)
+
+
 def _group_name_exists(name, *, exclude_pk=None):
     normalized_name = name.casefold()
     groups = Group.objects.only("pk", "name").iterator()
@@ -2880,6 +2891,7 @@ def console_create_group(request):
     if not name:
         messages.error(request, "Укажите название роли.")
         return redirect("admin_console_groups")
+    _lock_group_name_namespace()
     if _group_name_exists(name):
         messages.error(request, "Роль с таким названием уже существует.")
         return redirect("admin_console_groups")
@@ -2941,6 +2953,7 @@ def console_update_group(request, group_id):
     if not name:
         messages.error(request, "Укажите название роли.")
         return redirect("admin_console_groups")
+    _lock_group_name_namespace()
     if _group_name_exists(name, exclude_pk=group.pk):
         messages.error(request, "Роль с таким названием уже существует.")
         return redirect("admin_console_groups")
@@ -2975,12 +2988,13 @@ def console_update_group(request, group_id):
     group.save(update_fields=["name"])
     group.permissions.set(selected)
     _record_admin_audit(
-            actor=request.user,
-            action="role.updated",
-            target_type=Group._meta.label,
-            target_id=str(group.pk),
-            metadata={"before": before, "after": after},
-        )
+        request,
+        actor=request.user,
+        action="role.updated",
+        target_type=Group._meta.label,
+        target_id=str(group.pk),
+        metadata={"before": before, "after": after},
+    )
     messages.success(request, f"Роль «{group.name}» обновлена.")
     return redirect("admin_console_groups")
 
