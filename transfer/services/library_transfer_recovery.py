@@ -12,6 +12,7 @@ from ..models import (
     LibraryTransferEvent,
     LibraryTransferOperation,
 )
+from .library_transfer_events import record_library_transfer_event
 
 
 
