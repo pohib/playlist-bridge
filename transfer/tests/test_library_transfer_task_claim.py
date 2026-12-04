@@ -6,9 +6,9 @@ from django.test import TestCase
 from transfer.models import (
     LibraryPlaylist,
     LibraryProfile,
+    LibraryTrack,
     LibraryTransfer,
     LibraryTransferEvent,
-    LibraryTrack,
     LibraryTransferItem,
 )
 from transfer.tasks import run_library_transfer

@@ -1,3 +1,4 @@
+import uuid
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -15,6 +16,7 @@ from transfer.services.library_transfer_persistence import (
     persist_library_transfer,
     record_library_transfer_match_result,
 )
+from transfer.services import TransferError
 
 
 class LibraryTransferPersistenceTests(TestCase):
@@ -73,8 +75,6 @@ class LibraryTransferPersistenceTests(TestCase):
         self.assertEqual(LibraryPlaylist.objects.count(), playlist_count)
 
     def test_matching_results_are_persisted_before_remote_publish(self):
-        import uuid
-
         review = LibraryTransfer.objects.create(
             profile=self.profile, source_playlist=self.source,
             target_provider=LibraryPlaylist.Provider.SPOTIFY,
@@ -108,9 +108,6 @@ class LibraryTransferPersistenceTests(TestCase):
         self.assertEqual(review.status, LibraryTransfer.Status.RUNNING)
 
     def test_incremental_result_is_rejected_after_dispatch_token_rotation(self):
-        import uuid
-        from transfer.services import TransferError
-
         review = LibraryTransfer.objects.create(
             profile=self.profile, source_playlist=self.source,
             target_provider=LibraryPlaylist.Provider.SPOTIFY,
