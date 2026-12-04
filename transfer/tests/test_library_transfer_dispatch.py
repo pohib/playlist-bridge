@@ -1,4 +1,5 @@
 from datetime import timedelta
+import uuid
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -48,6 +49,61 @@ class LibraryTransferDispatchTests(TestCase):
         self.assertIn("автоматический повтор", transfer.stage_detail)
         self.assertTrue(transfer.events.filter(event_type=LibraryTransferEvent.Type.DISPATCH_FAILED).exists())
         enqueue.assert_called_once_with(str(transfer.pk), str(transfer.dispatch_token))
+
+
+    @patch("transfer.tasks.run_library_transfer.delay")
+    def test_old_successful_dispatch_cannot_overwrite_a_newer_lease(self, enqueue):
+        transfer = self.create_transfer()
+
+        def rotate_lease(*_args):
+            LibraryTransfer.objects.filter(pk=transfer.pk).update(
+                dispatch_token=uuid.uuid4(),
+                stage_detail="Новая попытка отправки",
+            )
+
+        enqueue.side_effect = rotate_lease
+        self.assertTrue(dispatch_library_transfer(transfer.pk))
+
+        transfer.refresh_from_db()
+        self.assertEqual(transfer.stage_detail, "Новая попытка отправки")
+
+    @patch("transfer.tasks.run_library_transfer.delay")
+    def test_old_failed_dispatch_cannot_record_failure_for_a_newer_lease(self, enqueue):
+        transfer = self.create_transfer()
+
+        def rotate_lease_then_fail(*_args):
+            LibraryTransfer.objects.filter(pk=transfer.pk).update(
+                dispatch_token=uuid.uuid4(),
+                stage_detail="Новая попытка отправки",
+            )
+            raise RuntimeError("late broker error")
+
+        enqueue.side_effect = rotate_lease_then_fail
+        self.assertFalse(dispatch_library_transfer(transfer.pk))
+
+        transfer.refresh_from_db()
+        self.assertEqual(transfer.stage_detail, "Новая попытка отправки")
+        self.assertFalse(
+            transfer.events.filter(
+                event_type=LibraryTransferEvent.Type.DISPATCH_FAILED
+            ).exists()
+        )
+
+    @patch(
+        "transfer.services.library_transfer_dispatch.record_library_transfer_event",
+        side_effect=RuntimeError("event store unavailable"),
+    )
+    @patch("transfer.tasks.run_library_transfer.delay", side_effect=RuntimeError("Redis unavailable"))
+    def test_dispatch_failure_event_and_detail_are_atomic(self, enqueue, record_event):
+        transfer = self.create_transfer()
+
+        with self.assertRaisesMessage(RuntimeError, "event store unavailable"):
+            dispatch_library_transfer(transfer.pk)
+
+        transfer.refresh_from_db()
+        self.assertEqual(transfer.stage_detail, "")
+        self.assertFalse(transfer.events.exists())
+        record_event.assert_called_once()
 
     @patch("transfer.tasks.run_library_transfer.delay")
     def test_dispatcher_retries_only_expired_dispatch_leases(self, enqueue):

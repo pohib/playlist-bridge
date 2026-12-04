@@ -4,6 +4,7 @@ import logging
 import uuid
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -38,24 +39,38 @@ def dispatch_library_transfer(transfer_id, *, retry_after_seconds=120):
         run_library_transfer.delay(str(transfer_id), str(dispatch_token))
     except Exception:
         logger.exception("Could not dispatch library transfer id=%s", transfer_id)
-        updated = LibraryTransfer.objects.filter(
-            pk=transfer_id, status=LibraryTransfer.Status.QUEUED
-        ).update(stage_detail=(
-            "Не удалось подтвердить отправку worker; автоматический повтор запланирован"
-        ))
-        if updated == 1:
-            transfer = LibraryTransfer.objects.get(pk=transfer_id)
-            record_library_transfer_event(
-                transfer=transfer,
-                event_type=LibraryTransferEvent.Type.DISPATCH_FAILED,
-                from_status=LibraryTransfer.Status.QUEUED,
-                to_status=LibraryTransfer.Status.QUEUED,
-                stage="dispatch_failed",
-            )
+        # A delayed dispatch attempt must not overwrite a newer lease's state.
+        with transaction.atomic():
+            transfer = LibraryTransfer.objects.select_for_update().filter(
+                pk=transfer_id,
+                status=LibraryTransfer.Status.QUEUED,
+                dispatch_token=dispatch_token,
+            ).first()
+            if transfer is not None:
+                transfer.stage_detail = (
+                    "Не удалось подтвердить отправку worker; автоматический повтор запланирован"
+                )
+                transfer.save(update_fields=["stage_detail"])
+                record_library_transfer_event(
+                    transfer=transfer,
+                    event_type=LibraryTransferEvent.Type.DISPATCH_FAILED,
+                    from_status=LibraryTransfer.Status.QUEUED,
+                    to_status=LibraryTransfer.Status.QUEUED,
+                    stage="dispatch_failed",
+                )
         return False
-    LibraryTransfer.objects.filter(
-        pk=transfer_id, status=LibraryTransfer.Status.QUEUED
-    ).update(stage_detail="Задача отправлена; ожидает подтверждения worker")
+
+    # The broker call may overlap a later lease rotation. Only the current
+    # dispatch attempt is allowed to update the visible queue detail.
+    with transaction.atomic():
+        transfer = LibraryTransfer.objects.select_for_update().filter(
+            pk=transfer_id,
+            status=LibraryTransfer.Status.QUEUED,
+            dispatch_token=dispatch_token,
+        ).first()
+        if transfer is not None:
+            transfer.stage_detail = "Задача отправлена; ожидает подтверждения worker"
+            transfer.save(update_fields=["stage_detail"])
     return True
 
 
