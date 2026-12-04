@@ -1,0 +1,75 @@
+import uuid
+from unittest.mock import patch
+
+from django.test import RequestFactory, TestCase
+
+from transfer.library_transfer_review_views import transfer_status_api
+from transfer.models import (
+    LibraryPlaylist,
+    LibraryProfile,
+    LibraryTrack,
+    LibraryTransfer,
+    LibraryTransferItem,
+)
+
+
+class LibraryTransferLiveStatusApiTests(TestCase):
+    def setUp(self):
+        self.profile = LibraryProfile.objects.create(session_fingerprint="live-api-" + "x" * 55)
+        self.playlist = LibraryPlaylist.objects.create(
+            profile=self.profile,
+            title="Live source",
+            provider=LibraryPlaylist.Provider.VK,
+        )
+        self.tracks = [
+            LibraryTrack.objects.create(
+                playlist=self.playlist,
+                title=f"Track {index}",
+                artist="Artist",
+                position=index,
+            )
+            for index in range(3)
+        ]
+        self.transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            status=LibraryTransfer.Status.RUNNING,
+            stage="matching",
+            total=3,
+            dispatch_token=uuid.uuid4(),
+        )
+        for position, (track, status) in enumerate(zip(
+            self.tracks,
+            (
+                LibraryTransferItem.Status.MATCHING,
+                LibraryTransferItem.Status.FOUND,
+                LibraryTransferItem.Status.PENDING,
+            ),
+        )):
+            LibraryTransferItem.objects.create(
+                transfer=self.transfer,
+                source_track=track,
+                position=position,
+                status=status,
+            )
+
+    def test_running_status_api_exposes_incremental_rows_and_separate_counts(self):
+        request = RequestFactory().get("/api/transfers/status/")
+        with patch(
+            "transfer.library_transfer_review_views._profile",
+            return_value=self.profile,
+        ):
+            response = transfer_status_api(request, self.transfer.pk)
+
+        payload = response.json()
+        self.assertEqual(payload["status"], LibraryTransfer.Status.RUNNING)
+        self.assertEqual(payload["matching"], 1)
+        self.assertEqual(payload["found"], 1)
+        self.assertEqual(payload["matched"], 0)
+        self.assertEqual(payload["pending"], 1)
+        self.assertEqual(
+            [item["status"] for item in payload["items"]],
+            ["matching", "found", "pending"],
+        )
+        self.assertIsNone(payload["first_pending_id"])
