@@ -486,7 +486,7 @@ class TransferStatusPresentationTests(TestCase):
         self.assertEqual(payload["stage_detail"], "Добавлено 2 из 3 треков")
         self.assertEqual(payload["progress"], 72)
         self.assertTrue(payload["is_active"])
-        self.assertEqual(len(payload["items"]), 3)
+        self.assertEqual(payload["items"], [])
         self.assertEqual(payload["items"][0]["title"], "Track 1")
         self.assertEqual(payload["items"][0]["status"], LibraryTransferItem.Status.MATCHED)
         self.assertEqual(payload["first_pending_id"], str(
@@ -501,6 +501,19 @@ class TransferStatusPresentationTests(TestCase):
         self.assertContains(response, 'id="transfer-history"')
         self.assertContains(response, 'data-status-url=')
         self.assertContains(response, 'data-transfer-summary')
+
+    def test_review_status_endpoint_returns_track_details_and_candidates(self):
+        item = self.transfer.items.get(status=LibraryTransferItem.Status.PENDING)
+        item.candidates = [{"id": "candidate-1", "title": "Matched title", "artist": "Matched artist"}]
+        item.save(update_fields=["candidates"])
+        response = self.client.get(
+            reverse("transfer_status_api", kwargs={"transfer_id": self.transfer.pk}),
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["first_pending_id"], str(item.pk))
+        self.assertEqual(payload["items"][1]["candidates"][0]["id"], "candidate-1")
+        self.assertEqual(payload["items"][1]["title"], "Track 2")
 
     def test_live_status_endpoint_does_not_expose_another_profiles_transfer(self):
         other = get_user_model().objects.create_user(

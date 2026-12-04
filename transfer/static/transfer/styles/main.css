@@ -2227,3 +2227,28 @@ select[multiple]:focus { outline:0; border-color:rgba(105,226,157,.68); box-shad
 @media (prefers-reduced-motion: reduce) {
   .transfer-running-spinner { animation: none; }
 }
+
+
+/* Live transfer feedback and connection state. */
+.transfer-live-connection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: -8px 0 16px;
+  padding: 8px 11px;
+  border: 1px solid rgba(138,240,169,.16);
+  border-radius: 999px;
+  background: rgba(8,24,20,.48);
+  color: #8fc9a7;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.transfer-live-connection[role="status"] { overflow-wrap: anywhere; }
+.review-history-row .review-history-icon.status-running { color: #8af0a9; }
+.review-history-row .review-history-icon.status-queued { color: #f2ca78; }
+.review-history-row .review-history-icon.status-failed { color: #ff8296; }
+@media (prefers-reduced-motion: reduce) {
+  .transfer-progress-track > span { transition: none; }
+}
