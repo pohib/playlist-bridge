@@ -32,6 +32,9 @@ def _locked_review_and_item(*, profile, transfer_id, item_id, pending_only=True)
     except LibraryTransfer.DoesNotExist as exc:
         raise TransferError("Перенос не найден.") from exc
 
+    if pending_only and review.status != LibraryTransfer.Status.REVIEW:
+        raise TransferError("Ручная проверка станет доступна после завершения автоматического поиска.")
+
     items = LibraryTransferItem.objects.select_for_update().select_related("source_track")
     try:
         item = items.get(

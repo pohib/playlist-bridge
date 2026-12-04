@@ -26,6 +26,9 @@ def search_pending_transfer_item(
     except LibraryTransfer.DoesNotExist as exc:
         raise TransferError("Перенос не найден.") from exc
 
+    if review.status != LibraryTransfer.Status.REVIEW:
+        raise TransferError("Ручная проверка станет доступна после завершения автоматического поиска.")
+
     try:
         item = LibraryTransferItem.objects.select_related("source_track").get(
             pk=item_id,

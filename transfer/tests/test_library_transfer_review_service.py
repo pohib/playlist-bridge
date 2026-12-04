@@ -74,6 +74,23 @@ class LibraryTransferReviewServiceTests(TestCase):
             safe_candidate_url=self.safe_url,
         )
 
+    def test_manual_actions_are_blocked_until_automatic_matching_finishes(self):
+        self.review.status = LibraryTransfer.Status.RUNNING
+        self.review.save(update_fields=["status"])
+
+        with self.assertRaisesMessage(TransferError, "после завершения автоматического поиска"):
+            self._select()
+        with self.assertRaisesMessage(TransferError, "после завершения автоматического поиска"):
+            skip_transfer_item(
+                profile=self.profile,
+                transfer_id=self.review.pk,
+                item_id=self.item.pk,
+            )
+
+        self.spotify.create_playlist.assert_not_called()
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+
     def test_selection_updates_provider_and_local_review_state(self):
         review, item, candidate = self._select()
 

@@ -48,6 +48,26 @@ class LibraryTransferReviewSearchTests(TestCase):
             value if isinstance(value, str) and value.startswith("https://") else ""
         )
 
+    def test_search_is_blocked_until_automatic_matching_finishes(self):
+        self.review.status = LibraryTransfer.Status.RUNNING
+        self.review.save(update_fields=["status"])
+        provider = Mock()
+
+        with self.assertRaisesMessage(TransferError, "после завершения автоматического поиска"):
+            search_pending_transfer_item(
+                profile=self.profile,
+                transfer_id=self.review.pk,
+                item_id=self.item.pk,
+                query="Artist Track",
+                spotify_access=lambda: (provider, "token"),
+                soundcloud_access=Mock(),
+                safe_candidate_url=self.safe_url,
+            )
+
+        provider.search_tracks.assert_not_called()
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+
     def test_spotify_search_normalizes_and_persists_candidates(self):
         provider = Mock()
         provider.search_tracks.return_value = [{
