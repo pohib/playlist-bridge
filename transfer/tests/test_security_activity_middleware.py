@@ -1,10 +1,10 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
-from unittest.mock import patch
-
-from redis.exceptions import ConnectionError as RedisConnectionError
 from django.urls import resolve, reverse
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from transfer.models import UserSecurityEvent
 from transfer.security_activity_middleware import SecurityActivityMiddleware
