@@ -1,10 +1,12 @@
 """Capture a narrow allowlist of security-relevant user actions without request payloads."""
 import ipaddress
 import logging
+from hashlib import sha256
 from time import perf_counter
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
 
@@ -40,6 +42,34 @@ OBJECT_ARGUMENTS = (
 class SecurityActivityMiddleware:
     """Persist route-level metadata after authentication; never inspect request payloads."""
 
+    @staticmethod
+    def _record_blocked_access(request, ip, reason):
+        user = getattr(request, "user", None)
+        authenticated = user is not None and user.is_authenticated
+        identity = str(user.pk) if authenticated else ip
+        throttle_key = "security:blocked:" + sha256(
+            f"{reason}:{identity}:{ip}".encode("utf-8")
+        ).hexdigest()
+        request_id = uuid4()
+        request.security_audit_id = request_id
+        try:
+            if not cache.add(throttle_key, "1", timeout=60):
+                return
+            match = getattr(request, "resolver_match", None)
+            UserSecurityEvent.objects.create(
+                user=user if authenticated else None,
+                username_snapshot=user.get_username()[:254] if authenticated else "",
+                event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+                ip_address=ip[:45],
+                user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:512],
+                http_method=request.method[:10],
+                route_name=(getattr(match, "url_name", "") or "")[:100],
+                response_status=403,
+                request_id=request_id,
+            )
+        except Exception:
+            logger.exception("Unable to persist blocked-access security event")
+
     def __init__(self, get_response):
         self.get_response = get_response
 
@@ -58,9 +88,12 @@ class SecurityActivityMiddleware:
         ).exists():
             from django.http import HttpResponseForbidden
 
-            return HttpResponseForbidden(
+            self._record_blocked_access(request, ip, "ip_ban")
+            response = HttpResponseForbidden(
                 "Доступ с этого IP-адреса ограничен администратором."
             )
+            response["X-Request-ID"] = str(request.security_audit_id)
+            return response
         user = getattr(request, "user", None)
         if user is not None and user.is_authenticated:
             restricted = UserAccountBan.objects.filter(
@@ -68,7 +101,13 @@ class SecurityActivityMiddleware:
             ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).exists()
             if restricted:
                 from django.http import HttpResponseForbidden
-                return HttpResponseForbidden("Доступ к учётной записи временно ограничен администратором.")
+
+                self._record_blocked_access(request, ip, "account_ban")
+                response = HttpResponseForbidden(
+                    "Доступ к учётной записи временно ограничен администратором."
+                )
+                response["X-Request-ID"] = str(request.security_audit_id)
+                return response
         request.security_audit_started = perf_counter()
         request.security_audit_id = uuid4()
         response = self.get_response(request)

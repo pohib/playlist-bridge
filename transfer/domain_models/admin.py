@@ -41,6 +41,7 @@ class UserSecurityEvent(models.Model):
         LOGIN_FAILED = "login_failed", "Неудачная попытка входа"
         LOGIN_THROTTLED = "login_throttled", "Вход заблокирован ограничителем"
         USER_ACTIVITY = "user_activity", "Действие пользователя"
+        ACCESS_BLOCKED = "access_blocked", "Доступ заблокирован"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="playlist_bridge_security_events")

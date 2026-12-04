@@ -2189,6 +2189,7 @@ def console_events(request):
         UserSecurityEvent.EventType.LOGIN_SUCCEEDED: ("Успешный вход", "info", "Информация"),
         UserSecurityEvent.EventType.LOGIN_FAILED: ("Неудачная попытка входа", "warning", "Предупреждение"),
         UserSecurityEvent.EventType.LOGIN_THROTTLED: ("Попытка входа ограничена", "danger", "Высокий риск"),
+        UserSecurityEvent.EventType.ACCESS_BLOCKED: ("Заблокированная попытка доступа", "danger", "Высокий риск"),
     }
     for item in UserSecurityEvent.objects.exclude(
         event_type=UserSecurityEvent.EventType.USER_ACTIVITY
@@ -2200,6 +2201,7 @@ def console_events(request):
         acknowledgeable = item.event_type in {
             UserSecurityEvent.EventType.LOGIN_FAILED,
             UserSecurityEvent.EventType.LOGIN_THROTTLED,
+            UserSecurityEvent.EventType.ACCESS_BLOCKED,
         }
         events.append({
             "occurred_at": item.created_at,

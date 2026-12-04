@@ -107,3 +107,51 @@ class SecurityActivityMiddlewareTests(TestCase):
             "/", REMOTE_ADDR="198.51.100.10", HTTP_X_REAL_IP="203.0.113.47"
         )
         self.assertEqual(middleware(request).status_code, 403)
+
+
+    def test_active_ip_ban_records_blocked_access_and_request_id(self):
+        from transfer.models import UserIPBan
+
+        UserIPBan.objects.create(
+            ip_address="203.0.113.48", reason="Тестовая блокировка"
+        )
+        middleware = SecurityActivityMiddleware(lambda _request: HttpResponse("ok"))
+        request = RequestFactory().get(
+            reverse("dashboard"), REMOTE_ADDR="203.0.113.48"
+        )
+        request.resolver_match = resolve(request.path)
+
+        response = middleware(request)
+
+        event = UserSecurityEvent.objects.get(
+            event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            ip_address="203.0.113.48",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response["X-Request-ID"], str(event.request_id))
+        self.assertEqual(event.response_status, 403)
+        self.assertEqual(event.route_name, "dashboard")
+
+    def test_active_account_ban_records_blocked_access_for_existing_session(self):
+        from transfer.models import UserAccountBan
+
+        user = get_user_model().objects.create_user(
+            username="blocked-session-user", password="test-password"
+        )
+        UserAccountBan.objects.create(user=user, reason="Тестовая блокировка")
+        middleware = SecurityActivityMiddleware(lambda _request: HttpResponse("ok"))
+        request = RequestFactory().get(
+            reverse("dashboard"), REMOTE_ADDR="203.0.113.49"
+        )
+        request.user = user
+        request.resolver_match = resolve(request.path)
+
+        response = middleware(request)
+
+        event = UserSecurityEvent.objects.get(
+            event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            user=user,
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response["X-Request-ID"], str(event.request_id))
+        self.assertEqual(event.route_name, "dashboard")
