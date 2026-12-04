@@ -1602,6 +1602,30 @@ class AdminConsoleDetailTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
+    def test_library_transfer_detail_uses_recent_dispatch_attempt_for_queued_activity(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.QUEUED,
+            created_at=timezone.now() - timedelta(minutes=20),
+            dispatch_attempts=1,
+            dispatch_attempted_at=timezone.now() - timedelta(seconds=30),
+        )
+        self.grant("view_libraryprofile", LibraryProfile)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin_console_library_transfer_detail", args=[transfer.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["stale"])
+        self.assertEqual(response.context["dispatch_state"], "Отправлена, ожидает подтверждения worker")
+        self.assertNotEqual(response.context["activity_age_display"], "—")
+        self.assertNotContains(response, "Нет активности 5+ мин")
+
     def test_library_transfer_detail_reports_age_of_running_activity(self):
         transfer = LibraryTransfer.objects.create(
             profile=self.profile,

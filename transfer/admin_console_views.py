@@ -1556,7 +1556,11 @@ def console_library_transfer_detail(request, transfer_id):
         pk=transfer_id,
     )
     now = timezone.now()
-    activity_at = transfer.heartbeat_at or transfer.created_at
+    activity_at = (
+        transfer.dispatch_attempted_at or transfer.created_at
+        if transfer.status == LibraryTransfer.Status.QUEUED
+        else transfer.heartbeat_at or transfer.created_at
+    )
     stale = bool(
         transfer.status in {LibraryTransfer.Status.QUEUED, LibraryTransfer.Status.RUNNING}
         and activity_at < now - timedelta(minutes=5)
