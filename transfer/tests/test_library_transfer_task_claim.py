@@ -50,7 +50,7 @@ class LibraryTransferTaskClaimTests(TestCase):
     ):
         from transfer.services import TransferError
 
-        def record(event_transfer, **kwargs):
+        def record(**kwargs):
             if kwargs.get("event_type") == LibraryTransferEvent.Type.FAILED:
                 raise RuntimeError("event store unavailable")
             return None
