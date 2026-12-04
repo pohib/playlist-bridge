@@ -144,10 +144,20 @@ def reconcile_uncertain_manual_match(operation_id):
         }
 
     with transaction.atomic():
-        locked_operation = (
-            LibraryTransferOperation.objects.select_for_update()
-            .select_related("item")
-            .get(pk=operation_id)
+        # Keep the same lock order as manual matching: transfer -> item -> operation.
+        # This prevents a reconciliation request and a normal selection request
+        # from deadlocking while each holds a different row lock.
+        transfer = LibraryTransfer.objects.select_for_update().get(
+            pk=operation.transfer_id,
+        )
+        item = LibraryTransferItem.objects.select_for_update().get(
+            pk=operation.item_id,
+            transfer=transfer,
+        )
+        locked_operation = LibraryTransferOperation.objects.select_for_update().get(
+            pk=operation_id,
+            transfer=transfer,
+            item=item,
         )
         if locked_operation.status != LibraryTransferOperation.Status.UNCERTAIN:
             raise TransferError(
@@ -163,9 +173,6 @@ def reconcile_uncertain_manual_match(operation_id):
                 "Контрольные данные операции изменились во время сверки. Повторите проверку."
             )
 
-        transfer = LibraryTransfer.objects.select_for_update().get(
-            pk=locked_operation.transfer_id,
-        )
         if transfer.target_provider != target_provider:
             raise TransferError(
                 "Целевой сервис изменился во время сверки. Повторите проверку."
@@ -180,10 +187,6 @@ def reconcile_uncertain_manual_match(operation_id):
                 "Контрольный плейлист изменился во время сверки. Повторите проверку."
             )
 
-        item = LibraryTransferItem.objects.select_for_update().get(
-            pk=locked_operation.item_id,
-            transfer=transfer,
-        )
         locked_candidate = next(
             (
                 entry for entry in (item.candidates or [])
