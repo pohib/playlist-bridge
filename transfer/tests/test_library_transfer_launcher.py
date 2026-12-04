@@ -463,6 +463,7 @@ class TransferStatusPresentationTests(TestCase):
         self.assertContains(response, "Поиск совпадений")
         self.assertContains(response, "Проверено 2 из 3 треков")
         self.assertContains(response, "46%")
+        self.assertContains(response, 'id="transfer-history"')
         self.assertContains(response, 'id="transfer-live-connection"')
         self.assertContains(response, 'data-search-url=')
         self.assertContains(response, 'fetch(form.action')
