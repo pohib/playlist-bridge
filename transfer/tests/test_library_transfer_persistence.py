@@ -11,12 +11,12 @@ from transfer.models import (
     LibraryTransferEvent,
     LibraryTransferItem,
 )
+from transfer.services import TransferError
 from transfer.services.library_transfer_persistence import (
     initialize_library_transfer_items,
     persist_library_transfer,
     record_library_transfer_match_result,
 )
-from transfer.services import TransferError
 
 
 class LibraryTransferPersistenceTests(TestCase):
