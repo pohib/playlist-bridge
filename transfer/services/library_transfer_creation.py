@@ -40,14 +40,21 @@ def _ensure_operation_review(*, review, playlist, target_provider, tracks):
     )
 
 
-def _run_journaled_publish(*, review, callback, intended_ids):
+def _run_journaled_publish(
+    *, review, callback, intended_ids, dispatch_token=None
+):
     """Persist intent before mutation and reuse confirmed results after local failures."""
     if review is None:
         return None, callback(None)
 
     operation_key = "initial-publish"
     with transaction.atomic():
-        LibraryTransfer.objects.select_for_update().get(pk=review.pk)
+        locked_review = LibraryTransfer.objects.select_for_update().get(pk=review.pk)
+        if dispatch_token is not None and (
+            locked_review.status != LibraryTransfer.Status.RUNNING
+            or str(locked_review.dispatch_token) != str(dispatch_token)
+        ):
+            raise TransferError("Попытка переноса устарела; публикация не запущена.")
         operation = LibraryTransferOperation.objects.select_for_update().filter(
             transfer=review,
             operation_key=operation_key,
@@ -180,6 +187,7 @@ def create_library_transfer(
                 review=review,
                 callback=publish_spotify_playlist,
                 intended_ids=target_ids,
+                dispatch_token=dispatch_token,
             )
         target_url = (
             f"https://open.spotify.com/playlist/{target_id}" if target_id else ""
@@ -220,6 +228,7 @@ def create_library_transfer(
                 review=review,
                 callback=publish_soundcloud_playlist,
                 intended_ids=target_ids,
+                dispatch_token=dispatch_token,
             )
             target_id = str(result["id"])
             target_url = result["permalink_url"] or "https://soundcloud.com"
@@ -278,6 +287,7 @@ def create_library_transfer(
                 intended_ids=[
                     candidate["id"] for candidate in target_ids
                 ],
+                dispatch_token=dispatch_token,
             )
     else:
         raise TransferError("Неизвестный целевой музыкальный сервис.")
