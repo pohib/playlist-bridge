@@ -6,14 +6,13 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from .library_transfer_events import record_library_transfer_event
 from ..models import (
     LibraryPlaylist,
     LibraryTransfer,
     LibraryTransferEvent,
     LibraryTransferOperation,
 )
-from .library_transfer_events import record_library_transfer_event
-
 
 
 def _has_reusable_initial_publish_result(transfer, operation):
@@ -40,6 +39,7 @@ def _has_reusable_initial_publish_result(transfer, operation):
             and bool(str(provider_result[0] or "").strip())
         )
     return False
+
 
 def recover_stale_library_transfers(
     *, stale_after_seconds=300, batch_size=100, dry_run=False
