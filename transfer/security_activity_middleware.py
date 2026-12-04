@@ -50,11 +50,16 @@ class SecurityActivityMiddleware:
         throttle_key = "security:blocked:" + hashlib.sha256(
             f"{reason}:{identity}:{ip}".encode()
         ).hexdigest()
-        request_id = uuid4()
-        request.security_audit_id = request_id
         try:
             if not cache.add(throttle_key, "1", timeout=60):
-                return
+                return None
+        except Exception:
+            # Audit persistence must not depend on Redis availability. Continue
+            # with the database write; throttling is best-effort in this case.
+            logger.warning("Blocked-access audit throttling unavailable; recording event")
+
+        request_id = uuid4()
+        try:
             match = getattr(request, "resolver_match", None)
             UserSecurityEvent.objects.create(
                 user=user if authenticated else None,
@@ -69,6 +74,9 @@ class SecurityActivityMiddleware:
             )
         except Exception:
             logger.exception("Unable to persist blocked-access security event")
+            return None
+        request.security_audit_id = request_id
+        return request_id
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -88,11 +96,12 @@ class SecurityActivityMiddleware:
         ).exists():
             from django.http import HttpResponseForbidden
 
-            self._record_blocked_access(request, ip, "ip_ban")
+            request_id = self._record_blocked_access(request, ip, "ip_ban")
             response = HttpResponseForbidden(
                 "Доступ с этого IP-адреса ограничен администратором."
             )
-            response["X-Request-ID"] = str(request.security_audit_id)
+            if request_id:
+                response["X-Request-ID"] = str(request_id)
             return response
         user = getattr(request, "user", None)
         if user is not None and user.is_authenticated:
@@ -102,11 +111,12 @@ class SecurityActivityMiddleware:
             if restricted:
                 from django.http import HttpResponseForbidden
 
-                self._record_blocked_access(request, ip, "account_ban")
+                request_id = self._record_blocked_access(request, ip, "account_ban")
                 response = HttpResponseForbidden(
                     "Доступ к учётной записи временно ограничен администратором."
                 )
-                response["X-Request-ID"] = str(request.security_audit_id)
+                if request_id:
+                    response["X-Request-ID"] = str(request_id)
                 return response
         request.security_audit_started = perf_counter()
         request.security_audit_id = uuid4()
