@@ -12,7 +12,7 @@
   {% if transfer.target_url %}<a class="primary-button transfer-target-link" href="{% url 'open_transfer_target' transfer.id %}" target="_blank" rel="noopener noreferrer">Открыть плейлист <span>↗</span></a>{% endif %}
 </section>
 
-<section class="content-panel transfer-progress-panel" id="live-transfer-status" data-status-url="{% url 'transfer_status_api' transfer.id %}" data-transfer-status="{{ transfer.status }}">
+<section class="content-panel transfer-progress-panel" id="live-transfer-status" data-status-url="{% url 'transfer_status_api' transfer.id %}" data-transfer-status="{{ transfer.status }}" data-search-url="{% url 'search_transfer_item' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-select-url="{% url 'select_transfer_candidate' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-skip-url="{% url 'skip_transfer_item' transfer.id '00000000-0000-0000-0000-000000000000' %}">
   <div class="transfer-progress-heading">
     <div><span class="section-kicker">ОБЩИЙ РЕЗУЛЬТАТ</span><h2 id="transfer-stage-heading">{% if transfer.status == 'queued' %}Перенос ожидает свободного обработчика{% elif transfer.status == 'running' %}{{ transfer.progress }}% — выполнение задачи{% elif transfer.status == 'failed' %}Не удалось завершить перенос{% elif pending_count %}Нужно разобрать оставшиеся треки{% else %}Все композиции обработаны{% endif %}</h2></div>
     <span class="transfer-progress-percent" id="transfer-progress-percent">{{ progress_percent }}%</span>
@@ -48,11 +48,11 @@
     <span class="count-chip">{{ transfer.total }} всего</span>
   </div>
   {% if transfer.status == 'queued' or transfer.status == 'running' %}
-    <div class="transfer-running-empty"><span class="transfer-running-spinner" aria-hidden="true"></span><strong>Обрабатываем {{ transfer.total }} композиций</strong><p>Поиск и добавление выполняются на сервере. Можно оставить эту страницу открытой — статус обновляется без перезагрузки страницы.</p></div>
+    <div class="transfer-running-empty"><span class="transfer-running-spinner" aria-hidden="true"></span><strong>Обрабатываем {{ transfer.total }} композиций</strong><p>Поиск и добавление выполняются на сервере. Список результатов будет обновляться автоматически.</p></div><div class="review-list" id="transfer-items-list" aria-live="polite"></div>
   {% elif transfer.status == 'failed' %}
     <div class="transfer-failed-panel"><strong>Что произошло?</strong><p>{{ transfer.error|default:"Не удалось завершить перенос." }}</p><p>Если целевой плейлист уже появился в сервисе, проверьте его содержимое перед повторным запуском, чтобы избежать дублей.</p></div>
   {% else %}
-  <div class="review-list">
+  <div class="review-list" id="transfer-items-list" aria-live="polite">
   {% for item in items %}
     <article class="review-item transfer-review-item {% if item.status == 'pending' and item.id == first_pending_id %}is-current{% endif %}">
       <div class="review-track">
@@ -90,94 +90,124 @@
     <div class="review-complete"><span>✓</span><strong>Перенос обработан полностью</strong><p>Все треки имеют итоговый статус. Вы можете открыть целевой плейлист или вернуться к библиотеке.</p><a class="secondary-button" href="{% url 'library' %}">Вернуться в библиотеку</a></div>
   {% endif %}
 </section>
-{% if transfer.status == 'queued' or transfer.status == 'running' %}
+<form id="transfer-ajax-csrf" hidden>{% csrf_token %}</form>
+<div class="transfer-live-connection" id="transfer-live-connection" role="status" aria-live="polite">Подключаем обновления статуса…</div>
 <script>
 (() => {
   const panel = document.getElementById("live-transfer-status");
   if (!panel) return;
   const endpoint = panel.dataset.statusUrl;
-  const pageTitle = document.getElementById("transfer-page-title");
-  const heading = document.getElementById("transfer-stage-heading");
-  const percent = document.getElementById("transfer-progress-percent");
-  const bar = document.querySelector("#transfer-progress-track span");
-  const progressTrack = document.getElementById("transfer-progress-track");
-  const stageCopy = document.getElementById("transfer-stage-copy");
-  const indicator = document.getElementById("transfer-stage-indicator");
-  const statusLabel = document.getElementById("transfer-status-label");
-  const stageDetail = document.getElementById("transfer-stage-detail");
-  const matched = document.getElementById("transfer-matched-count");
-  const pending = document.getElementById("transfer-pending-count");
-  const skipped = document.getElementById("transfer-skipped-count");
-  const processed = document.getElementById("transfer-processed-count");
+  const listPanel = document.querySelector(".transfer-review-list-panel");
+  const connection = document.getElementById("transfer-live-connection");
+  const csrf = document.querySelector("#transfer-ajax-csrf [name=csrfmiddlewaretoken]")?.value || "";
   const names = {queued: "В очереди", running: "Выполняется", review: "Требует проверки", completed: "Завершён", failed: "Ошибка"};
   const stageNames = {queued: "Ожидает запуска", preparing: "Подготовка подключения", matching: "Поиск совпадений", publishing: "Создание плейлиста и добавление треков", review: "Ожидает ручной проверки", completed: "Завершено", failed: "Ошибка"};
-  let stopped = false;
-  let inFlight = false;
-  let failures = 0;
-  const updateText = (node, value) => { if (node) node.textContent = String(value ?? ""); };
+  let stopped = false, inFlight = false, failures = 0, timer = null;
+  const text = (node, value) => { if (node) node.textContent = String(value ?? ""); };
+  const el = (tag, cls, value) => { const node = document.createElement(tag); if (cls) node.className = cls; if (value !== undefined) node.textContent = String(value); return node; };
+  const hidden = (form, name, value) => { const input = el("input"); input.type = "hidden"; input.name = name; input.value = value; form.append(input); };
+  const postForm = (action, fields, cls, label) => {
+    const form = el("form", cls); form.action = action; form.method = "post";
+    hidden(form, "csrfmiddlewaretoken", csrf);
+    Object.entries(fields).forEach(([key, value]) => hidden(form, key, value));
+    const button = el("button", "secondary-button", label); button.type = "submit"; form.append(button); return form;
+  };
+  const renderItems = data => {
+    let list = document.getElementById("transfer-items-list");
+    if (!list) {
+      const placeholder = listPanel?.querySelector(".transfer-running-empty, .transfer-failed-panel");
+      list = el("div", "review-list"); list.id = "transfer-items-list"; list.setAttribute("aria-live", "polite");
+      if (placeholder) placeholder.replaceWith(list); else listPanel?.append(list);
+    }
+    list.replaceChildren();
+    (data.items || []).forEach(item => {
+      const isCurrent = item.id === data.first_pending_id;
+      const article = el("article", "review-item transfer-review-item" + (isCurrent ? " is-current" : ""));
+      const track = el("div", "review-track");
+      track.append(el("span", "track-position", String(item.position).padStart(2, "0")));
+      const copy = el("div"); copy.append(el("strong", "", item.title)); copy.append(el("small", "", item.artist + (item.album ? " · " + item.album : ""))); track.append(copy);
+      const state = item.status === "matched" ? ["review-state state-matched", "✓ Перенесён"] : item.status === "skipped" ? ["review-state state-skipped", "↷ Пропущен"] : ["review-state state-pending", "! Нужно сопоставить"];
+      track.append(el("span", state[0], state[1])); article.append(track);
+      if (item.status === "pending" && isCurrent) {
+        const actions = el("div", "transfer-item-action");
+        actions.append(el("p", "", "Автоматически точное совпадение не найдено. Найдите нужную версию вручную или пропустите композицию."));
+        const search = el("form", "review-search-form"); search.action = panel.dataset.searchUrl.replace("00000000-0000-0000-0000-000000000000", item.id); search.method = "post";
+        hidden(search, "csrfmiddlewaretoken", csrf);
+        const input = el("input"); input.name = "query"; input.maxLength = 180; input.value = item.artist + " " + item.title; input.setAttribute("aria-label", "Поисковый запрос"); search.append(input);
+        const searchButton = el("button", "secondary-button", "Найти варианты"); searchButton.type = "submit"; search.append(searchButton); actions.append(search);
+        if (item.candidates?.length) {
+          const candidates = el("div", "candidate-list"); candidates.append(el("span", "section-kicker", "НАЙДЕННЫЕ ВАРИАНТЫ"));
+          item.candidates.forEach(candidate => {
+            const row = el("div", "candidate-row"), candidateCopy = el("div");
+            candidateCopy.append(el("strong", "", candidate.title)); candidateCopy.append(el("small", "", candidate.artist)); row.append(candidateCopy);
+            row.append(postForm(panel.dataset.selectUrl.replace("00000000-0000-0000-0000-000000000000", item.id), {candidate_id: candidate.id}, "", "Перенести этот вариант"));
+            candidates.append(row);
+          });
+          actions.append(candidates);
+        }
+        actions.append(postForm(panel.dataset.skipUrl.replace("00000000-0000-0000-0000-000000000000", item.id), {}, "skip-form", "Пропустить эту композицию"));
+        article.append(actions);
+      } else if (item.status === "pending") article.append(el("p", "transfer-item-waiting", "В очереди на ручную проверку. Этот трек станет доступен после решения по предыдущим композициям."));
+      else article.append(el("p", "transfer-item-result", item.status === "matched" ? "Композиция успешно добавлена в целевой плейлист." : "Композиция не добавлена в целевой плейлист."));
+      list.append(article);
+    });
+    if (!data.items?.length) list.append(el("div", "empty-state", "Для этого переноса пока нет данных о композициях."));
+    if (data.status === "completed" && !listPanel.querySelector(".review-complete")) {
+      const done = el("div", "review-complete"); done.append(el("span", "", "✓"), el("strong", "", "Перенос обработан полностью"), el("p", "", "Все композиции получили итоговый статус."));
+      const link = el("a", "secondary-button", "Вернуться в библиотеку"); link.href = "{% url 'library' %}"; done.append(link); listPanel.append(done);
+    }
+  };
+  const update = data => {
+    const value = Math.max(0, Math.min(100, Number(data.progress) || 0));
+    text(document.getElementById("transfer-progress-percent"), value + "%");
+    text(document.getElementById("transfer-stage-heading"), data.status === "queued" ? "Перенос ожидает свободного обработчика" : data.status === "running" ? value + "% — " + (stageNames[data.stage] || "Выполнение задачи") : data.status === "failed" ? "Не удалось завершить перенос" : data.pending ? "Нужно разобрать оставшиеся треки" : "Все композиции обработаны");
+    const bar = document.querySelector("#transfer-progress-track span"); if (bar) bar.style.width = value + "%";
+    const progress = document.getElementById("transfer-progress-track"); if (progress) progress.setAttribute("aria-valuenow", String(value));
+    text(document.getElementById("transfer-matched-count"), data.matched); text(document.getElementById("transfer-pending-count"), data.pending);
+    text(document.getElementById("transfer-skipped-count"), data.skipped); text(document.getElementById("transfer-processed-count"), data.processed + " / " + data.total);
+    text(document.getElementById("transfer-status-label"), names[data.status] || data.status); text(document.getElementById("transfer-stage-detail"), data.stage_detail || stageNames[data.stage] || data.stage);
+    const indicator = document.getElementById("transfer-stage-indicator"); if (indicator) indicator.className = "transfer-stage-indicator status-" + data.status;
+    const stageCopy = document.getElementById("transfer-stage-copy");
+    if (stageCopy) { text(stageCopy.querySelector("strong"), data.status === "failed" ? "Перенос остановлен с ошибкой" : stageNames[data.stage] || names[data.status]); text(stageCopy.querySelector("span"), data.error || data.stage_detail || "Статус обновляется автоматически."); }
+    if (data.status === "failed") {
+      let failed = listPanel.querySelector(".transfer-failed-panel");
+      if (!failed) { failed = el("div", "transfer-failed-panel"); listPanel.prepend(failed); }
+      failed.replaceChildren(el("strong", "", "Что произошло?"), el("p", "", data.error || "Не удалось завершить перенос."));
+    }
+    if (data.status === "review" || data.status === "completed") renderItems(data);
+    text(document.getElementById("transfer-page-title"), data.status === "failed" ? "Перенос не выполнен" : data.status === "completed" ? "Перенос завершён" : data.status === "review" ? "Проверка переноса" : "Перенос выполняется");
+    panel.dataset.transferStatus = data.status;
+  };
+  const refresh = async () => {
+    const response = await fetch(endpoint, {headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store"});
+    if (!response.ok) throw new Error("status request failed");
+    const data = await response.json(); update(data); return data;
+  };
   const poll = async () => {
     if (stopped || inFlight || document.hidden) return;
     inFlight = true;
     try {
-      const response = await fetch(endpoint, {headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store"});
-      if (!response.ok) throw new Error("status request failed");
-      const data = await response.json();
-      failures = 0;
-      const value = Math.max(0, Math.min(100, Number(data.progress) || 0));
-      updateText(percent, value + "%");
-      updateText(heading, data.status === "queued" ? "Перенос ожидает свободного обработчика" : data.status === "running" ? value + "% — " + (stageNames[data.stage] || "Выполнение задачи") : data.status === "failed" ? "Не удалось завершить перенос" : data.pending ? "Нужно разобрать оставшиеся треки" : "Все композиции обработаны");
-      if (bar) bar.style.width = value + "%";
-      if (progressTrack) progressTrack.setAttribute("aria-valuenow", String(value));
-      updateText(matched, data.matched);
-      updateText(pending, data.pending);
-      updateText(skipped, data.skipped);
-      updateText(processed, data.processed + " / " + data.total);
-      updateText(statusLabel, names[data.status] || data.status);
-      updateText(stageDetail, data.stage_detail || stageNames[data.stage] || data.stage);
-      if (indicator) indicator.className = "transfer-stage-indicator status-" + data.status;
-      if (stageCopy) {
-        const strong = stageCopy.querySelector("strong");
-        const detail = stageCopy.querySelector("span");
-        updateText(strong, data.status === "failed" ? "Перенос остановлен с ошибкой" : stageNames[data.stage] || names[data.status]);
-        updateText(detail, data.error || data.stage_detail || "Статус обновляется автоматически.");
-      }
-      if (!data.is_active) {
-        stopped = true;
-        updateText(pageTitle, data.status === "failed" ? "Перенос не выполнен" : data.status === "completed" ? "Перенос завершён" : "Проверка переноса");
-        panel.dataset.transferStatus = data.status;
-        if (data.status === "review" || data.status === "completed" || data.status === "failed") {
-          try {
-            const pageResponse = await fetch(window.location.href, {
-              headers: {"Accept": "text/html"},
-              credentials: "same-origin",
-              cache: "no-store"
-            });
-            if (pageResponse.ok) {
-              const markup = await pageResponse.text();
-              const parsed = new DOMParser().parseFromString(markup, "text/html");
-              const nextStatus = parsed.querySelector("#live-transfer-status");
-              const nextList = parsed.querySelector(".transfer-review-list-panel");
-              const nextTitle = parsed.querySelector("#transfer-page-title");
-              const currentList = document.querySelector(".transfer-review-list-panel");
-              if (nextStatus) panel.replaceWith(nextStatus);
-              if (nextList && currentList) currentList.replaceWith(nextList);
-              if (nextTitle && pageTitle) pageTitle.replaceWith(nextTitle);
-            }
-          } catch (error) {
-            updateText(heading, data.status === "review" ? "Нужно разобрать оставшиеся треки" : "Перенос завершён");
-          }
-        }
-      }
-    } catch (error) {
-      failures += 1;
-    } finally {
-      inFlight = false;
-      if (!stopped) window.setTimeout(poll, Math.min(5000, 1000 + failures * 1000));
-    }
+      const data = await refresh(); failures = 0; text(connection, "● Обновления подключены · синхронизация активна");
+      if (!data.is_active && ["completed", "failed"].includes(data.status)) stopped = true;
+    } catch (error) { failures += 1; text(connection, "Нет связи с сервером · повторное подключение…"); }
+    finally { inFlight = false; if (!stopped) timer = window.setTimeout(poll, Math.min(8000, (panel.dataset.transferStatus === "review" ? 5000 : 1400) + failures * 1200)); }
   };
+  listPanel?.addEventListener("submit", async event => {
+    const form = event.target.closest("form");
+    if (!form || !/(\/search\/|\/select\/|\/skip\/)$/.test(new URL(form.action).pathname)) return;
+    event.preventDefault();
+    const button = form.querySelector("button[type=submit]");
+    if (button?.disabled) return;
+    if (button) { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = "Выполняем…"; }
+    text(connection, "Сохраняем действие…");
+    try {
+      const response = await fetch(form.action, {method: "POST", body: new FormData(form), headers: {"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"}, credentials: "same-origin"});
+      const result = await response.json(); if (!response.ok) throw new Error(result.error || "Не удалось выполнить действие.");
+      await refresh(); text(connection, result.message || "Изменения сохранены.");
+    } catch (error) { text(connection, error.message || "Ошибка соединения. Попробуйте ещё раз."); if (button) { button.disabled = false; button.textContent = button.dataset.originalText || "Повторить"; } }
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !stopped) { clearTimeout(timer); poll(); } });
   poll();
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !stopped) poll(); });
 })();
-</script>
 {% endif %}
 {% endblock %}

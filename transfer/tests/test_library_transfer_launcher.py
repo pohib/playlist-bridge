@@ -463,6 +463,9 @@ class TransferStatusPresentationTests(TestCase):
         self.assertContains(response, "Поиск совпадений")
         self.assertContains(response, "Проверено 2 из 3 треков")
         self.assertContains(response, "46%")
+        self.assertContains(response, 'id="transfer-live-connection"')
+        self.assertContains(response, 'data-search-url=')
+        self.assertContains(response, 'fetch(form.action')
 
 
     def test_live_status_endpoint_returns_current_progress(self):
@@ -483,6 +486,12 @@ class TransferStatusPresentationTests(TestCase):
         self.assertEqual(payload["stage_detail"], "Добавлено 2 из 3 треков")
         self.assertEqual(payload["progress"], 72)
         self.assertTrue(payload["is_active"])
+        self.assertEqual(len(payload["items"]), 3)
+        self.assertEqual(payload["items"][0]["title"], "Track 1")
+        self.assertEqual(payload["items"][0]["status"], LibraryTransferItem.Status.MATCHED)
+        self.assertEqual(payload["first_pending_id"], str(
+            self.transfer.items.get(status=LibraryTransferItem.Status.PENDING).pk
+        ))
 
     def test_live_status_endpoint_does_not_expose_another_profiles_transfer(self):
         other = get_user_model().objects.create_user(

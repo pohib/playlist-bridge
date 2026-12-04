@@ -108,6 +108,30 @@ def transfer_status_api(request, transfer_id):
         if transfer.status in ("queued", "running", "failed")
         else round(processed * 100 / transfer.total) if transfer.total else 100
     )
+    items = [
+        {
+            "id": str(item.pk),
+            "position": item.position + 1,
+            "title": item.source_track.title,
+            "artist": item.source_track.artist,
+            "album": item.source_track.album,
+            "status": item.status,
+            "candidates": [
+                {
+                    "id": str(candidate.get("id") or ""),
+                    "title": str(candidate.get("title") or ""),
+                    "artist": str(candidate.get("artist") or ""),
+                }
+                for candidate in (item.candidates or [])
+                if isinstance(candidate, dict) and candidate.get("id")
+            ],
+        }
+        for item in transfer.items.select_related("source_track").order_by("position")
+    ]
+    first_pending_id = next(
+        (item["id"] for item in items if item["status"] == "pending"),
+        None,
+    )
     return JsonResponse({
         "status": transfer.status,
         "status_label": transfer.get_status_display(),
@@ -122,6 +146,8 @@ def transfer_status_api(request, transfer_id):
         "error": transfer.error,
         "target_url": transfer.target_url,
         "is_active": transfer.status in ("queued", "running"),
+        "items": items,
+        "first_pending_id": first_pending_id,
     })
 
 
@@ -139,9 +165,13 @@ def search_transfer_item(request, transfer_id, item_id):
             safe_candidate_url=_safe_candidate_url,
         )
     except TransferError as exc:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": str(exc)}, status=400)
         messages.error(request, str(exc))
         return redirect("transfer_review", transfer_id=transfer_id)
 
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"ok": True, "message": f"Найдено вариантов: {len(candidates)}."})
     messages.success(
         request,
         f"Найдено вариантов: {len(candidates)}. Выберите правильную композицию.",
@@ -163,13 +193,15 @@ def select_transfer_candidate(request, transfer_id, item_id):
             safe_candidate_url=_safe_candidate_url,
         )
     except TransferError as exc:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": str(exc)}, status=400)
         messages.error(request, str(exc))
         return redirect("transfer_review", transfer_id=transfer_id)
 
-    messages.success(
-        request,
-        f"«{candidate.get('title') or item.source_track.title}» добавлен в целевой плейлист.",
-    )
+    message = f"«{candidate.get('title') or item.source_track.title}» добавлен в целевой плейлист."
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"ok": True, "message": message})
+    messages.success(request, message)
     return redirect("transfer_review", transfer_id=review.pk)
 
 
@@ -182,8 +214,13 @@ def skip_transfer_item(request, transfer_id, item_id):
             item_id=item_id,
         )
     except TransferError as exc:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": str(exc)}, status=400)
         messages.error(request, str(exc))
         return redirect("transfer_review", transfer_id=transfer_id)
 
-    messages.info(request, f"«{item.source_track.title}» пропущен.")
+    message = f"«{item.source_track.title}» пропущен."
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"ok": True, "message": message})
+    messages.info(request, message)
     return redirect("transfer_review", transfer_id=review.pk)
