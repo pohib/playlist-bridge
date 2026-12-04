@@ -672,6 +672,7 @@ def console_user_detail(request, user_id):
     security_page = None
     security_filters = {
         "activity_type": "",
+        "activity_method": "",
         "activity_ip": "",
         "activity_route": "",
         "activity_user_agent": "",
@@ -727,6 +728,16 @@ def console_user_detail(request, user_id):
         if activity_type in valid_event_types:
             activity_queryset = activity_queryset.filter(event_type=activity_type)
             security_filters["activity_type"] = activity_type
+        activity_method = (request.GET.get("activity_method") or "").strip().upper()[:12]
+        if activity_method:
+            activity_queryset = activity_queryset.filter(
+                event_type__in=(
+                    UserSecurityEvent.EventType.USER_ACTIVITY,
+                    UserSecurityEvent.EventType.ACCESS_BLOCKED,
+                ),
+                http_method=activity_method,
+            )
+            security_filters["activity_method"] = activity_method
         activity_ip = (request.GET.get("activity_ip") or "").strip()[:45]
         if activity_ip:
             activity_queryset = activity_queryset.filter(ip_address=activity_ip)
@@ -803,7 +814,8 @@ def console_user_detail(request, user_id):
             metadata={
                 "event_count": len(security_events),
                 "filters_applied": bool(
-                    security_filters["activity_type"] or security_filters["activity_ip"]
+                    security_filters["activity_type"] or security_filters["activity_method"]
+                    or security_filters["activity_ip"]
                     or security_filters["activity_route"] or security_filters["activity_user_agent"]
                     or security_filters["activity_status"]
                     or security_filters["activity_request_id"] or activity_date_from or activity_date_to

@@ -158,6 +158,31 @@ class AdminConsoleDetailTests(TestCase):
         self.assertContains(response, "HTTP 403")
         self.assertContains(response, f'href="{event.audit_url}"')
 
+    def test_user_security_activity_pagination_preserves_method_filter(self):
+        for index in range(21):
+            UserSecurityEvent.objects.create(
+                user=self.owner,
+                username_snapshot=self.owner.username,
+                event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+                http_method="POST",
+                response_status=403,
+                route_name="library_import_vk",
+            )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            reverse("admin_console_user_detail", args=[self.owner.pk]),
+            {"activity_method": "POST", "activity_page": "2"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["security_events"]), 1)
+        self.assertContains(response, "activity_method=POST")
+        self.assertEqual(
+            response.context["security_filters"]["activity_method"],
+            "POST",
+        )
+
     def test_user_security_activity_pagination_is_stable_for_equal_timestamps(self):
         timestamp = timezone.now() - timedelta(minutes=1)
         events = [

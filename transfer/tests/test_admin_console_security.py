@@ -286,6 +286,38 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertFalse(staff_context["can_view_security"])
 
 
+    def test_user_activity_method_filter_includes_blocked_requests(self):
+        matching = UserSecurityEvent.objects.create(
+            user=self.target,
+            username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            http_method="POST",
+            route_name="library_import_vk",
+            response_status=403,
+        )
+        UserSecurityEvent.objects.create(
+            user=self.target,
+            username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            http_method="GET",
+            route_name="library",
+            response_status=200,
+        )
+        self.client.force_login(self.superuser)
+
+        with patch(
+            "transfer.admin_console_views.render", return_value=HttpResponse("ok")
+        ) as renderer:
+            response = self.client.get(
+                reverse("admin_console_user_detail", args=[self.target.pk]),
+                {"activity_method": " post "},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(context["security_events"], [matching])
+        self.assertEqual(context["security_filters"]["activity_method"], "POST")
+
     def test_user_activity_route_and_status_filters_and_30_day_summary(self):
         UserSecurityEvent.objects.create(
             user=self.target, username_snapshot=self.target.get_username(),
