@@ -1,7 +1,9 @@
+from datetime import timedelta
 import uuid
 from unittest.mock import patch
 
 from django.test import RequestFactory, TestCase
+from django.utils import timezone
 
 from transfer.library_transfer_review_views import transfer_status_api
 from transfer.models import (
@@ -75,9 +77,6 @@ class LibraryTransferLiveStatusApiTests(TestCase):
         self.assertIsNone(payload["first_pending_id"])
 
     def test_running_status_api_returns_only_items_changed_since_cursor(self):
-        from django.utils import timezone
-        from datetime import timedelta
-
         request = RequestFactory().get("/api/transfers/status/")
         with patch(
             "transfer.library_transfer_review_views._profile",

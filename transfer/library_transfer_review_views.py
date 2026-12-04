@@ -146,9 +146,10 @@ def transfer_status_api(request, transfer_id):
             for item in item_queryset
         ]
         if transfer.status in (LibraryTransfer.Status.REVIEW, LibraryTransfer.Status.COMPLETED):
-            first_pending_id = next(
-                (item["id"] for item in items if item["status"] == "pending"), None,
-            )
+            pending_id = transfer.items.filter(
+                status="pending",
+            ).order_by("position").values_list("pk", flat=True).first()
+            first_pending_id = str(pending_id) if pending_id else None
     return JsonResponse({
         "status": transfer.status,
         "status_label": transfer.get_status_display(),
@@ -166,6 +167,7 @@ def transfer_status_api(request, transfer_id):
         "target_url": transfer.target_url,
         "is_active": transfer.status in ("queued", "running"),
         "items": items,
+        "items_cursor": items_cursor,
         "first_pending_id": first_pending_id,
     })
 
