@@ -134,6 +134,50 @@ class LibraryTransferPersistenceTests(TestCase):
             LibraryTransferItem.Status.MATCHING,
         )
 
+    def test_final_persistence_promotes_found_rows_only_after_publish_confirmation(self):
+        import uuid
+
+        review = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.source,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            status=LibraryTransfer.Status.RUNNING, stage="publishing",
+            dispatch_token=uuid.uuid4(),
+        )
+        initialize_library_transfer_items(
+            review=review, tracks=[self.first, self.second],
+            dispatch_token=review.dispatch_token,
+        )
+        record_library_transfer_match_result(
+            review=review, track=self.first,
+            outcome={"matched": {"id": "remote-1", "url": ""}, "candidates": []},
+            dispatch_token=review.dispatch_token,
+        )
+        record_library_transfer_match_result(
+            review=review, track=self.second,
+            outcome={"matched": None, "candidates": [{"id": "candidate-2"}]},
+            dispatch_token=review.dispatch_token,
+        )
+
+        persisted = persist_library_transfer(
+            playlist=self.source, target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            tracks=[self.first, self.second],
+            matched={self.first.pk: {"id": "remote-1", "url": ""}},
+            unmatched=[(self.second, [{"id": "candidate-2"}])],
+            target_id="remote-playlist", target_url="",
+            review=review, dispatch_token=review.dispatch_token,
+        )
+
+        self.assertEqual(persisted.items.count(), 2)
+        self.assertEqual(
+            persisted.items.get(source_track=self.first).status,
+            LibraryTransferItem.Status.MATCHED,
+        )
+        self.assertEqual(
+            persisted.items.get(source_track=self.second).status,
+            LibraryTransferItem.Status.PENDING,
+        )
+        self.assertEqual(persisted.status, LibraryTransfer.Status.REVIEW)
+
     def test_persistence_records_completion_from_running_worker(self):
         review = LibraryTransfer.objects.create(
             profile=self.profile,

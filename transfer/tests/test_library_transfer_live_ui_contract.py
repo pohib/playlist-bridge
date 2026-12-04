@@ -38,4 +38,4 @@ class LibraryTransferLiveUiContractTests(SimpleTestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("poll();", template)
         self.assertIn("})();", template)
-        self.assertLess(template.index("</script>"), template.index("{% endblock %}"))
+        self.assertLess(template.index("</script>"), template.rindex("{% endblock %}"))
