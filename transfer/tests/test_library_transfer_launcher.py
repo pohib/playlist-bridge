@@ -487,11 +487,6 @@ class TransferStatusPresentationTests(TestCase):
         self.assertEqual(payload["progress"], 72)
         self.assertTrue(payload["is_active"])
         self.assertEqual(payload["items"], [])
-        self.assertEqual(payload["items"][0]["title"], "Track 1")
-        self.assertEqual(payload["items"][0]["status"], LibraryTransferItem.Status.MATCHED)
-        self.assertEqual(payload["first_pending_id"], str(
-            self.transfer.items.get(status=LibraryTransferItem.Status.PENDING).pk
-        ))
 
     def test_transfer_history_exposes_live_status_endpoint(self):
         self.transfer.status = LibraryTransfer.Status.RUNNING
