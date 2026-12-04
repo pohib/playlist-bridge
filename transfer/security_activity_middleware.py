@@ -9,6 +9,7 @@ from uuid import uuid4
 from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
+from redis.exceptions import RedisError
 
 from transfer.models import UserAccountBan, UserIPBan, UserSecurityEvent
 
@@ -53,7 +54,7 @@ class SecurityActivityMiddleware:
         try:
             if not cache.add(throttle_key, "1", timeout=60):
                 return None
-        except Exception:
+        except RedisError:
             # Audit persistence must not depend on Redis availability. Continue
             # with the database write; throttling is best-effort in this case.
             logger.warning("Blocked-access audit throttling unavailable; recording event")

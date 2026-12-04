@@ -1,6 +1,9 @@
 from django.contrib.auth import get_user_model
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
+from unittest.mock import patch
+
+from redis.exceptions import ConnectionError as RedisConnectionError
 from django.urls import resolve, reverse
 
 from transfer.models import UserSecurityEvent
@@ -155,3 +158,28 @@ class SecurityActivityMiddlewareTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response["X-Request-ID"], str(event.request_id))
         self.assertEqual(event.route_name, "dashboard")
+
+    def test_blocked_access_is_recorded_when_redis_throttling_is_unavailable(self):
+        from transfer.models import UserIPBan
+
+        UserIPBan.objects.create(
+            ip_address="203.0.113.50", reason="Тестовая блокировка"
+        )
+        middleware = SecurityActivityMiddleware(lambda _request: HttpResponse("ok"))
+        request = RequestFactory().get(
+            reverse("dashboard"), REMOTE_ADDR="203.0.113.50"
+        )
+        request.resolver_match = resolve(request.path)
+
+        with patch(
+            "transfer.security_activity_middleware.cache.add",
+            side_effect=RedisConnectionError("Redis unavailable"),
+        ):
+            response = middleware(request)
+
+        event = UserSecurityEvent.objects.get(
+            event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            ip_address="203.0.113.50",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response["X-Request-ID"], str(event.request_id))
