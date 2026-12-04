@@ -26,6 +26,7 @@ class LibraryTransferLiveUiContractTests(SimpleTestCase):
         ).read_text(encoding="utf-8")
         self.assertIn('item.status === "matching"', template)
         self.assertIn('item.status === "found"', template)
+        self.assertIn('data.status === "failed" ? "Не обработан"', template)
         self.assertIn('["review", "completed"].includes(data.status)', template)
         self.assertIn('["running", "review", "completed", "failed"].includes(data.status)', template)
 
