@@ -292,7 +292,8 @@ class AdminConsoleIPBanRegistryTests(TestCase):
         operator_client.force_login(operator)
 
         response = operator_client.post(
-            reverse("admin_console_toggle_user", args=[target.pk])
+            reverse("admin_console_toggle_user", args=[target.pk]),
+            {"is_active": "0"},
         )
         self.assertEqual(response.status_code, 302)
         target.refresh_from_db()

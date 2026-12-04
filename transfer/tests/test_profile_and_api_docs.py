@@ -221,7 +221,10 @@ class LandingAndAdminConsoleTests(TestCase):
             username="target-user", password="test-password"
         )
         self.client.force_login(admin_user)
-        response = self.client.post(reverse("admin_console_toggle_user", args=[target.pk]))
+        response = self.client.post(
+            reverse("admin_console_toggle_user", args=[target.pk]),
+            {"is_active": "0"},
+        )
         self.assertEqual(response.status_code, 302)
         target.refresh_from_db()
         self.assertFalse(target.is_active)
