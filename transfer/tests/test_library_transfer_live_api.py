@@ -73,3 +73,37 @@ class LibraryTransferLiveStatusApiTests(TestCase):
             ["matching", "found", "pending"],
         )
         self.assertIsNone(payload["first_pending_id"])
+
+    def test_running_status_api_returns_only_items_changed_since_cursor(self):
+        from django.utils import timezone
+        from datetime import timedelta
+
+        request = RequestFactory().get("/api/transfers/status/")
+        with patch(
+            "transfer.library_transfer_review_views._profile",
+            return_value=self.profile,
+        ):
+            initial = transfer_status_api(request, self.transfer.pk).json()
+
+        cursor = initial["items_cursor"]
+        self.assertTrue(cursor)
+        later = timezone.now() + timedelta(seconds=1)
+        LibraryTransferItem.objects.filter(
+            transfer=self.transfer,
+            source_track=self.tracks[1],
+        ).update(updated_at=later)
+
+        delta_request = RequestFactory().get(
+            "/api/transfers/status/",
+            {"items_since": cursor},
+        )
+        with patch(
+            "transfer.library_transfer_review_views._profile",
+            return_value=self.profile,
+        ):
+            delta = transfer_status_api(delta_request, self.transfer.pk).json()
+
+        self.assertEqual([item["id"] for item in delta["items"]], [
+            str(self.transfer.items.get(source_track=self.tracks[1]).pk),
+        ])
+        self.assertTrue(delta["items_cursor"])

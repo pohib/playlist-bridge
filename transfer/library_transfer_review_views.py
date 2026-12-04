@@ -1,9 +1,10 @@
 """Review and finalize track matches for cross-provider library transfers."""
 
 from django.contrib import messages
-from django.db.models import Count
+from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 
 from .library_support import (
@@ -79,6 +80,7 @@ def transfer_review(request, transfer_id):
     return render(request, "transfer/transfer_review.html", {
         "transfer": review,
         "items": items,
+        "items_cursor": items_cursor,
         "first_pending_id": first_pending_id,
         "matched_count": matched_count,
         "pending_count": pending_count,
@@ -112,10 +114,16 @@ def transfer_status_api(request, transfer_id):
     )
     items = []
     first_pending_id = None
+    items_cursor = transfer.items.aggregate(cursor=Max("updated_at"))["cursor"]
+    items_cursor = items_cursor.isoformat() if items_cursor else ""
     if transfer.status in (
         LibraryTransfer.Status.RUNNING, LibraryTransfer.Status.FAILED,
         LibraryTransfer.Status.REVIEW, LibraryTransfer.Status.COMPLETED,
     ):
+        item_queryset = transfer.items.select_related("source_track").order_by("position")
+        since = parse_datetime(request.GET.get("items_since", ""))
+        if since and transfer.status in (LibraryTransfer.Status.RUNNING, LibraryTransfer.Status.REVIEW):
+            item_queryset = item_queryset.filter(updated_at__gte=since)
         items = [
             {
                 "id": str(item.pk),
@@ -135,7 +143,7 @@ def transfer_status_api(request, transfer_id):
                     if isinstance(candidate, dict) and candidate.get("id")
                 ],
             }
-            for item in transfer.items.select_related("source_track").order_by("position")
+            for item in item_queryset
         ]
         if transfer.status in (LibraryTransfer.Status.REVIEW, LibraryTransfer.Status.COMPLETED):
             first_pending_id = next(

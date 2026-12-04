@@ -103,7 +103,8 @@
   const names = {queued: "В очереди", running: "Выполняется", review: "Требует проверки", completed: "Завершён", failed: "Ошибка"};
   const stageNames = {queued: "Ожидает запуска", preparing: "Подготовка подключения", matching: "Поиск совпадений", publishing: "Создание плейлиста и добавление треков", review: "Ожидает ручной проверки", completed: "Завершено", failed: "Ошибка"};
   let stopped = false, inFlight = false, failures = 0, timer = null;
-  let lastItemsSignature = "";
+  let lastItemsSignature = "", lastItemsCursor = "";
+  let liveItems = new Map();
   const text = (node, value) => { if (node) node.textContent = String(value ?? ""); };
   const el = (tag, cls, value) => { const node = document.createElement(tag); if (cls) node.className = cls; if (value !== undefined) node.textContent = String(value); return node; };
   const hidden = (form, name, value) => { const input = el("input"); input.type = "hidden"; input.name = name; input.value = value; form.append(input); };
@@ -206,9 +207,21 @@
     panel.dataset.transferStatus = data.status;
   };
   const refresh = async () => {
-    const response = await fetch(endpoint, {headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store"});
+    const url = new URL(endpoint, window.location.href);
+    if (lastItemsCursor && ["running", "review"].includes(panel.dataset.transferStatus)) {
+      url.searchParams.set("items_since", lastItemsCursor);
+    }
+    const response = await fetch(url.toString(), {headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store"});
     if (!response.ok) throw new Error("status request failed");
-    const data = await response.json(); update(data); return data;
+    const data = await response.json();
+    if (["running", "review"].includes(data.status) && lastItemsCursor) {
+      (data.items || []).forEach(item => liveItems.set(item.id, item));
+      data.items = [...liveItems.values()].sort((a, b) => a.position - b.position);
+    } else {
+      liveItems = new Map((data.items || []).map(item => [item.id, item]));
+    }
+    lastItemsCursor = data.items_cursor || "";
+    update(data); return data;
   };
   const poll = async () => {
     if (stopped || inFlight || document.hidden) return;
