@@ -154,6 +154,33 @@ class AdminConsoleIPBanRegistryTests(TestCase):
 
 
 
+    def test_postgres_ip_ban_lock_is_stable_per_address(self):
+        import hashlib
+
+        expected_key = int.from_bytes(
+            hashlib.sha256(b"203.0.113.44").digest()[:8],
+            byteorder="big",
+            signed=True,
+        )
+        with patch("transfer.admin_console_views.connection") as db_connection:
+            db_connection.vendor = "postgresql"
+            cursor = db_connection.cursor.return_value.__enter__.return_value
+
+            from transfer.admin_console_views import _lock_ip_ban_address
+            _lock_ip_ban_address("203.0.113.44")
+
+        cursor.execute.assert_called_once_with(
+            "SELECT pg_advisory_xact_lock(%s)", [expected_key]
+        )
+
+    def test_non_postgres_ip_ban_lock_does_not_issue_database_specific_sql(self):
+        with patch("transfer.admin_console_views.connection") as db_connection:
+            db_connection.vendor = "sqlite"
+            from transfer.admin_console_views import _lock_ip_ban_address
+            _lock_ip_ban_address("203.0.113.45")
+
+        db_connection.cursor.assert_not_called()
+
     def test_duplicate_active_ip_ban_is_rejected_without_creating_a_second_record(self):
         existing = UserIPBan.objects.create(
             ip_address="203.0.113.26",

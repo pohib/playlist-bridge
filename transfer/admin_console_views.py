@@ -1,4 +1,5 @@
 """Staff-only, permission-scoped Playlist Bridge control panel."""
+import hashlib
 import ipaddress
 import json
 import logging
@@ -863,6 +864,7 @@ def console_create_account_ban(request, user_id):
     target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя блокировать собственную или superuser-учётную запись.")
+    _lock_ip_ban_address(address)
     reason = (request.POST.get("reason") or "").strip()[:240]
     if not reason:
         messages.error(request, "Укажите причину блокировки.")
@@ -984,6 +986,19 @@ def console_ip_bans(request):
 @_staff
 @require_POST
 @transaction.atomic
+def _lock_ip_ban_address(address):
+    """Serialize concurrent first-time bans for the same address on PostgreSQL."""
+    if connection.vendor != "postgresql":
+        return
+    lock_key = int.from_bytes(
+        hashlib.sha256(address.encode("utf-8")).digest()[:8],
+        byteorder="big",
+        signed=True,
+    )
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [lock_key])
+
+
 def console_create_ip_ban(request):
     if not request.user.is_superuser:
         raise PermissionDenied
