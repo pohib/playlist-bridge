@@ -123,7 +123,7 @@ def transfer_status_api(request, transfer_id):
         item_queryset = transfer.items.select_related("source_track").order_by("position")
         since = parse_datetime(request.GET.get("items_since", ""))
         if since and transfer.status in (LibraryTransfer.Status.RUNNING, LibraryTransfer.Status.REVIEW):
-            item_queryset = item_queryset.filter(updated_at__gte=since)
+            item_queryset = item_queryset.filter(updated_at__gt=since)
         items = [
             {
                 "id": str(item.pk),
