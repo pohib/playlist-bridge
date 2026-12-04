@@ -8,6 +8,8 @@ from transfer.models import (
     LibraryProfile,
     LibraryTransfer,
     LibraryTransferEvent,
+    LibraryTrack,
+    LibraryTransferItem,
 )
 from transfer.tasks import run_library_transfer
 
@@ -21,6 +23,9 @@ class LibraryTransferTaskClaimTests(TestCase):
             profile=self.profile,
             title="Task source",
             provider=LibraryPlaylist.Provider.VK,
+        )
+        self.track = LibraryTrack.objects.create(
+            playlist=self.playlist, title="Live track", artist="Artist", position=0,
         )
         self.transfer = LibraryTransfer.objects.create(
             profile=self.profile,
@@ -109,3 +114,7 @@ class LibraryTransferTaskClaimTests(TestCase):
             [LibraryTransferEvent.Type.STARTED],
         )
         workflow.assert_called_once()
+        self.assertEqual(
+            self.transfer.items.get(source_track=self.track).status,
+            LibraryTransferItem.Status.MATCHING,
+        )

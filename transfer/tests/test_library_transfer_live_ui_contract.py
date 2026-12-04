@@ -19,6 +19,16 @@ class LibraryTransferLiveUiContractTests(SimpleTestCase):
         self.assertIn('getElementById("transfer-items-list")?.remove()', failed_branch)
         self.assertIn('querySelector(".transfer-failed-panel")', failed_branch)
 
+    def test_live_review_supports_incremental_matching_states(self):
+        template = (
+            Path(__file__).resolve().parents[1]
+            / "templates" / "transfer" / "transfer_review.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn('item.status === "matching"', template)
+        self.assertIn('item.status === "found"', template)
+        self.assertIn('["review", "completed"].includes(data.status)', template)
+        self.assertIn('["running", "review", "completed", "failed"].includes(data.status)', template)
+
     def test_live_review_script_is_closed_before_template_end(self):
         template = (
             Path(__file__).resolve().parents[1]

@@ -10,7 +10,11 @@ from transfer.models import (
     LibraryTransferEvent,
     LibraryTransferItem,
 )
-from transfer.services.library_transfer_persistence import persist_library_transfer
+from transfer.services.library_transfer_persistence import (
+    initialize_library_transfer_items,
+    persist_library_transfer,
+    record_library_transfer_match_result,
+)
 
 
 class LibraryTransferPersistenceTests(TestCase):
@@ -67,6 +71,68 @@ class LibraryTransferPersistenceTests(TestCase):
         )
         self.assertIsNone(review.target_playlist)
         self.assertEqual(LibraryPlaylist.objects.count(), playlist_count)
+
+    def test_matching_results_are_persisted_before_remote_publish(self):
+        import uuid
+
+        review = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.source,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            status=LibraryTransfer.Status.RUNNING, stage="matching",
+            dispatch_token=uuid.uuid4(),
+        )
+        initialize_library_transfer_items(
+            review=review, tracks=[self.first, self.second],
+            dispatch_token=review.dispatch_token,
+        )
+        self.assertEqual(
+            set(review.items.values_list("status", flat=True)),
+            {LibraryTransferItem.Status.MATCHING},
+        )
+
+        record_library_transfer_match_result(
+            review=review, track=self.first,
+            outcome={"matched": {"id": "remote-1"}, "candidates": []},
+            dispatch_token=review.dispatch_token,
+        )
+        record_library_transfer_match_result(
+            review=review, track=self.second,
+            outcome={"matched": None, "candidates": [{"id": "candidate-2"}]},
+            dispatch_token=review.dispatch_token,
+        )
+        first = review.items.get(source_track=self.first)
+        second = review.items.get(source_track=self.second)
+        self.assertEqual(first.status, LibraryTransferItem.Status.FOUND)
+        self.assertEqual(second.status, LibraryTransferItem.Status.PENDING)
+        self.assertEqual(second.candidates, [{"id": "candidate-2"}])
+        self.assertEqual(review.status, LibraryTransfer.Status.RUNNING)
+
+    def test_incremental_result_is_rejected_after_dispatch_token_rotation(self):
+        import uuid
+        from transfer.services import TransferError
+
+        review = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.source,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            status=LibraryTransfer.Status.RUNNING, stage="matching",
+            dispatch_token=uuid.uuid4(),
+        )
+        initialize_library_transfer_items(
+            review=review, tracks=[self.first],
+            dispatch_token=review.dispatch_token,
+        )
+        stale_token = review.dispatch_token
+        LibraryTransfer.objects.filter(pk=review.pk).update(dispatch_token=uuid.uuid4())
+        with self.assertRaisesMessage(TransferError, "больше не активна"):
+            record_library_transfer_match_result(
+                review=review, track=self.first,
+                outcome={"matched": None, "candidates": []},
+                dispatch_token=stale_token,
+            )
+        self.assertEqual(
+            review.items.get(source_track=self.first).status,
+            LibraryTransferItem.Status.MATCHING,
+        )
 
     def test_persistence_records_completion_from_running_worker(self):
         review = LibraryTransfer.objects.create(

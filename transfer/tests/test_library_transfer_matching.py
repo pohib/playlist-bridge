@@ -32,7 +32,31 @@ class LibraryTransferMatchingTests(SimpleTestCase):
             progress_callback=progress,
         )
 
-        progress.assert_called_once_with(1, 1, self.track)
+        progress.assert_called_once_with(
+            1, 1, self.track, {"matched": None, "candidates": []}
+        )
+
+    def test_spotify_progress_callback_includes_the_found_remote_match(self):
+        candidate = {
+            "id": "A" * 22,
+            "uri": "spotify:track:" + "A" * 22,
+            "name": "Midnight City",
+            "artists": [{"name": "M83"}],
+            "duration_ms": 243000,
+            "external_urls": {"spotify": "https://open.spotify.com/track/" + "A" * 22},
+        }
+        client = Mock()
+        client.search.return_value = [candidate]
+        progress = Mock()
+
+        match_spotify_tracks(
+            [self.track], client=client, token="token",
+            safe_candidate_url=self.safe_url, progress_callback=progress,
+        )
+
+        outcome = progress.call_args.args[3]
+        self.assertEqual(outcome["matched"]["id"], "A" * 22)
+        self.assertEqual(outcome["candidates"], [])
 
     def test_spotify_confident_match_is_returned_separately_from_review(self):
         candidate = {
