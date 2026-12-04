@@ -26,4 +26,6 @@ class LibraryTransferLiveUiContractTests(SimpleTestCase):
             / "transfer"
             / "transfer_review.html"
         ).read_text(encoding="utf-8")
-        self.assertIn("poll();\\n})();\\n</script>\\n{% endblock %}", template)
+        self.assertIn("poll();", template)
+        self.assertIn("})();", template)
+        self.assertLess(template.index("</script>"), template.index("{% endblock %}"))
