@@ -310,18 +310,26 @@ def run_transfer(self, job_id):
 def dispatch_queued_transfers():
     """Recover PostgreSQL queued jobs whose Redis message was lost or unavailable."""
     from .services.library_transfer_dispatch import dispatch_pending_library_transfers
+    from .services.library_transfer_recovery import recover_stale_library_transfers
     from .services.transfer_dispatch import (
         dispatch_pending_transfers,
         recover_stale_transfers,
     )
 
     recovery = recover_stale_transfers()
+    library_recovery = recover_stale_library_transfers()
     dispatch = dispatch_pending_transfers()
     library_dispatch = dispatch_pending_library_transfers()
-    result = {"recovery": recovery, **dispatch, "library_dispatch": library_dispatch}
+    result = {
+        "recovery": recovery,
+        "library_recovery": library_recovery,
+        **dispatch,
+        "library_dispatch": library_dispatch,
+    }
     logger.info(
         "Queued transfer dispatch completed: stale_resumed=%s stale_failed=%s "
         "stale_dispatch_failed=%s eligible=%s dispatched=%s failed=%s "
+        "library_requeued=%s library_blocked=%s "
         "library_eligible=%s library_dispatched=%s library_failed=%s",
         recovery["resumed"],
         recovery["failed"],
@@ -329,6 +337,8 @@ def dispatch_queued_transfers():
         dispatch["eligible"],
         dispatch["dispatched"],
         dispatch["failed"],
+        library_recovery["requeued"],
+        library_recovery["blocked"],
         library_dispatch["eligible"],
         library_dispatch["dispatched"],
         library_dispatch["failed"],
