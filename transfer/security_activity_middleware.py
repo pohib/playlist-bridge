@@ -48,7 +48,7 @@ class SecurityActivityMiddleware:
         authenticated = user is not None and user.is_authenticated
         identity = str(user.pk) if authenticated else ip
         throttle_key = "security:blocked:" + hashlib.sha256(
-            f"{reason}:{identity}:{ip}".encode("utf-8")
+            f"{reason}:{identity}:{ip}".encode()
         ).hexdigest()
         request_id = uuid4()
         request.security_audit_id = request_id
