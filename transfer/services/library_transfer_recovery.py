@@ -14,8 +14,6 @@ from ..models import (
 )
 from .library_transfer_events import record_library_transfer_event
 
-
-
 def _has_reusable_initial_publish_result(transfer, operation):
     """Validate the provider-specific payload before resuming local persistence."""
     if (
