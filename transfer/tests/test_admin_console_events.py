@@ -91,7 +91,7 @@ class AdminConsoleEventCenterTests(TestCase):
         )
         self.client.force_login(self.superuser)
         response = self.client.get(reverse("admin_console_events"), {
-            "category": "security", "severity": "danger", "q": "blocked-account",
+            "category": "security", "severity": "warning", "q": "blocked-account",
         })
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "blocked-account")
