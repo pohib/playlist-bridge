@@ -654,7 +654,7 @@ class AdminConsoleEventCenterTests(TestCase):
             "severity": "danger",
             "state": "open",
             "date_from": "2026-12-01",
-            "date_to": "2026-12-03",
+            "date_to": "2026-12-31",
         }
 
         page = self.client.get(reverse("admin_console_events"), filters)
