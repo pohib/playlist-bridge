@@ -123,7 +123,7 @@
     lastItemsSignature = signature;
     let list = document.getElementById("transfer-items-list");
     if (!list) {
-      const placeholder = listPanel?.querySelector(".transfer-running-empty, .transfer-failed-panel");
+      const placeholder = listPanel?.querySelector(".transfer-running-empty");
       list = el("div", "review-list"); list.id = "transfer-items-list"; list.setAttribute("aria-live", "polite");
       if (placeholder) placeholder.replaceWith(list); else listPanel?.append(list);
     }
@@ -134,9 +134,9 @@
       const track = el("div", "review-track");
       track.append(el("span", "track-position", String(item.position).padStart(2, "0")));
       const copy = el("div"); copy.append(el("strong", "", item.title)); copy.append(el("small", "", item.artist + (item.album ? " · " + item.album : ""))); track.append(copy);
-      const state = item.status === "matched" ? ["review-state state-matched", "✓ Перенесён"] : item.status === "skipped" ? ["review-state state-skipped", "↷ Пропущен"] : ["review-state state-pending", "! Нужно сопоставить"];
+      const state = item.status === "matched" ? ["review-state state-matched", "✓ Добавлен"] : item.status === "skipped" ? ["review-state state-skipped", "↷ Пропущен"] : item.status === "found" ? ["review-state state-found", "Совпадение найдено"] : item.status === "matching" ? ["review-state state-matching", "Ищем совпадение…"] : ["review-state state-pending", "! Нужно сопоставить"];
       track.append(el("span", state[0], state[1])); article.append(track);
-      if (item.status === "pending" && isCurrent) {
+      if (item.status === "pending" && isCurrent && ["review", "completed"].includes(data.status)) {
         const actions = el("div", "transfer-item-action");
         actions.append(el("p", "", "Автоматически точное совпадение не найдено. Найдите нужную версию вручную или пропустите композицию."));
         const search = el("form", "review-search-form"); search.action = panel.dataset.searchUrl.replace("00000000-0000-0000-0000-000000000000", item.id); search.method = "post";
@@ -163,7 +163,10 @@
         }
         actions.append(postForm(panel.dataset.skipUrl.replace("00000000-0000-0000-0000-000000000000", item.id), {}, "skip-form", "Пропустить эту композицию"));
         article.append(actions);
-      } else if (item.status === "pending") article.append(el("p", "transfer-item-waiting", "В очереди на ручную проверку. Этот трек станет доступен после решения по предыдущим композициям."));
+      } else if (item.status === "matching") article.append(el("p", "transfer-item-waiting", "Ищем подходящую композицию в целевом сервисе."));
+      else if (item.status === "found") article.append(el("p", "transfer-item-waiting", "Совпадение найдено. Ожидаем подтверждения добавления в плейлист."));
+      else if (item.status === "pending" && data.status === "running") article.append(el("p", "transfer-item-waiting", "Автоматическое совпадение не найдено. Ручная проверка откроется после завершения поиска."));
+      else if (item.status === "pending") article.append(el("p", "transfer-item-waiting", "В очереди на ручную проверку. Этот трек станет доступен после решения по предыдущим композициям."));
       else article.append(el("p", "transfer-item-result", item.status === "matched" ? "Композиция успешно добавлена в целевой плейлист." : "Композиция не добавлена в целевой плейлист."));
       list.append(article);
     });
@@ -198,7 +201,7 @@
       if (!failed) { failed = el("div", "transfer-failed-panel"); listPanel.prepend(failed); }
       failed.replaceChildren(el("strong", "", "Что произошло?"), el("p", "", data.error || "Не удалось завершить перенос."));
     }
-    if (data.status === "review" || data.status === "completed") renderItems(data);
+    if (["running", "review", "completed", "failed"].includes(data.status)) renderItems(data);
     text(document.getElementById("transfer-page-title"), data.status === "failed" ? "Перенос не выполнен" : data.status === "completed" ? "Перенос завершён" : data.status === "review" ? "Проверка переноса" : "Перенос выполняется");
     panel.dataset.transferStatus = data.status;
   };

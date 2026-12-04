@@ -2418,3 +2418,8 @@ select[multiple]:focus { outline:0; border-color:rgba(105,226,157,.68); box-shad
   .transfer-running-spinner { animation: none; }
   .transfer-progress-track > span { transition: none; }
 }
+
+
+/* Incremental transfer matching states. */
+.review-state.state-matching { color:#a9c8ff; background:rgba(95,145,235,.12); }
+.review-state.state-found { color:#b8a4ff; background:rgba(143,112,235,.13); }
