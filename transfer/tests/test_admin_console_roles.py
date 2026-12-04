@@ -61,6 +61,23 @@ class AdminConsoleRoleManagementTests(TestCase):
         self.assertEqual(event.metadata["before"]["name"], "Операторы")
         self.assertEqual(event.metadata["after"]["name"], "Новые операторы")
 
+    def test_unchanged_role_update_does_not_write_duplicate_audit_event(self):
+        response = self.client.post(
+            reverse("admin_console_update_group", args=[self.safe_group.pk]),
+            {
+                "name": self.safe_group.name,
+                "permissions": [str(self.safe_permission.pk)],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.safe_group.refresh_from_db()
+        self.assertEqual(self.safe_group.name, "Операторы")
+        self.assertEqual(
+            list(self.safe_group.permissions.values_list("pk", flat=True)),
+            [self.safe_permission.pk],
+        )
+        self.assertFalse(AdminAuditEvent.objects.filter(action="role.updated").exists())
+
     def test_role_editor_rejects_non_allowlisted_permissions(self):
         response = self.client.post(
             reverse("admin_console_update_group", args=[self.safe_group.pk]),

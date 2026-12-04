@@ -2960,18 +2960,21 @@ def console_update_group(request, group_id):
             for item in group.permissions.all()
         ),
     }
-    with transaction.atomic():
-        group.name = name
-        group.save(update_fields=["name"])
-        group.permissions.set(selected)
-        after = {
-            "name": group.name,
-            "permissions": sorted(
-                f"{item.content_type.app_label}.{item.codename}"
-                for item in selected.select_related("content_type")
-            ),
-        }
-        _record_admin_audit(request, 
+    after = {
+        "name": name,
+        "permissions": sorted(
+            f"{item.content_type.app_label}.{item.codename}"
+            for item in selected.select_related("content_type")
+        ),
+    }
+    if before == after:
+        messages.info(request, "Роль уже содержит выбранное название и набор прав.")
+        return redirect("admin_console_groups")
+
+    group.name = name
+    group.save(update_fields=["name"])
+    group.permissions.set(selected)
+    _record_admin_audit(
             actor=request.user,
             action="role.updated",
             target_type=Group._meta.label,
