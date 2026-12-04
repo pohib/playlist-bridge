@@ -467,7 +467,7 @@ class TransferStatusPresentationTests(TestCase):
         self.assertContains(response, 'data-search-url=')
         self.assertContains(response, 'fetch(form.action')
         rendered = response.content.decode()
-        live_script_end = rendered.index("poll();\\n})();\\n</script>")
+        live_script_end = rendered.index("poll();\n})();\n</script>")
         self.assertLess(live_script_end, rendered.index("</main>"))
         self.assertContains(response, "lastItemsSignature")
 
