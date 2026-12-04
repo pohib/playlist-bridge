@@ -893,8 +893,9 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(response.status_code, 200)
         context = renderer.call_args.args[2]
         self.assertEqual(list(context["page"].object_list), [event])
+        rendered_event = context["page"].object_list[0]
         self.assertEqual(
-            event.audit_url,
+            rendered_event.audit_url,
             f"{reverse('admin_console_audit')}?q={request_id}",
         )
 

@@ -126,6 +126,38 @@ class AdminConsoleDetailTests(TestCase):
         self.assertEqual(len(transfers_second.context["transfer_page"].object_list), 1)
         self.assertTrue(transfers_second.context["transfer_page"].has_previous())
 
+    def test_user_security_history_renders_blocked_requests_and_audit_link(self):
+        from uuid import uuid4
+
+        request_id = uuid4()
+        UserSecurityEvent.objects.create(
+            user=self.owner,
+            username_snapshot=self.owner.username,
+            event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            ip_address="203.0.113.91",
+            user_agent="Blocked browser",
+            http_method="POST",
+            route_name="library_playlist_import",
+            response_status=403,
+            request_id=request_id,
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            reverse("admin_console_user_detail", args=[self.owner.pk]),
+            {"activity_status": "403"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["security_events"]), 1)
+        event = response.context["security_events"][0]
+        self.assertEqual(event.event_type, UserSecurityEvent.EventType.ACCESS_BLOCKED)
+        self.assertEqual(event.audit_url, f"{reverse('admin_console_audit')}?q={request_id}")
+        self.assertContains(response, "Заблокированная попытка доступа")
+        self.assertContains(response, "POST · library_playlist_import")
+        self.assertContains(response, "HTTP 403")
+        self.assertContains(response, f'href="{event.audit_url}"')
+
     def test_user_security_activity_pagination_is_stable_for_equal_timestamps(self):
         timestamp = timezone.now() - timedelta(minutes=1)
         events = [

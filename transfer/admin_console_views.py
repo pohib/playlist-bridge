@@ -687,7 +687,10 @@ def console_user_detail(request, user_id):
         user_security_events = UserSecurityEvent.objects.filter(user=account)
         latest_ip_event = user_security_events.exclude(ip_address="").order_by("-created_at", "-pk").first()
         latest_activity_event = user_security_events.filter(
-            event_type=UserSecurityEvent.EventType.USER_ACTIVITY
+            event_type__in=(
+                UserSecurityEvent.EventType.USER_ACTIVITY,
+                UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            )
         ).order_by("-created_at", "-pk").first()
         recent_activity = UserSecurityEvent.objects.filter(
             user=account, created_at__gte=timezone.now() - timedelta(days=30)
@@ -699,11 +702,23 @@ def console_user_detail(request, user_id):
             user_actions=Count("id", filter=Q(event_type=UserSecurityEvent.EventType.USER_ACTIVITY)),
             failed_requests=Count(
                 "id",
-                filter=Q(event_type=UserSecurityEvent.EventType.USER_ACTIVITY, response_status__gte=400),
+                filter=Q(
+                    event_type__in=(
+                        UserSecurityEvent.EventType.USER_ACTIVITY,
+                        UserSecurityEvent.EventType.ACCESS_BLOCKED,
+                    ),
+                    response_status__gte=400,
+                ),
             ),
             server_errors=Count(
                 "id",
-                filter=Q(event_type=UserSecurityEvent.EventType.USER_ACTIVITY, response_status__gte=500),
+                filter=Q(
+                    event_type__in=(
+                        UserSecurityEvent.EventType.USER_ACTIVITY,
+                        UserSecurityEvent.EventType.ACCESS_BLOCKED,
+                    ),
+                    response_status__gte=500,
+                ),
             ),
         )
         activity_queryset = UserSecurityEvent.objects.filter(user=account)
@@ -719,7 +734,10 @@ def console_user_detail(request, user_id):
         activity_route = (request.GET.get("activity_route") or "").strip()[:100]
         if activity_route:
             activity_queryset = activity_queryset.filter(
-                event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+                event_type__in=(
+                    UserSecurityEvent.EventType.USER_ACTIVITY,
+                    UserSecurityEvent.EventType.ACCESS_BLOCKED,
+                ),
                 route_name=activity_route,
             )
             security_filters["activity_route"] = activity_route
@@ -734,7 +752,10 @@ def console_user_detail(request, user_id):
             if 100 <= candidate_status <= 599:
                 activity_status = candidate_status
                 activity_queryset = activity_queryset.filter(
-                    event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+                    event_type__in=(
+                        UserSecurityEvent.EventType.USER_ACTIVITY,
+                        UserSecurityEvent.EventType.ACCESS_BLOCKED,
+                    ),
                     response_status=activity_status,
                 )
                 security_filters["activity_status"] = str(activity_status)
@@ -763,6 +784,15 @@ def console_user_detail(request, user_id):
         activity_queryset = activity_queryset.order_by("-created_at", "-pk")
         security_page = Paginator(activity_queryset, 20).get_page(request.GET.get("activity_page"))
         security_events = list(security_page.object_list)
+        for event in security_events:
+            event.audit_url = (
+                f"{reverse('admin_console_audit')}?q={event.request_id}"
+                if event.event_type in {
+                    UserSecurityEvent.EventType.USER_ACTIVITY,
+                    UserSecurityEvent.EventType.ACCESS_BLOCKED,
+                } and event.request_id
+                else ""
+            )
         security_filters["activity_count"] = security_page.paginator.count
         security_filters["event_types"] = UserSecurityEvent.EventType.choices
         _record_admin_audit(request, 
