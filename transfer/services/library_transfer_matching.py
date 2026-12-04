@@ -20,7 +20,7 @@ def _with_progress(tracks, callback):
     for index, track in enumerate(tracks, start=1):
         yield track
         if callback:
-            callback(index, total)
+            callback(index, total, track)
 
 
 def _source_track(track):

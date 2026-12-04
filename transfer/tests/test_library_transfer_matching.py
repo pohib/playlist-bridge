@@ -18,6 +18,22 @@ class LibraryTransferMatchingTests(SimpleTestCase):
         )
         self.safe_url = Mock(side_effect=lambda value, provider: value if value.startswith("https://") else "")
 
+
+    def test_spotify_progress_callback_identifies_the_processed_track(self):
+        client = Mock()
+        client.search.return_value = []
+        progress = Mock()
+
+        match_spotify_tracks(
+            [self.track],
+            client=client,
+            token="token",
+            safe_candidate_url=self.safe_url,
+            progress_callback=progress,
+        )
+
+        progress.assert_called_once_with(1, 1, self.track)
+
     def test_spotify_confident_match_is_returned_separately_from_review(self):
         candidate = {
             "id": "A" * 22,

@@ -138,9 +138,13 @@ def create_library_transfer(
         if progress_callback:
             progress_callback(stage, progress, detail)
 
-    def matching_progress(done, total):
+    def matching_progress(done, total, track):
         progress = 10 + round(done * 65 / max(total, 1))
-        report("matching", progress, f"Проверено {done} из {total} треков")
+        report(
+            "matching",
+            progress,
+            f"Проверено {done} из {total}: {track.artist} — {track.title}",
+        )
 
     report("matching", 8, "Подготавливаем поиск совпадений")
     target_id = ""
