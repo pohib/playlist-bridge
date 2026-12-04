@@ -2091,13 +2091,20 @@ def console_security(request):
             Q(username_snapshot__icontains=query)
             | Q(ip_address__icontains=query)
             | Q(user_agent__icontains=query)
+            | Q(http_method__icontains=query)
             | Q(route_name__icontains=query)
+            | Q(object_type__icontains=query)
             | Q(object_id__icontains=query)
+            | Q(referer_host__icontains=query)
         )
         try:
             search_filter |= Q(request_id=UUID(query))
         except (TypeError, ValueError, AttributeError):
             pass
+        if query.isdecimal():
+            candidate_status = int(query)
+            if 100 <= candidate_status <= 599:
+                search_filter |= Q(response_status=candidate_status)
         events = events.filter(search_filter)
     if date_from and date_to and date_from > date_to:
         events = events.none()

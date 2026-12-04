@@ -633,6 +633,34 @@ class AdminConsoleSecurityTests(TestCase):
         self.assertEqual(page.object_list[0].route_name, "library_import_vk")
 
 
+    def test_global_security_search_matches_http_method_and_numeric_status(self):
+        post_event = UserSecurityEvent.objects.create(
+            user=self.target,
+            username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            http_method="POST",
+            route_name="library_import_vk",
+            response_status=403,
+        )
+        UserSecurityEvent.objects.create(
+            user=self.target,
+            username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            http_method="GET",
+            route_name="library",
+            response_status=200,
+        )
+        self.client.force_login(self.superuser)
+
+        for query in ("POST", "403"):
+            with self.subTest(query=query), patch(
+                "transfer.admin_console_views.render", return_value=HttpResponse("ok")
+            ) as renderer:
+                response = self.client.get(reverse("admin_console_security"), {"q": query})
+            self.assertEqual(response.status_code, 200)
+            page = renderer.call_args.args[2]["page"]
+            self.assertEqual(list(page.object_list), [post_event])
+
     def test_global_security_timeline_filters_by_http_status(self):
         matching = UserSecurityEvent.objects.create(
             user=self.target, username_snapshot=self.target.get_username(),
