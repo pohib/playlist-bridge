@@ -53,8 +53,7 @@ class LibraryTransferTaskClaimTests(TestCase):
         def record(**kwargs):
             if kwargs.get("event_type") == LibraryTransferEvent.Type.FAILED:
                 raise RuntimeError("event store unavailable")
-            return None
-
+        
         record_event.side_effect = record
         workflow.side_effect = TransferError("provider rejected operation")
 
@@ -65,6 +64,27 @@ class LibraryTransferTaskClaimTests(TestCase):
         self.assertEqual(self.transfer.status, LibraryTransfer.Status.RUNNING)
         self.assertFalse(
             self.transfer.events.filter(event_type=LibraryTransferEvent.Type.FAILED).exists()
+        )
+
+    @patch("transfer.services.library_transfer_workflow.create_library_transfer_workflow")
+    def test_old_worker_cannot_update_progress_after_dispatch_token_rotation(self, workflow):
+        original_token = self.transfer.dispatch_token
+
+        def rotate_token(**kwargs):
+            LibraryTransfer.objects.filter(pk=self.transfer.pk).update(
+                dispatch_token=uuid.uuid4()
+            )
+            kwargs["progress_callback"]("matching", 48, "Старый worker")
+        
+        workflow.side_effect = rotate_token
+        run_library_transfer.run(str(self.transfer.pk), str(original_token))
+
+        self.transfer.refresh_from_db()
+        self.assertEqual(self.transfer.status, LibraryTransfer.Status.RUNNING)
+        self.assertNotEqual(self.transfer.dispatch_token, original_token)
+        self.assertEqual(self.transfer.progress, 3)
+        self.assertFalse(
+            self.transfer.events.filter(event_type=LibraryTransferEvent.Type.STAGE_CHANGED).exists()
         )
 
     @patch("transfer.tasks.record_library_transfer_event", side_effect=RuntimeError("event store unavailable"))

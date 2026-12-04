@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ..models import LibraryTransfer, LibraryTransferEvent, LibraryTransferItem
+from .common import TransferError
 from .library_transfer_events import record_library_transfer_event
 
 
@@ -18,6 +19,7 @@ def persist_library_transfer(
     target_id,
     target_url,
     review=None,
+    dispatch_token=None,
 ):
     """Persist transfer history and review items without mirroring the target playlist."""
     pending_by_id = {track.pk: candidates for track, candidates in unmatched}
@@ -40,6 +42,14 @@ def persist_library_transfer(
         "completed_at": timezone.now() if not unmatched else None,
     }
     previous_status = review.status if review is not None else ""
+    if review is not None and dispatch_token is not None:
+        review = LibraryTransfer.objects.select_for_update().get(pk=review.pk)
+        if (
+            review.status != LibraryTransfer.Status.RUNNING
+            or str(review.dispatch_token) != str(dispatch_token)
+        ):
+            raise TransferError("Попытка переноса устарела; результат не сохранён.")
+        previous_status = review.status
     if review is None:
         review = LibraryTransfer.objects.create(
             profile=playlist.profile,

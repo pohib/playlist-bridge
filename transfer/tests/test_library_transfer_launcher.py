@@ -1,3 +1,4 @@
+import uuid
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -518,7 +519,8 @@ class TransferStatusPresentationTests(TestCase):
         self.transfer.status = LibraryTransfer.Status.QUEUED
         self.transfer.stage = "queued"
         self.transfer.progress = 0
-        self.transfer.save(update_fields=["status", "stage", "progress"])
+        self.transfer.dispatch_token = uuid.uuid4()
+        self.transfer.save(update_fields=["status", "stage", "progress", "dispatch_token"])
 
         def finish_workflow(**kwargs):
             kwargs["progress_callback"]("matching", 48, "Проверено 2 из 3 треков")
@@ -530,7 +532,7 @@ class TransferStatusPresentationTests(TestCase):
 
         workflow.side_effect = finish_workflow
         with patch("transfer.library_support._safe_candidate_url", return_value=""):
-            run_library_transfer.run(str(self.transfer.pk))
+            run_library_transfer.run(str(self.transfer.pk), str(self.transfer.dispatch_token))
 
         self.transfer.refresh_from_db()
         self.assertEqual(self.transfer.status, LibraryTransfer.Status.REVIEW)

@@ -116,6 +116,7 @@ def create_library_transfer(
     safe_candidate_url,
     review=None,
     progress_callback=None,
+    dispatch_token=None,
 ):
     """Match tracks, publish remotely, and persist the review state.
 
@@ -290,6 +291,7 @@ def create_library_transfer(
         target_id=target_id,
         target_url=target_url,
         review=review,
+        dispatch_token=dispatch_token,
     )
     logger.info(
         "Library transfer created transfer_id=%s profile_id=%s total=%s matched=%s pending=%s",

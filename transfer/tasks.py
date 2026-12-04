@@ -66,24 +66,28 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
 
     def update_progress(stage, progress, detail=""):
         nonlocal last_recorded_stage
-        updated = LibraryTransfer.objects.filter(
-            pk=transfer.pk,
-            status=LibraryTransfer.Status.RUNNING,
-        ).update(
-            stage=stage,
-            stage_detail=str(detail or "")[:180],
-            progress=max(0, min(99, int(progress))),
-            heartbeat_at=timezone.now(),
-        )
-        if updated == 1 and stage != last_recorded_stage:
-            record_library_transfer_event(
-                transfer=transfer,
-                event_type=LibraryTransferEvent.Type.STAGE_CHANGED,
-                from_status=LibraryTransfer.Status.RUNNING,
-                to_status=LibraryTransfer.Status.RUNNING,
+        with transaction.atomic():
+            updated = LibraryTransfer.objects.filter(
+                pk=transfer.pk,
+                status=LibraryTransfer.Status.RUNNING,
+                dispatch_token=dispatch_token,
+            ).update(
                 stage=stage,
+                stage_detail=str(detail or "")[:180],
+                progress=max(0, min(99, int(progress))),
+                heartbeat_at=timezone.now(),
             )
-            last_recorded_stage = stage
+            if updated != 1:
+                raise TransferError("Попытка переноса больше не активна; обновление остановлено.")
+            if stage != last_recorded_stage:
+                record_library_transfer_event(
+                    transfer=transfer,
+                    event_type=LibraryTransferEvent.Type.STAGE_CHANGED,
+                    from_status=LibraryTransfer.Status.RUNNING,
+                    to_status=LibraryTransfer.Status.RUNNING,
+                    stage=stage,
+                )
+                last_recorded_stage = stage
         if detail:
             logger.info(
                 "Library transfer progress transfer_id=%s stage=%s progress=%s detail=%s",
@@ -102,8 +106,11 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
             safe_candidate_url=_safe_candidate_url,
             review=transfer,
             progress_callback=update_progress,
+            dispatch_token=dispatch_token,
         )
         transfer.refresh_from_db()
+        if transfer.dispatch_token != dispatch_token or transfer.status != LibraryTransfer.Status.RUNNING:
+            return
         if transfer.status in {
             LibraryTransfer.Status.REVIEW,
             LibraryTransfer.Status.COMPLETED,
@@ -122,13 +129,21 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
                     stage=transfer.status,
                 )
         if transfer.status == LibraryTransfer.Status.REVIEW:
-            LibraryTransfer.objects.filter(pk=transfer.pk).update(
+            LibraryTransfer.objects.filter(
+                pk=transfer.pk,
+                status=LibraryTransfer.Status.REVIEW,
+                dispatch_token=dispatch_token,
+            ).update(
                 progress=100,
                 stage="review",
                 heartbeat_at=timezone.now(),
             )
         elif transfer.status == LibraryTransfer.Status.COMPLETED:
-            LibraryTransfer.objects.filter(pk=transfer.pk).update(
+            LibraryTransfer.objects.filter(
+                pk=transfer.pk,
+                status=LibraryTransfer.Status.COMPLETED,
+                dispatch_token=dispatch_token,
+            ).update(
                 progress=100,
                 stage="completed",
                 heartbeat_at=timezone.now(),
@@ -139,6 +154,7 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
             updated = LibraryTransfer.objects.filter(
                 pk=transfer.pk,
                 status=LibraryTransfer.Status.RUNNING,
+                dispatch_token=dispatch_token,
             ).update(
                 status=LibraryTransfer.Status.FAILED,
                 stage="failed",
@@ -159,6 +175,7 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
             updated = LibraryTransfer.objects.filter(
                 pk=transfer.pk,
                 status=LibraryTransfer.Status.RUNNING,
+                dispatch_token=dispatch_token,
             ).update(
                 status=LibraryTransfer.Status.FAILED,
                 stage="failed",
