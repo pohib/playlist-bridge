@@ -82,7 +82,8 @@ class LibraryTransferTaskClaimTests(TestCase):
         self.transfer.refresh_from_db()
         self.assertEqual(self.transfer.status, LibraryTransfer.Status.RUNNING)
         self.assertNotEqual(self.transfer.dispatch_token, original_token)
-        self.assertEqual(self.transfer.progress, 3)
+        # The current worker's initial preparing update is allowed before its lease is rotated.
+        self.assertEqual(self.transfer.progress, 5)
         self.assertFalse(
             self.transfer.events.filter(event_type=LibraryTransferEvent.Type.STAGE_CHANGED).exists()
         )

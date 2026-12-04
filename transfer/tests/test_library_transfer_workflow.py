@@ -53,6 +53,7 @@ class LibraryTransferWorkflowTests(TestCase):
             safe_candidate_url=self.safe_url,
             review=None,
             progress_callback=None,
+            dispatch_token=None,
         )
 
     @patch("transfer.services.library_transfer_workflow.create_library_transfer")

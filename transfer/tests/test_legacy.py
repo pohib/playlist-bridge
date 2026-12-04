@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import time
+import uuid
 from unittest.mock import Mock, patch
 
 from cryptography.fernet import Fernet
@@ -35,10 +36,18 @@ TEST_PASSWORD = get_random_string(32)
 
 
 def run_library_transfer_inline(transfer_id):
-    """Execute the queued library task inline for legacy end-to-end fixtures."""
+    """Execute the queued library task with a test dispatch lease."""
+    from ..models import LibraryTransfer
     from ..tasks import run_library_transfer
 
-    return run_library_transfer.apply(args=[transfer_id], throw=True)
+    dispatch_token = uuid.uuid4()
+    LibraryTransfer.objects.filter(pk=transfer_id).update(
+        dispatch_token=dispatch_token,
+    )
+    return run_library_transfer.apply(
+        args=[transfer_id, str(dispatch_token)],
+        throw=True,
+    )
 
 
 def dispatch_library_transfer_inline(transfer_id):
