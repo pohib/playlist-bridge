@@ -28,7 +28,9 @@ class LibraryTransferRecoveryTests(TestCase):
         )
 
     def create_transfer(
-        self, *, heartbeat_age=timedelta(hours=1),
+        self,
+        *,
+        heartbeat_age=timedelta(hours=1),
         target_provider=LibraryPlaylist.Provider.SPOTIFY,
     ):
         return LibraryTransfer.objects.create(
@@ -102,20 +104,24 @@ class LibraryTransferRecoveryTests(TestCase):
             (LibraryPlaylist.Provider.SOUNDCLOUD, {"permalink_url": "https://soundcloud.com"}),
             (LibraryPlaylist.Provider.YANDEX_MUSIC, ["", "https://music.yandex.ru"]),
         )
+        transfers = []
         for provider, provider_result in cases:
             with self.subTest(provider=provider):
                 transfer = self.create_transfer(target_provider=provider)
+                transfers.append(transfer)
                 self.create_operation(
                     transfer,
                     LibraryTransferOperation.Status.SUCCEEDED,
                     result={"provider_result": provider_result},
                 )
 
-                result = recover_stale_library_transfers()
+        result = recover_stale_library_transfers()
 
-                transfer.refresh_from_db()
-                self.assertEqual(result["blocked"], 1)
-                self.assertEqual(transfer.status, LibraryTransfer.Status.RUNNING)
+        self.assertEqual(result["checked"], len(cases))
+        self.assertEqual(result["blocked"], len(cases))
+        for transfer in transfers:
+            transfer.refresh_from_db()
+            self.assertEqual(transfer.status, LibraryTransfer.Status.RUNNING)
 
     def test_stale_worker_with_in_progress_publish_is_blocked(self):
         transfer = self.create_transfer()
