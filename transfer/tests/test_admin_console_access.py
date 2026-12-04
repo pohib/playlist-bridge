@@ -184,7 +184,7 @@ class AdminConsoleAccessTests(TestCase):
             ),
             self.assertRaises(DatabaseError),
         ):
-            self.client.post(reverse("admin_console_toggle_user", args=[target.pk]))
+            self.client.post(reverse("admin_console_toggle_user", args=[target.pk]), {"is_active": "1"})
 
         target.refresh_from_db()
         self.assertFalse(target.is_active)
@@ -1039,6 +1039,52 @@ class AdminConsoleAccessTests(TestCase):
             action="user.account_banned", target_id=str(target.pk)
         ).exists())
 
+
+    def test_account_activation_request_is_idempotent_and_does_not_duplicate_audit(self):
+        root = self.user_model.objects.create_superuser(
+            username="idempotent-activation-root", email="idempotent-root@example.test",
+            password="test-password",
+        )
+        target = self.user_model.objects.create_user(
+            username="idempotent-activation-target", is_active=False
+        )
+        self.client.force_login(root)
+        url = reverse("admin_console_toggle_user", args=[target.pk])
+
+        first = self.client.post(url, {"is_active": "1"})
+        second = self.client.post(url, {"is_active": "1"})
+
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(second.status_code, 302)
+        target.refresh_from_db()
+        self.assertTrue(target.is_active)
+        self.assertEqual(
+            AdminAuditEvent.objects.filter(
+                action="user.activated", target_id=str(target.pk)
+            ).count(),
+            1,
+        )
+
+    def test_account_activation_rejects_missing_or_invalid_target_state(self):
+        root = self.user_model.objects.create_superuser(
+            username="invalid-activation-root", email="invalid-activation@example.test",
+            password="test-password",
+        )
+        target = self.user_model.objects.create_user(
+            username="invalid-activation-target", is_active=False
+        )
+        self.client.force_login(root)
+        url = reverse("admin_console_toggle_user", args=[target.pk])
+
+        for payload in ({}, {"is_active": "true"}, {"is_active": "2"}):
+            response = self.client.post(url, payload)
+            self.assertEqual(response.status_code, 302)
+            target.refresh_from_db()
+            self.assertFalse(target.is_active)
+
+        self.assertFalse(
+            AdminAuditEvent.objects.filter(target_id=str(target.pk)).exists()
+        )
 
     def test_account_activation_endpoint_is_post_only_and_permission_scoped(self):
         root = self.user_model.objects.create_superuser(

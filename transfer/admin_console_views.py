@@ -881,8 +881,23 @@ def console_toggle_user(request, user_id):
     target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя менять состояние собственной или superuser-учётной записи.")
+
+    requested_state = request.POST.get("is_active")
+    if requested_state not in {"0", "1"}:
+        messages.error(request, "Не удалось определить требуемое состояние учётной записи.")
+        return redirect("admin_console_user_detail", user_id=target.pk)
+
+    desired_is_active = requested_state == "1"
+    if target.is_active == desired_is_active:
+        messages.info(
+            request,
+            f"Учётная запись {target.get_username()} уже "
+            f"{'активна' if target.is_active else 'отключена'}.",
+        )
+        return redirect("admin_console_users")
+
     before = {"is_active": target.is_active}
-    target.is_active = not target.is_active
+    target.is_active = desired_is_active
     target.save(update_fields=["is_active"])
     _record_admin_audit(
         request,
