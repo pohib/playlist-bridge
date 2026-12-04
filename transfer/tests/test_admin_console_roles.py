@@ -7,6 +7,7 @@ from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
+from transfer import admin_console_views
 from transfer.models import AdminAuditEvent, TransferJob
 
 
@@ -365,9 +366,10 @@ class AdminConsoleRoleManagementTests(TestCase):
         self.assertFalse(AdminAuditEvent.objects.filter(action="role.updated").exists())
 
     def test_role_creation_locks_name_namespace_before_duplicate_check(self):
-        with patch(
-            "transfer.admin_console_views._lock_group_name_namespace",
-            wraps=__import__("transfer.admin_console_views", fromlist=["_lock_group_name_namespace"])._lock_group_name_namespace,
+        with patch.object(
+            admin_console_views,
+            "_lock_group_name_namespace",
+            wraps=admin_console_views._lock_group_name_namespace,
         ) as lock_namespace:
             response = self.client.post(
                 reverse("admin_console_create_group"),
@@ -378,9 +380,10 @@ class AdminConsoleRoleManagementTests(TestCase):
         self.assertTrue(Group.objects.filter(name="Новая роль").exists())
 
     def test_role_update_locks_name_namespace_before_duplicate_check(self):
-        with patch(
-            "transfer.admin_console_views._lock_group_name_namespace",
-            wraps=__import__("transfer.admin_console_views", fromlist=["_lock_group_name_namespace"])._lock_group_name_namespace,
+        with patch.object(
+            admin_console_views,
+            "_lock_group_name_namespace",
+            wraps=admin_console_views._lock_group_name_namespace,
         ) as lock_namespace:
             response = self.client.post(
                 reverse("admin_console_update_group", args=[self.safe_group.pk]),
