@@ -1,7 +1,7 @@
 """Capture a narrow allowlist of security-relevant user actions without request payloads."""
+import hashlib
 import ipaddress
 import logging
-from hashlib import sha256
 from time import perf_counter
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -47,7 +47,7 @@ class SecurityActivityMiddleware:
         user = getattr(request, "user", None)
         authenticated = user is not None and user.is_authenticated
         identity = str(user.pk) if authenticated else ip
-        throttle_key = "security:blocked:" + sha256(
+        throttle_key = "security:blocked:" + hashlib.sha256(
             f"{reason}:{identity}:{ip}".encode("utf-8")
         ).hexdigest()
         request_id = uuid4()
