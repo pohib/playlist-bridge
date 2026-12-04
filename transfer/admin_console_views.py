@@ -2050,7 +2050,10 @@ def console_security(request):
         event_type = ""
     if response_status is not None:
         events = events.filter(
-            event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
+            event_type__in=(
+                UserSecurityEvent.EventType.USER_ACTIVITY,
+                UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            ),
             response_status=response_status,
         )
     if query:
@@ -2077,7 +2080,10 @@ def console_security(request):
     for event in page.object_list:
         event.audit_url = (
             f"{reverse('admin_console_audit')}?q={event.request_id}"
-            if event.event_type == UserSecurityEvent.EventType.USER_ACTIVITY and event.request_id
+            if event.event_type in {
+                UserSecurityEvent.EventType.USER_ACTIVITY,
+                UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            } and event.request_id
             else ""
         )
     _record_admin_audit(request, 

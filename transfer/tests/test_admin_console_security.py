@@ -866,3 +866,35 @@ class AdminConsoleSecurityTests(TestCase):
         context = renderer.call_args.args[2]
         self.assertEqual(context["date_from"], "")
         self.assertEqual(context["date_to"], "")
+
+    def test_access_blocked_events_are_searchable_and_rendered_as_blocked_requests(self):
+        from uuid import uuid4
+
+        request_id = uuid4()
+        event = UserSecurityEvent.objects.create(
+            user=self.target,
+            username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            ip_address="203.0.113.77",
+            user_agent="Blocked test client",
+            http_method="GET",
+            route_name="library",
+            response_status=403,
+            request_id=request_id,
+        )
+        self.client.force_login(self.superuser)
+
+        with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
+            response = self.client.get(
+                reverse("admin_console_security"),
+                {"response_status": "403"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        context = renderer.call_args.args[2]
+        self.assertEqual(list(context["page"].object_list), [event])
+        self.assertEqual(
+            event.audit_url,
+            f"{reverse('admin_console_audit')}?q={request_id}",
+        )
+
