@@ -7,12 +7,39 @@ from django.db.models import Q
 from django.utils import timezone
 
 from ..models import (
+    LibraryPlaylist,
     LibraryTransfer,
     LibraryTransferEvent,
     LibraryTransferOperation,
 )
 from .library_transfer_events import record_library_transfer_event
 
+
+
+def _has_reusable_initial_publish_result(transfer, operation):
+    """Validate the provider-specific payload before resuming local persistence."""
+    if (
+        operation is None
+        or operation.status != LibraryTransferOperation.Status.SUCCEEDED
+        or not isinstance(operation.result, dict)
+    ):
+        return False
+
+    provider_result = operation.result.get("provider_result")
+    if transfer.target_provider == LibraryPlaylist.Provider.SPOTIFY:
+        return isinstance(provider_result, str) and bool(provider_result.strip())
+    if transfer.target_provider == LibraryPlaylist.Provider.SOUNDCLOUD:
+        return (
+            isinstance(provider_result, dict)
+            and bool(str(provider_result.get("id") or "").strip())
+        )
+    if transfer.target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
+        return (
+            isinstance(provider_result, (list, tuple))
+            and len(provider_result) == 2
+            and bool(str(provider_result[0] or "").strip())
+        )
+    return False
 
 def recover_stale_library_transfers(
     *, stale_after_seconds=300, batch_size=100, dry_run=False
@@ -54,12 +81,7 @@ def recover_stale_library_transfers(
                     LibraryTransferOperation.Status.UNCERTAIN,
                 ),
             ).exists()
-            reusable = bool(
-                operation
-                and operation.status == LibraryTransferOperation.Status.SUCCEEDED
-                and isinstance(operation.result, dict)
-                and "provider_result" in operation.result
-            )
+            reusable = _has_reusable_initial_publish_result(transfer, operation)
             if unsafe or (operation and not reusable):
                 result["blocked"] += 1
             else:
@@ -103,11 +125,8 @@ def recover_stale_library_transfers(
                 }
                 for operation in operations
             )
-            reusable_publish = bool(
-                initial_publish
-                and initial_publish.status == LibraryTransferOperation.Status.SUCCEEDED
-                and isinstance(initial_publish.result, dict)
-                and "provider_result" in initial_publish.result
+            reusable_publish = _has_reusable_initial_publish_result(
+                transfer, initial_publish
             )
             if unsafe_operation or (initial_publish and not reusable_publish):
                 result["blocked"] += 1

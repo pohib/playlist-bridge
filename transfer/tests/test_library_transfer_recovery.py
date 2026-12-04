@@ -27,11 +27,14 @@ class LibraryTransferRecoveryTests(TestCase):
             provider=LibraryPlaylist.Provider.VK,
         )
 
-    def create_transfer(self, *, heartbeat_age=timedelta(hours=1)):
+    def create_transfer(
+        self, *, heartbeat_age=timedelta(hours=1),
+        target_provider=LibraryPlaylist.Provider.SPOTIFY,
+    ):
         return LibraryTransfer.objects.create(
             profile=self.profile,
             source_playlist=self.playlist,
-            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            target_provider=target_provider,
             provider_playlist_id="",
             status=LibraryTransfer.Status.RUNNING,
             stage="matching",
@@ -91,6 +94,28 @@ class LibraryTransferRecoveryTests(TestCase):
         self.assertEqual(transfer.status, LibraryTransfer.Status.QUEUED)
         self.assertEqual(operation.status, LibraryTransferOperation.Status.SUCCEEDED)
         self.assertEqual(operation.result["provider_result"], "playlist-123")
+
+
+    def test_confirmed_publish_with_invalid_provider_result_is_blocked(self):
+        cases = (
+            (LibraryPlaylist.Provider.SPOTIFY, None),
+            (LibraryPlaylist.Provider.SOUNDCLOUD, {"permalink_url": "https://soundcloud.com"}),
+            (LibraryPlaylist.Provider.YANDEX_MUSIC, ["", "https://music.yandex.ru"]),
+        )
+        for provider, provider_result in cases:
+            with self.subTest(provider=provider):
+                transfer = self.create_transfer(target_provider=provider)
+                self.create_operation(
+                    transfer,
+                    LibraryTransferOperation.Status.SUCCEEDED,
+                    result={"provider_result": provider_result},
+                )
+
+                result = recover_stale_library_transfers()
+
+                transfer.refresh_from_db()
+                self.assertEqual(result["blocked"], 1)
+                self.assertEqual(transfer.status, LibraryTransfer.Status.RUNNING)
 
     def test_stale_worker_with_in_progress_publish_is_blocked(self):
         transfer = self.create_transfer()
