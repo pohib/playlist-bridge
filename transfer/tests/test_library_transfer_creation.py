@@ -56,6 +56,7 @@ class LibraryTransferCreationServiceTests(TestCase):
             [],
         ]
         client.create_playlist.return_value = "B" * 22
+        progress = Mock()
 
         review, matched, unmatched = create_library_transfer(
             playlist=self.playlist,
@@ -64,8 +65,15 @@ class LibraryTransferCreationServiceTests(TestCase):
             client=client,
             token="access-token",
             safe_candidate_url=self.safe_url,
+            progress_callback=progress,
         )
 
+        matching_details = [
+            call.args[2]
+            for call in progress.call_args_list
+            if call.args[0] == "matching"
+        ]
+        self.assertIn("Проверено 1 из 2: Artist — Matched track", matching_details)
         self.assertEqual(len(matched), 1)
         self.assertEqual(len(unmatched), 1)
         self.assertEqual(review.status, LibraryTransfer.Status.REVIEW)
