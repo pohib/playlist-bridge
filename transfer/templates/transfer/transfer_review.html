@@ -103,6 +103,7 @@
   const names = {queued: "В очереди", running: "Выполняется", review: "Требует проверки", completed: "Завершён", failed: "Ошибка"};
   const stageNames = {queued: "Ожидает запуска", preparing: "Подготовка подключения", matching: "Поиск совпадений", publishing: "Создание плейлиста и добавление треков", review: "Ожидает ручной проверки", completed: "Завершено", failed: "Ошибка"};
   let stopped = false, inFlight = false, failures = 0, timer = null;
+  let lastItemsSignature = "";
   const text = (node, value) => { if (node) node.textContent = String(value ?? ""); };
   const el = (tag, cls, value) => { const node = document.createElement(tag); if (cls) node.className = cls; if (value !== undefined) node.textContent = String(value); return node; };
   const hidden = (form, name, value) => { const input = el("input"); input.type = "hidden"; input.name = name; input.value = value; form.append(input); };
@@ -113,6 +114,13 @@
     const button = el("button", "secondary-button", label); button.type = "submit"; form.append(button); return form;
   };
   const renderItems = data => {
+    const signature = JSON.stringify({
+      status: data.status,
+      first_pending_id: data.first_pending_id,
+      items: data.items || [],
+    });
+    if (signature === lastItemsSignature && document.getElementById("transfer-items-list")) return;
+    lastItemsSignature = signature;
     let list = document.getElementById("transfer-items-list");
     if (!list) {
       const placeholder = listPanel?.querySelector(".transfer-running-empty, .transfer-failed-panel");
@@ -223,4 +231,5 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !stopped) { clearTimeout(timer); poll(); } });
   poll();
 })();
+</script>
 {% endblock %}
