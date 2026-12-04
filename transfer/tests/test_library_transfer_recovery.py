@@ -1,5 +1,5 @@
-from datetime import timedelta
 import uuid
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -50,7 +50,9 @@ class LibraryTransferRecoveryTests(TestCase):
         )
 
     @patch("transfer.tasks.run_library_transfer.delay")
-    def test_stale_worker_without_external_operation_is_requeued_and_dispatched(self, enqueue):
+    def test_stale_worker_without_external_operation_is_requeued_and_dispatched(
+        self, enqueue
+    ):
         transfer = self.create_transfer()
         old_token = transfer.dispatch_token
 
@@ -58,7 +60,10 @@ class LibraryTransferRecoveryTests(TestCase):
         dispatch = dispatch_pending_library_transfers()
 
         transfer.refresh_from_db()
-        self.assertEqual(recovery, {"checked": 1, "requeued": 1, "blocked": 0, "skipped": 0})
+        self.assertEqual(
+            recovery,
+            {"checked": 1, "requeued": 1, "blocked": 0, "skipped": 0},
+        )
         self.assertEqual(dispatch["dispatched"], 1)
         self.assertEqual(transfer.status, LibraryTransfer.Status.QUEUED)
         self.assertEqual(transfer.progress, 0)

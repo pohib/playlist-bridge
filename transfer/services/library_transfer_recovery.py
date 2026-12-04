@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from ..models import (
@@ -32,10 +33,8 @@ def recover_stale_library_transfers(
     ).filter(
         # Legacy workers may not have written a heartbeat yet.
         # The creation timestamp is the only safe fallback for those rows.
-        __import__("django").db.models.Q(heartbeat_at__lt=stale_before)
-        | __import__("django").db.models.Q(
-            heartbeat_at__isnull=True, created_at__lt=stale_before
-        )
+        Q(heartbeat_at__lt=stale_before)
+        | Q(heartbeat_at__isnull=True, created_at__lt=stale_before)
     ).order_by("heartbeat_at", "created_at", "pk")
     transfer_ids = list(candidates.values_list("pk", flat=True)[:batch_size])
 
