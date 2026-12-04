@@ -90,6 +90,44 @@ class LibraryTransferCreationServiceTests(TestCase):
         )
 
 
+    def test_stale_worker_cannot_start_initial_publish_after_lease_rotation(self):
+        import uuid
+
+        client = Mock()
+        client.search.return_value = [{
+            "id": "A" * 22,
+            "uri": "spotify:track:" + "A" * 22,
+            "name": "Matched track",
+            "artists": [{"name": "Artist"}],
+            "duration_ms": 180000,
+            "external_urls": {"spotify": "https://open.spotify.com/track/" + "A" * 22},
+        }]
+        client.create_playlist.return_value = "B" * 22
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="matching",
+            dispatch_token=uuid.uuid4(),
+        )
+
+        with self.assertRaisesMessage(TransferError, "Попытка переноса устарела"):
+            create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                tracks=[self.first],
+                client=client,
+                token="access-token",
+                safe_candidate_url=self.safe_url,
+                review=review,
+                dispatch_token=uuid.uuid4(),
+            )
+
+        client.create_playlist.assert_not_called()
+        self.assertFalse(LibraryTransferOperation.objects.filter(transfer=review).exists())
+
     def test_initial_spotify_publish_records_uncertain_remote_mutation(self):
         client = Mock()
         client.search.return_value = [{
