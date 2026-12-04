@@ -864,7 +864,6 @@ def console_create_account_ban(request, user_id):
     target = get_object_or_404(get_user_model().objects.select_for_update(), pk=user_id)
     if target.pk == request.user.pk or target.is_superuser:
         raise PermissionDenied("Нельзя блокировать собственную или superuser-учётную запись.")
-    _lock_ip_ban_address(address)
     reason = (request.POST.get("reason") or "").strip()[:240]
     if not reason:
         messages.error(request, "Укажите причину блокировки.")
