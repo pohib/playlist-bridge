@@ -386,6 +386,11 @@ class AdminConsoleSecurityTests(TestCase):
             event_type=UserSecurityEvent.EventType.USER_ACTIVITY,
             route_name="library_import_vk", http_method="POST", response_status=503,
         )
+        UserSecurityEvent.objects.create(
+            user=self.target, username_snapshot=self.target.get_username(),
+            event_type=UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            route_name="library_import_vk", http_method="POST", response_status=403,
+        )
         self.client.force_login(self.superuser)
         with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:
             response = self.client.get(reverse("admin_console"))
@@ -393,10 +398,10 @@ class AdminConsoleSecurityTests(TestCase):
         root_context = renderer.call_args.args[2]
         self.assertTrue(root_context["can_view_operational_analytics"])
         self.assertEqual(root_context["request_error_counts"], {
-            "total_24h": 2, "server_24h": 1, "total_7d": 2, "server_7d": 1,
+            "total_24h": 3, "server_24h": 1, "total_7d": 3, "server_7d": 1,
         })
-        self.assertEqual(root_context["top_error_routes"], [{"route_name": "library_import_vk", "total": 2}])
-        self.assertEqual(len(root_context["recent_request_errors"]), 2)
+        self.assertEqual(root_context["top_error_routes"], [{"route_name": "library_import_vk", "total": 3}])
+        self.assertEqual(len(root_context["recent_request_errors"]), 3)
 
         self.client.force_login(self.staff)
         with patch("transfer.admin_console_views.render", return_value=HttpResponse("ok")) as renderer:

@@ -201,7 +201,10 @@ def console_dashboard(request):
         day_ago = timezone.now() - timedelta(hours=24)
         week_ago = timezone.now() - timedelta(days=7)
         audited_requests = UserSecurityEvent.objects.filter(
-            event_type=UserSecurityEvent.EventType.USER_ACTIVITY
+            event_type__in=(
+                UserSecurityEvent.EventType.USER_ACTIVITY,
+                UserSecurityEvent.EventType.ACCESS_BLOCKED,
+            )
         )
         errors_24h = audited_requests.filter(created_at__gte=day_ago, response_status__gte=400)
         errors_7d = audited_requests.filter(created_at__gte=week_ago, response_status__gte=400)
