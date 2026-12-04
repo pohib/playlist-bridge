@@ -124,6 +124,7 @@ def transfer_status_api(request, transfer_id):
                         "id": str(candidate.get("id") or ""),
                         "title": str(candidate.get("title") or ""),
                         "artist": str(candidate.get("artist") or ""),
+                        "has_url": bool(candidate.get("url")),
                     }
                     for candidate in (item.candidates or [])
                     if isinstance(candidate, dict) and candidate.get("id")

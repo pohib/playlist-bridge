@@ -12,7 +12,7 @@
   {% if transfer.target_url %}<a class="primary-button transfer-target-link" href="{% url 'open_transfer_target' transfer.id %}" target="_blank" rel="noopener noreferrer">Открыть плейлист <span>↗</span></a>{% endif %}
 </section>
 
-<section class="content-panel transfer-progress-panel" id="live-transfer-status" data-status-url="{% url 'transfer_status_api' transfer.id %}" data-transfer-status="{{ transfer.status }}" data-search-url="{% url 'search_transfer_item' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-select-url="{% url 'select_transfer_candidate' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-skip-url="{% url 'skip_transfer_item' transfer.id '00000000-0000-0000-0000-000000000000' %}">
+<section class="content-panel transfer-progress-panel" id="live-transfer-status" data-status-url="{% url 'transfer_status_api' transfer.id %}" data-transfer-status="{{ transfer.status }}" data-search-url="{% url 'search_transfer_item' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-select-url="{% url 'select_transfer_candidate' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-skip-url="{% url 'skip_transfer_item' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-candidate-url="{% url 'open_transfer_candidate' transfer.id '00000000-0000-0000-0000-000000000000' 'CANDIDATE_ID' %}" data-target-open-url="{% url 'open_transfer_target' transfer.id %}">
   <div class="transfer-progress-heading">
     <div><span class="section-kicker">ОБЩИЙ РЕЗУЛЬТАТ</span><h2 id="transfer-stage-heading">{% if transfer.status == 'queued' %}Перенос ожидает свободного обработчика{% elif transfer.status == 'running' %}{{ transfer.progress }}% — выполнение задачи{% elif transfer.status == 'failed' %}Не удалось завершить перенос{% elif pending_count %}Нужно разобрать оставшиеся треки{% else %}Все композиции обработаны{% endif %}</h2></div>
     <span class="transfer-progress-percent" id="transfer-progress-percent">{{ progress_percent }}%</span>
@@ -141,6 +141,14 @@
             const row = el("div", "candidate-row"), candidateCopy = el("div");
             candidateCopy.append(el("strong", "", candidate.title)); candidateCopy.append(el("small", "", candidate.artist)); row.append(candidateCopy);
             row.append(postForm(panel.dataset.selectUrl.replace("00000000-0000-0000-0000-000000000000", item.id), {candidate_id: candidate.id}, "", "Перенести этот вариант"));
+            if (candidate.has_url) {
+              const open = el("a", "candidate-open");
+              open.href = panel.dataset.candidateUrl
+                .replace("00000000-0000-0000-0000-000000000000", item.id)
+                .replace("CANDIDATE_ID", encodeURIComponent(candidate.id));
+              open.target = "_blank"; open.rel = "noopener noreferrer"; open.setAttribute("aria-label", "Открыть вариант");
+              row.append(open);
+            }
             candidates.append(row);
           });
           actions.append(candidates);
@@ -167,6 +175,12 @@
     text(document.getElementById("transfer-skipped-count"), data.skipped); text(document.getElementById("transfer-processed-count"), data.processed + " / " + data.total);
     text(document.getElementById("transfer-status-label"), names[data.status] || data.status); text(document.getElementById("transfer-stage-detail"), data.stage_detail || stageNames[data.stage] || data.stage);
     const indicator = document.getElementById("transfer-stage-indicator"); if (indicator) indicator.className = "transfer-stage-indicator status-" + data.status;
+    if (data.target_url && !document.querySelector(".transfer-target-link")) {
+      const header = document.querySelector(".transfer-review-heading");
+      const link = el("a", "primary-button transfer-target-link", "Открыть плейлист ↗");
+      link.href = panel.dataset.targetOpenUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
+      header?.append(link);
+    }
     const stageCopy = document.getElementById("transfer-stage-copy");
     if (stageCopy) { text(stageCopy.querySelector("strong"), data.status === "failed" ? "Перенос остановлен с ошибкой" : stageNames[data.stage] || names[data.status]); text(stageCopy.querySelector("span"), data.error || data.stage_detail || "Статус обновляется автоматически."); }
     if (data.status === "failed") {
