@@ -43,6 +43,15 @@ class LibraryTransferTaskClaimTests(TestCase):
         )
         workflow.assert_not_called()
 
+    @patch("transfer.tasks.record_library_transfer_event", side_effect=RuntimeError("event store unavailable"))
+    def test_worker_start_rolls_back_if_start_event_cannot_be_recorded(self, record_event):
+        with self.assertRaisesMessage(RuntimeError, "event store unavailable"):
+            run_library_transfer.run(str(self.transfer.pk), str(self.transfer.dispatch_token))
+
+        self.transfer.refresh_from_db()
+        self.assertEqual(self.transfer.status, LibraryTransfer.Status.QUEUED)
+        record_event.assert_called_once()
+
     @patch("transfer.services.library_transfer_workflow.create_library_transfer_workflow")
     def test_worker_claims_transfer_only_with_current_dispatch_token(self, workflow):
         current_token = self.transfer.dispatch_token

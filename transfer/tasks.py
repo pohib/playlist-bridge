@@ -3,6 +3,7 @@ import logging
 
 from celery import shared_task
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from .services import SpotifyClient, TransferError, execute_transfer
@@ -36,30 +37,31 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
         return
 
     started_at = timezone.now()
-    claimed = LibraryTransfer.objects.filter(
-        pk=transfer_id,
-        status=LibraryTransfer.Status.QUEUED,
-        dispatch_token=dispatch_token,
-    ).update(
-        status=LibraryTransfer.Status.RUNNING,
-        stage="preparing",
-        stage_detail="Подключаем целевой сервис",
-        progress=3,
-        heartbeat_at=started_at,
-        error="",
-    )
-    if claimed != 1:
-        return
+    with transaction.atomic():
+        claimed = LibraryTransfer.objects.filter(
+            pk=transfer_id,
+            status=LibraryTransfer.Status.QUEUED,
+            dispatch_token=dispatch_token,
+        ).update(
+            status=LibraryTransfer.Status.RUNNING,
+            stage="preparing",
+            stage_detail="Подключаем целевой сервис",
+            progress=3,
+            heartbeat_at=started_at,
+            error="",
+        )
+        if claimed != 1:
+            return
 
-    transfer.status = LibraryTransfer.Status.RUNNING
-    transfer.stage = "preparing"
-    record_library_transfer_event(
-        transfer=transfer,
-        event_type=LibraryTransferEvent.Type.STARTED,
-        from_status=LibraryTransfer.Status.QUEUED,
-        to_status=LibraryTransfer.Status.RUNNING,
-        stage="preparing",
-    )
+        transfer.status = LibraryTransfer.Status.RUNNING
+        transfer.stage = "preparing"
+        record_library_transfer_event(
+            transfer=transfer,
+            event_type=LibraryTransferEvent.Type.STARTED,
+            from_status=LibraryTransfer.Status.QUEUED,
+            to_status=LibraryTransfer.Status.RUNNING,
+            stage="preparing",
+        )
     last_recorded_stage = "preparing"
 
     def update_progress(stage, progress, detail=""):
