@@ -6,13 +6,13 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .library_transfer_events import record_library_transfer_event
 from ..models import (
     LibraryPlaylist,
     LibraryTransfer,
     LibraryTransferEvent,
     LibraryTransferOperation,
 )
+
 
 
 def _has_reusable_initial_publish_result(transfer, operation):
