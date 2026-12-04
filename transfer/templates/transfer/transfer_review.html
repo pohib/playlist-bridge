@@ -192,6 +192,8 @@
     const stageCopy = document.getElementById("transfer-stage-copy");
     if (stageCopy) { text(stageCopy.querySelector("strong"), data.status === "failed" ? "Перенос остановлен с ошибкой" : stageNames[data.stage] || names[data.status]); text(stageCopy.querySelector("span"), data.error || data.stage_detail || "Статус обновляется автоматически."); }
     if (data.status === "failed") {
+      listPanel.querySelector(".transfer-running-empty")?.remove();
+      document.getElementById("transfer-items-list")?.remove();
       let failed = listPanel.querySelector(".transfer-failed-panel");
       if (!failed) { failed = el("div", "transfer-failed-panel"); listPanel.prepend(failed); }
       failed.replaceChildren(el("strong", "", "Что произошло?"), el("p", "", data.error || "Не удалось завершить перенос."));
