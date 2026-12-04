@@ -1,6 +1,7 @@
 """Durable dispatch for library transfers persisted in PostgreSQL."""
 
 import logging
+import uuid
 from datetime import timedelta
 
 from django.db.models import F, Q
@@ -19,6 +20,7 @@ def dispatch_library_transfer(transfer_id, *, retry_after_seconds=120):
         raise ValueError("retry_after_seconds must be greater than zero")
     now = timezone.now()
     retry_before = now - timedelta(seconds=retry_after_seconds)
+    dispatch_token = uuid.uuid4()
     claimed = LibraryTransfer.objects.filter(
         pk=transfer_id,
         status=LibraryTransfer.Status.QUEUED,
@@ -28,11 +30,12 @@ def dispatch_library_transfer(transfer_id, *, retry_after_seconds=120):
     ).update(
         dispatch_attempted_at=now,
         dispatch_attempts=F("dispatch_attempts") + 1,
+        dispatch_token=dispatch_token,
     )
     if claimed != 1:
         return False
     try:
-        run_library_transfer.delay(str(transfer_id))
+        run_library_transfer.delay(str(transfer_id), str(dispatch_token))
     except Exception:
         logger.exception("Could not dispatch library transfer id=%s", transfer_id)
         updated = LibraryTransfer.objects.filter(

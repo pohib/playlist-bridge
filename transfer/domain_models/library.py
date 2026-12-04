@@ -112,6 +112,7 @@ class LibraryTransfer(models.Model):
     heartbeat_at = models.DateTimeField(null=True, blank=True)
     dispatch_attempted_at = models.DateTimeField(null=True, blank=True)
     dispatch_attempts = models.PositiveIntegerField(default=0)
+    dispatch_token = models.UUIDField(null=True, blank=True, editable=False)
     total = models.PositiveIntegerField(default=0)
     matched = models.PositiveIntegerField(default=0)
     skipped = models.PositiveIntegerField(default=0)

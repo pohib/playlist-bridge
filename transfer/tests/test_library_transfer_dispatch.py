@@ -32,8 +32,9 @@ class LibraryTransferDispatchTests(TestCase):
         self.assertEqual(transfer.status, LibraryTransfer.Status.QUEUED)
         self.assertEqual(transfer.dispatch_attempts, 1)
         self.assertIsNotNone(transfer.dispatch_attempted_at)
+        self.assertIsNotNone(transfer.dispatch_token)
         self.assertEqual(transfer.stage_detail, "Задача отправлена; ожидает подтверждения worker")
-        enqueue.assert_called_once_with(str(transfer.pk))
+        enqueue.assert_called_once_with(str(transfer.pk), str(transfer.dispatch_token))
 
     @patch("transfer.tasks.run_library_transfer.delay", side_effect=RuntimeError("Redis unavailable"))
     def test_broker_failure_keeps_transfer_queued_for_automatic_retry(self, enqueue):
@@ -43,9 +44,10 @@ class LibraryTransferDispatchTests(TestCase):
         self.assertEqual(transfer.status, LibraryTransfer.Status.QUEUED)
         self.assertEqual(transfer.dispatch_attempts, 1)
         self.assertIsNotNone(transfer.dispatch_attempted_at)
+        self.assertIsNotNone(transfer.dispatch_token)
         self.assertIn("автоматический повтор", transfer.stage_detail)
         self.assertTrue(transfer.events.filter(event_type=LibraryTransferEvent.Type.DISPATCH_FAILED).exists())
-        enqueue.assert_called_once_with(str(transfer.pk))
+        enqueue.assert_called_once_with(str(transfer.pk), str(transfer.dispatch_token))
 
     @patch("transfer.tasks.run_library_transfer.delay")
     def test_dispatcher_retries_only_expired_dispatch_leases(self, enqueue):
@@ -58,10 +60,11 @@ class LibraryTransferDispatchTests(TestCase):
         recent.refresh_from_db()
         fresh.refresh_from_db()
         self.assertEqual(retryable.dispatch_attempts, 2)
+        self.assertNotEqual(retryable.dispatch_token, None)
         self.assertEqual(recent.dispatch_attempts, 1)
         self.assertEqual(fresh.dispatch_attempts, 1)
-        enqueue.assert_any_call(str(retryable.pk))
-        enqueue.assert_any_call(str(fresh.pk))
+        enqueue.assert_any_call(str(retryable.pk), str(retryable.dispatch_token))
+        enqueue.assert_any_call(str(fresh.pk), str(fresh.dispatch_token))
         self.assertEqual(enqueue.call_count, 2)
 
     @patch("transfer.tasks.run_library_transfer.delay")

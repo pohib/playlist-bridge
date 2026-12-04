@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 @shared_task(bind=True, max_retries=0)
-def run_library_transfer(self, transfer_id):
+def run_library_transfer(self, transfer_id, dispatch_token=None):
     """Run a library-to-provider transfer outside the request/response cycle."""
     from .library_support import _safe_candidate_url
     from .services.library_transfer_workflow import create_library_transfer_workflow
@@ -31,10 +31,15 @@ def run_library_transfer(self, transfer_id):
         logger.warning("Library transfer %s does not exist", transfer_id)
         return
 
+    if not dispatch_token:
+        logger.warning("Library transfer %s received without a dispatch token", transfer_id)
+        return
+
     started_at = timezone.now()
     claimed = LibraryTransfer.objects.filter(
         pk=transfer_id,
         status=LibraryTransfer.Status.QUEUED,
+        dispatch_token=dispatch_token,
     ).update(
         status=LibraryTransfer.Status.RUNNING,
         stage="preparing",
