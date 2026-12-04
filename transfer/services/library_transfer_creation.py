@@ -138,11 +138,17 @@ def create_library_transfer(
         if progress_callback:
             progress_callback(stage, progress, detail)
 
-    def matching_progress(done, total, track):
+    def matching_progress(done, total, track, outcome):
+        if review is not None:
+            from .library_transfer_persistence import record_library_transfer_match_result
+
+            record_library_transfer_match_result(
+                review=review, track=track, outcome=outcome,
+                dispatch_token=dispatch_token,
+            )
         progress = 10 + round(done * 65 / max(total, 1))
         report(
-            "matching",
-            progress,
+            "matching", progress,
             f"Проверено {done} из {total}: {track.artist} — {track.title}",
         )
 

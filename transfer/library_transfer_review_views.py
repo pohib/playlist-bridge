@@ -101,6 +101,8 @@ def transfer_status_api(request, transfer_id):
     }
     matched = counts.get("matched", transfer.matched)
     pending = counts.get("pending", 0)
+    matching = counts.get("matching", 0)
+    found = counts.get("found", 0)
     skipped = counts.get("skipped", transfer.skipped)
     processed = matched + skipped
     progress = (
@@ -110,7 +112,10 @@ def transfer_status_api(request, transfer_id):
     )
     items = []
     first_pending_id = None
-    if transfer.status in (LibraryTransfer.Status.REVIEW, LibraryTransfer.Status.COMPLETED):
+    if transfer.status in (
+        LibraryTransfer.Status.RUNNING, LibraryTransfer.Status.FAILED,
+        LibraryTransfer.Status.REVIEW, LibraryTransfer.Status.COMPLETED,
+    ):
         items = [
             {
                 "id": str(item.pk),
@@ -132,10 +137,10 @@ def transfer_status_api(request, transfer_id):
             }
             for item in transfer.items.select_related("source_track").order_by("position")
         ]
-        first_pending_id = next(
-            (item["id"] for item in items if item["status"] == "pending"),
-            None,
-        )
+        if transfer.status in (LibraryTransfer.Status.REVIEW, LibraryTransfer.Status.COMPLETED):
+            first_pending_id = next(
+                (item["id"] for item in items if item["status"] == "pending"), None,
+            )
     return JsonResponse({
         "status": transfer.status,
         "status_label": transfer.get_status_display(),
@@ -145,6 +150,8 @@ def transfer_status_api(request, transfer_id):
         "total": transfer.total,
         "matched": matched,
         "pending": pending,
+        "matching": matching,
+        "found": found,
         "skipped": skipped,
         "processed": processed,
         "error": transfer.error,

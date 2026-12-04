@@ -98,6 +98,14 @@ def run_library_transfer(self, transfer_id, dispatch_token=None):
             )
 
     try:
+        from .services.library_transfer_persistence import initialize_library_transfer_items
+
+        source_tracks = list(transfer.source_playlist.tracks.all())
+        initialize_library_transfer_items(
+            review=transfer,
+            tracks=source_tracks,
+            dispatch_token=dispatch_token,
+        )
         update_progress("preparing", 5, "Подключаем целевой сервис")
         create_library_transfer_workflow(
             playlist=transfer.source_playlist,

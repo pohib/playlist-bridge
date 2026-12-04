@@ -205,6 +205,8 @@ class LibraryTransferEvent(models.Model):
 
 class LibraryTransferItem(models.Model):
     class Status(models.TextChoices):
+        MATCHING = "matching", "Ищем совпадение"
+        FOUND = "found", "Совпадение найдено"
         PENDING = "pending", "Требует сопоставления"
         MATCHED = "matched", "Добавлен"
         SKIPPED = "skipped", "Пропущен"
