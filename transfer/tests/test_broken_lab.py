@@ -9,7 +9,6 @@ from django.test import TestCase, override_settings
 
 from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
 
-
 VULNERABLE_MIDDLEWARE = tuple(
     item
     for item in settings.MIDDLEWARE
