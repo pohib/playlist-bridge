@@ -56,18 +56,19 @@ def initialize_library_transfer_items(*, review, tracks, dispatch_token=None):
 @transaction.atomic
 def record_library_transfer_match_result(*, review, track, outcome, dispatch_token=None):
     """Persist one provider search result while the worker lease is valid."""
-    locked = LibraryTransfer.objects.select_for_update().filter(
-        pk=review.pk, status=LibraryTransfer.Status.RUNNING,
-    ).first()
-    if locked is None or (
-        dispatch_token is not None and str(locked.dispatch_token) != str(dispatch_token)
-    ):
+    locked = LibraryTransfer.objects.select_for_update().filter(pk=review.pk).first()
+    if locked is None or locked.status != LibraryTransfer.Status.RUNNING:
         raise TransferError("Попытка переноса больше не активна; результат поиска отброшен.")
-    item = LibraryTransferItem.objects.select_for_update().filter(
-        transfer=locked, source_track=track,
-    ).first()
-    if item is None:
-        raise TransferError("Не найдена запись композиции текущего переноса.")
+    if dispatch_token is not None and str(locked.dispatch_token) != str(dispatch_token):
+        raise TransferError("Попытка переноса устарела; результат поиска отброшен.")
+    item, _created = LibraryTransferItem.objects.select_for_update().get_or_create(
+        transfer=locked,
+        source_track=track,
+        defaults={
+            "position": track.position,
+            "status": LibraryTransferItem.Status.MATCHING,
+        },
+    )
     item.status = (
         LibraryTransferItem.Status.FOUND
         if outcome.get("matched") else LibraryTransferItem.Status.PENDING

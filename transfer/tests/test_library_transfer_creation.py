@@ -176,7 +176,7 @@ class LibraryTransferCreationServiceTests(TestCase):
         self.assertEqual(operation.status, LibraryTransferOperation.Status.UNCERTAIN)
         client.create_playlist.assert_called_once()
         client.add_items.assert_called_once()
-        self.assertEqual(review.items.count(), 0)
+        self.assertEqual(list(review.items.values_list("status", flat=True)), [LibraryTransferItem.Status.FOUND])
 
     def test_successful_initial_publish_is_journaled(self):
         client = Mock()

@@ -458,7 +458,7 @@ class TransferStatusPresentationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["progress_percent"], 46)
         self.assertNotContains(response, 'http-equiv="refresh"')
-        self.assertContains(response, "fetch(endpoint")
+        self.assertContains(response, "fetch(url.toString()")
         self.assertContains(response, "data-status-url")
         self.assertContains(response, "Поиск совпадений")
         self.assertContains(response, "Проверено 2 из 3 треков")
@@ -490,7 +490,8 @@ class TransferStatusPresentationTests(TestCase):
         self.assertEqual(payload["stage_detail"], "Добавлено 2 из 3 треков")
         self.assertEqual(payload["progress"], 72)
         self.assertTrue(payload["is_active"])
-        self.assertEqual(payload["items"], [])
+        self.assertEqual(len(payload["items"]), 3)
+        self.assertEqual([item["status"] for item in payload["items"]], ["matched", "pending", "skipped"])
 
     def test_transfer_history_exposes_live_status_endpoint(self):
         self.transfer.status = LibraryTransfer.Status.RUNNING

@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import timedelta
 from unittest.mock import patch
@@ -64,7 +65,7 @@ class LibraryTransferLiveStatusApiTests(TestCase):
         ):
             response = transfer_status_api(request, self.transfer.pk)
 
-        payload = response.json()
+        payload = json.loads(response.content)
         self.assertEqual(payload["status"], LibraryTransfer.Status.RUNNING)
         self.assertEqual(payload["matching"], 1)
         self.assertEqual(payload["found"], 1)
@@ -82,7 +83,7 @@ class LibraryTransferLiveStatusApiTests(TestCase):
             "transfer.library_transfer_review_views._profile",
             return_value=self.profile,
         ):
-            initial = transfer_status_api(request, self.transfer.pk).json()
+            initial = json.loads(transfer_status_api(request, self.transfer.pk).content)
 
         cursor = initial["items_cursor"]
         self.assertTrue(cursor)
@@ -100,7 +101,7 @@ class LibraryTransferLiveStatusApiTests(TestCase):
             "transfer.library_transfer_review_views._profile",
             return_value=self.profile,
         ):
-            delta = transfer_status_api(delta_request, self.transfer.pk).json()
+            delta = json.loads(transfer_status_api(delta_request, self.transfer.pk).content)
 
         self.assertEqual([item["id"] for item in delta["items"]], [
             str(self.transfer.items.get(source_track=self.tracks[1]).pk),
