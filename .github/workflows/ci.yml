@@ -257,6 +257,73 @@ jobs:
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
 
+  broken-lab-dast:
+    if: github.event_name != 'schedule' && (github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [tests, container]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Validate vulnerable LAB DAST helpers
+        run: |
+          bash -n scripts/security/broken_lab_dast_check.sh
+          python -m py_compile scripts/security/broken_lab_dast_bootstrap.py tools/generate_nltk_cve_payload.py
+      - name: Prepare isolated vulnerable DAST environment
+        run: |
+          mkdir -p "$RUNNER_TEMP/broken-lab-reports"
+          DAST_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$DAST_PASSWORD"
+          echo "DAST_PASSWORD=$DAST_PASSWORD" >> "$GITHUB_ENV"
+          cat > .env <<'EOF'
+          DJANGO_SECRET_KEY=ci-only-secret
+          DJANGO_DEBUG=false
+          DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost
+          DJANGO_CSRF_TRUSTED_ORIGINS=http://127.0.0.1:8001
+          TOKEN_ENCRYPTION_KEY=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+          POSTGRES_PASSWORD=ci-db-password
+          SESSION_COOKIE_SECURE=false
+          CSRF_COOKIE_SECURE=false
+          LAB_BIND_ADDRESS=127.0.0.1
+          EOF
+      - name: Start isolated vulnerable overlay
+        run: |
+          if ! docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build web proxy db redis; then
+            docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+            docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
+            exit 1
+          fi
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8001/healthz/ >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
+          exit 1
+      - name: Seed synthetic users and objects
+        run: |
+          docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T \
+            -e DAST_PASSWORD="$DAST_PASSWORD" web \
+            python scripts/security/broken_lab_dast_bootstrap.py
+      - name: Verify vulnerable LAB behavior over HTTP
+        run: |
+          bash scripts/security/broken_lab_dast_check.sh \
+            http://127.0.0.1:8001 "$DAST_PASSWORD" "$RUNNER_TEMP/broken-lab-reports"
+      - name: Upload vulnerable LAB DAST evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: broken-lab-dast-evidence
+          path: ${{ runner.temp }}/broken-lab-reports/broken-lab-dast.txt
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Show vulnerable stack logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
+      - name: Stop vulnerable stack
+        if: always()
+        run: docker compose -f compose.yaml -f compose.vulnerable.yaml down -v
+
   dast:
     runs-on: ubuntu-latest
     timeout-minutes: 30
