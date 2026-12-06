@@ -265,3 +265,22 @@
 }
 .profile-recent-list { border: 0 !important; border-radius: 0 !important; }
 .profile-recent-item { border-inline: 0 !important; border-radius: 0 !important; }
+
+
+/* The recent-playlists section should sit directly on the profile canvas. */
+.profile-recent-panel {
+  padding: 8px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.profile-recent-panel .profile-recent-list,
+.profile-recent-panel .profile-recent-item {
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
