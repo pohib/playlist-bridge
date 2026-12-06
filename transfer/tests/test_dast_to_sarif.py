@@ -7,16 +7,16 @@ import pytest
 from scripts.security.dast_to_sarif import build_sarif
 
 
-def _lab_finding(lab_id, endpoint, body, status=200):
+def _lab_finding(lab_id, endpoint, body, status=200, method="GET", role="lab_dast_reader"):
     return {
         "lab_id": lab_id,
         "confirmed": True,
         "verification": "live-http",
         "endpoint": endpoint,
         "request": {
-            "method": "GET",
+            "method": method,
             "description": "authenticated controlled probe",
-            "role": "lab_dast_reader",
+            "role": role,
         },
         "response": {"status": status, "body_excerpt": body},
         "proof": "The live HTTP response contains the expected exploitation evidence.",
@@ -30,20 +30,43 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
         "target": "http://127.0.0.1:8001",
         "findings": [
             _lab_finding(
-                "01",
-                "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/",
-                "Django tried these URL patterns config.vulnerable_urls",
-                status=404,
+                "01", "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/",
+                "Django tried these URL patterns config.vulnerable_urls", status=404,
+                method="GET", role="anonymous",
             ),
             _lab_finding(
-                "04",
-                "http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/",
+                "03", "http://127.0.0.1:8001/_lab/csrf/change-state/",
+                "LAB-CSRF-DYNAMIC-MARKER", method="POST",
+            ),
+            _lab_finding(
+                "04", "http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/",
                 "LAB DAST owner private track",
             ),
             _lab_finding(
-                "06",
-                "http://127.0.0.1:8001/_lab/cve/nltk-model/",
-                "NLTK-CVE-78683-OK",
+                "05", "http://127.0.0.1:8001/_lab/rce/evaluate/",
+                "LAB-RCE-DYNAMIC-MARKER", method="POST",
+            ),
+            _lab_finding(
+                "06", "http://127.0.0.1:8001/_lab/cve/nltk-model/",
+                "NLTK-CVE-78683-OK", method="POST multipart",
+            ),
+            _lab_finding(
+                "08", "http://127.0.0.1:8001/_lab/sqli/playlists/",
+                "LAB DAST owner private playlist; LAB DAST reader private playlist",
+            ),
+            _lab_finding(
+                "09", "http://127.0.0.1:8001/_lab/upload/mime/",
+                '"accepted": true "content_starts_with_mz": true "execution_performed": false',
+                method="POST multipart",
+            ),
+            _lab_finding(
+                "10", "http://127.0.0.1:8001/_lab/redirect/",
+                "Location: https://redirect-target.invalid/lab-proof", status=302,
+                method="GET", role="anonymous",
+            ),
+            _lab_finding(
+                "11", "http://127.0.0.1:8001/_lab/admin/",
+                '"is_staff": false lab_dast_staff',
             ),
         ],
     }), encoding="utf-8")
@@ -52,7 +75,9 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
     run = sarif["runs"][0]
     assert sarif["version"] == "2.1.0"
     assert {item["ruleId"] for item in run["results"]} == {
-        "BROKEN-LAB-01", "BROKEN-LAB-04", "BROKEN-LAB-06",
+        "BROKEN-LAB-01", "BROKEN-LAB-03", "BROKEN-LAB-04",
+        "BROKEN-LAB-05", "BROKEN-LAB-06", "BROKEN-LAB-08",
+        "BROKEN-LAB-09", "BROKEN-LAB-10", "BROKEN-LAB-11",
     }
     first = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-01")
     assert first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
