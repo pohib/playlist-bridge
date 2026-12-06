@@ -1,5 +1,7 @@
 """Provider search workflow for pending manual transfer-review items."""
 
+from django.db import transaction
+
 from ..models import LibraryPlaylist, LibraryTransfer, LibraryTransferItem
 from .common import TransferError
 from .library_transfer_search import (
@@ -26,8 +28,6 @@ def search_pending_transfer_item(
 
     # Lock and validate before making the external request, but do not hold a
     # database transaction open while waiting for the provider.
-    from django.db import transaction
-
     with transaction.atomic():
         try:
             review = LibraryTransfer.objects.select_for_update().get(
