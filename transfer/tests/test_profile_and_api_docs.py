@@ -98,6 +98,7 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
             "transfer/styles/main-library.css",
             "transfer/styles/main-theme.css",
             "transfer/styles/main-player.css",
+            "transfer/styles/main-player-responsive.css",
             "transfer/styles/main-integrations.css",
             "transfer/styles/main-transfers.css",
         )
