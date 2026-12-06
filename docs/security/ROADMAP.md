@@ -35,6 +35,7 @@ Every LAB has a standalone guide under `docs/security/labs/` with reconnaissance
 - [x] Isolated vulnerable Compose overlay and synthetic test identities.
 - [x] Eleven standalone LAB guides with Blackbox-to-Whitebox workflow and remediation guidance.
 - [x] Kali local reproduction instructions that use a dedicated `.env.broken-lab` and host-only networking.
+- [x] CI Compose validation now explicitly checks the `.env.broken-lab` selection path; the Kali dotenv example sets `APP_ENV_FILE=.env.broken-lab`.
 - [x] Live HTTP evidence for nine LABs, kept separate from LAB-02 static checks and LAB-07 component evidence.
 - [x] SARIF conversion validates structured proof, route, method, role and response evidence; text-only PASS output cannot create an alert.
 - [x] CI uploads OWASP ZAP and vulnerable-LAB results as separate SARIF categories.
@@ -45,9 +46,9 @@ Every LAB has a standalone guide under `docs/security/labs/` with reconnaissance
 
 ### 1. Complete LAB-07 network-level validation
 
-- [ ] Build a loopback-only HTTP proxy and local TLS origin harness with synthetic credentials and a generated test certificate.
-- [ ] Verify on the vulnerable Requests version whether the HTTPS origin actually receives the proxy-auth header; capture the receiver-side evidence and packet/log boundaries.
-- [ ] Run the same harness against the patched Requests version and require the header to be absent from the origin request.
+- [x] Build `scripts/security/lab07_proxy_auth_harness.py`: loopback-only HTTP CONNECT proxy + local TLS origin, synthetic credentials, generated certificate, and a hard allow-list for the local destination host/port.
+- [ ] CI now runs the harness against Requests 2.30.0 and 2.31.0; verify the vulnerable origin receives the header and the patched origin does not before treating the network-level component behavior as confirmed.
+- [ ] Retain sanitized receiver-side JSON output and exact dependency versions as CI evidence.
 - [ ] Keep all traffic on loopback; do not use a public proxy, real credentials or an external redirect target.
 - [ ] Separately verify whether a supported deployment actually configures `HTTPS_PROXY`/`ALL_PROXY` with URL userinfo and whether an upstream redirect can be attacker-controlled. Do not mark the application exploitable unless all required conditions are demonstrated.
 - [ ] If the app-level chain remains unproven, retain LAB-07 as a dependency/component finding and do not emit a live-HTTP SARIF alert.
@@ -62,6 +63,7 @@ Every LAB has a standalone guide under `docs/security/labs/` with reconnaissance
 ### 3. Strengthen reproducibility and remediation verification
 
 - [ ] Run each LAB guide from a clean Kali VM against the isolated host-only Compose stack and retain sanitized evidence.
+- [ ] Run the new LAB-07 loopback harness locally from Kali and compare its receiver-side output with CI.
 - [ ] Add a remediation verification profile for each LAB, without removing the intentionally vulnerable profile.
 - [ ] Keep the vulnerable and remediated dependency/configuration results side by side.
 - [ ] Ensure every remediation retest checks both the negative security case and the legitimate application workflow.
