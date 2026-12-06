@@ -1,8 +1,8 @@
 {% extends "transfer/admin_console/base.html" %}
 {% block title %}Очередь и переносы{% endblock %}{% block page_heading %}Очередь и переносы{% endblock %}
 {% block content %}
-<div class="admin-page-intro"><div><span class="admin-overline">CELERY / ЗАДАЧИ ПЕРЕНОСА</span><h1>Очередь задач</h1><p>Мониторинг отправки задач, активности обработчиков и статусов. Повторный запуск задач с внешними побочными эффектами недоступен без предварительной сверки результата.</p></div></div>
-<div class="admin-stats-grid">
+<div class="admin-page-intro"><div><span class="admin-overline">CELERY / ЗАДАЧИ ПЕРЕНОСА ПО ССЫЛКЕ</span><h1>Очередь задач</h1><p>Задачи импорта по ссылке: отправка в Celery, активность обработчиков и статусы. Переносы музыкальной библиотеки учитываются отдельно ниже, чтобы не смешивать разные типы операций.</p></div></div>
+<div class="admin-stat-grid admin-job-summary">
   <article class="admin-stat"><span>В очереди</span><strong>{{ job_summary.queued }}</strong></article>
   <article class="admin-stat"><span>Выполняются</span><strong>{{ job_summary.running }}</strong></article>
   <article class="admin-stat"><span>Завершены</span><strong>{{ job_summary.succeeded }}</strong></article>
@@ -18,7 +18,7 @@
 {% if can_view_library_transfers %}
 <section class="admin-library-transfer-section">
   <div class="admin-page-intro">
-    <div><span class="admin-overline">LIBRARY TRANSFERS / CELERY</span><h2>Переносы музыкальной библиотеки</h2><p>Фоновые переносы между сервисами, их этапы, длительность и зависшие задачи. Содержимое токенов и секреты интеграций не отображаются.</p></div>
+    <div><span class="admin-overline">LIBRARY TRANSFERS / CELERY</span><h2>Переносы музыкальной библиотеки</h2><p>Отдельный реестр переносов музыкальной библиотеки между сервисами. Здесь учитываются их собственные статусы, этапы, длительность и зависшие операции; счётчики не входят в очередь задач импорта по ссылке.</p></div>
   </div>
   <div class="admin-stat-grid admin-library-transfer-summary">
     <article class="admin-stat"><span>В очереди</span><strong>{{ library_transfer_summary.queued }}</strong></article>

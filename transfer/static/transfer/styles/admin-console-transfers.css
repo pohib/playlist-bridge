@@ -250,3 +250,16 @@
 .admin-transfer-operation.is-succeeded {
   border-color: rgba(115,230,177,.28);
 }
+
+
+/* The URL-import queue is a separate model from library transfers. Keep its counters in a stable ordered grid. */
+.admin-job-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+}
+@media (max-width: 1050px) {
+  .admin-job-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

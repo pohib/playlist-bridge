@@ -349,7 +349,22 @@ class AdminConsoleDetailTests(TestCase):
             source_url="https://vk.com/music/playlist/success",
             status=TransferJob.Status.SUCCEEDED,
         )
+        LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="completed-playlist",
+            status=LibraryTransfer.Status.COMPLETED,
+        )
+        LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.FAILED,
+        )
         self.grant("view_transferjob", TransferJob)
+        self.grant("view_libraryprofile", LibraryProfile)
         self.client.force_login(self.staff)
 
         response = self.client.get(reverse("admin_console_jobs"))
@@ -364,6 +379,11 @@ class AdminConsoleDetailTests(TestCase):
             "awaiting_dispatch": 1,
             "failed_24h": 1,
         })
+        self.assertEqual(response.context["library_transfer_summary"]["completed"], 1)
+        self.assertEqual(response.context["library_transfer_summary"]["failed"], 1)
+        self.assertContains(response, "ЗАДАЧИ ПЕРЕНОСА ПО ССЫЛКЕ")
+        self.assertContains(response, "не входят в очередь задач импорта по ссылке")
+        self.assertContains(response, 'class="admin-stat-grid admin-job-summary"')
         self.assertContains(response, "Без heartbeat 5+ мин")
         self.assertContains(response, "Ожидают отправки")
 
