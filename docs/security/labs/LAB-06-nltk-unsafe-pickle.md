@@ -17,7 +17,7 @@
 
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab06
-    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab06/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab06/recon
     whatweb -a 1 "$BASE/" | tee evidence/lab06/whatweb.txt
 
 В браузере Kali через Burp Proxy пройти доступные функции библиотеки, импорта и загрузки. В HTTP history обнаружить фактический multipart запрос, записать URL, метод, имя multipart field, расширение, MIME, размер, роль и ответ. Если upload UI не найден, проверить HTML/JS, OpenAPI и ограниченный ffuf discovery на локальном BASE. Не начинать с заранее подставленного URL.
