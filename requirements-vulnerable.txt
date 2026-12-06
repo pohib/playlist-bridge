@@ -1,7 +1,10 @@
 # Installed only by the broken Compose overlay and the isolated broken-branch CI test job.
 # NLTK <= 3.9.4: CVE-2026-78683 (unsafe pickle deserialization in TransitionParser).
 nltk==3.9.4
-# TransitionParser imports NumPy when its parser module is loaded.
-numpy>=1.26.4,<3.0
+# NLTK core runtime dependencies are installed explicitly because this file is installed with --no-deps.
+click>=8.0,<9
+joblib>=1.2,<2
+regex>=2021.8.3
+tqdm>=4.64
 # Requests < 2.31.0: CVE-2023-32681 (Proxy-Authorization leakage on HTTPS redirects).
 requests==2.30.0

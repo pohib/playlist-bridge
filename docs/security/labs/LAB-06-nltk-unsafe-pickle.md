@@ -9,7 +9,7 @@
 
 ## 2. Подготовка
 
-Использовать vulnerable overlay, тестовую учётную запись, loopback-only адрес и отдельную лабораторную БД. В изолированном наборе зависимостей должны присутствовать NLTK 3.9.4 и NumPy (модуль `nltk.parse.transitionparser` импортирует NumPy); это условие воспроизведения upstream-кода, а не самостоятельная уязвимость. Проверить отсутствие публичного ingress. Записать commit SHA и фактический image ID.
+Использовать vulnerable overlay, тестовую учётную запись, loopback-only адрес и отдельную лабораторную БД. В изолированном наборе зависимостей должны присутствовать NLTK 3.9.4 и его обязательные runtime-зависимости (`click`, `joblib`, `regex`, `tqdm`). В vulnerable Dockerfile они перечисляются явно, поскольку установка выполняется с `--no-deps`; отсутствие этих библиотек может прервать импорт NLTK до вызова уязвимого метода. Проверить отсутствие публичного ingress. Записать commit SHA и фактический image ID.
 
 ## 3. Blackbox — разведка импорта моделей из Kali
 
@@ -44,7 +44,7 @@
 
 ## 5. Whitebox — первопричина
 
-1. Проверить `requirements-vulnerable.txt`, наличие NumPy и фактическую версию NLTK в контейнере.
+1. Проверить `requirements-vulnerable.txt`, обязательные runtime-зависимости NLTK и фактическую версию пакета в контейнере.
 2. Проследить `/_lab/cve/nltk-model/` до `insecure_nltk_model_import`.
 3. Подтвердить путь `insecure_nltk_model_import` → `TransitionParser.parse([], model_path)` → `pickle_load(f)` с параметром `restricted=False` по исходнику NLTK 3.9.4.
 4. Сопоставить вызов с официальным advisory NLTK [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2) / CVE-2026-78683.
