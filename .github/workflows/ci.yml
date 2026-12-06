@@ -56,6 +56,12 @@ jobs:
       - name: Install isolated vulnerable lab dependencies
         if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken'
         run: pip install -r requirements-vulnerable.txt
+      - name: Verify Requests proxy authorization behavior on loopback
+        if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken'
+        run: |
+          python scripts/security/lab07_proxy_auth_harness.py --expect leak
+          python -m pip install --target "$RUNNER_TEMP/requests-fixed" "requests==2.31.0"
+          PYTHONPATH="$RUNNER_TEMP/requests-fixed" python scripts/security/lab07_proxy_auth_harness.py --expect blocked
       - name: Lint
         run: ruff check .
       - name: CSS lint
