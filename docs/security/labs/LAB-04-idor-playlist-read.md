@@ -11,7 +11,7 @@
 
 **Общая настройка стенда и cookie jars:** [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1–4.
 
-Используй `lab_dast_owner` и `lab_dast_reader`, созданные скриптом из KALI-QUICKSTART. Bootstrap создаёт приватные synthetic playlists и track markers с известными UUID; пароль общий временный и вводится только в Kali. Для произвольных аккаунтов создай два профиля/объекта через приложение и возьми UUID из фактических HTTP-ответов. Не смешивай cookie jars.
+Используйте `lab_dast_owner` и `lab_dast_reader`, созданные скриптом из KALI-QUICKSTART. Bootstrap создаёт приватные synthetic playlists и track markers с известными UUID; пароль общий временный и вводится только в Kali. Для произвольных аккаунтов создайте два профиля/объекта через приложение и возьми UUID из фактических HTTP-ответов. Не смешивайте cookie jars.
 
 ## 3. Blackbox — разведка объектных операций из Kali
 
@@ -127,7 +127,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 ## Приложение A. Разбор команд IDOR-проверки
 
-Nmap -n отключает DNS, -Pn пропускает host discovery, -sT выполняет TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 делает щадящий fingerprint; curl -sS -i показывает статус, заголовки и тело. Найди запрос чтения плейлиста через интерфейс/Burp и используй две независимые сессии owner и reader. Флаг curl -b прикрепляет cookie jar соответствующего пользователя; не смешивай файлы сессий. Сначала owner должен получить собственный объект, затем reader запрашивает тот же UUID. IDOR подтверждается только если reader получает заранее известные приватные данные; HTTP 200 без проверки тела недостаточно. Контроль — собственный объект reader и несуществующий UUID.
+Nmap -n отключает DNS, -Pn пропускает host discovery, -sT выполняет TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 делает щадящий fingerprint; curl -sS -i показывает статус, заголовки и тело. Найдите запрос чтения плейлиста через интерфейс/Burp и используйте две независимые сессии owner и reader. Флаг curl -b прикрепляет cookie jar соответствующего пользователя; не смешивайте файлы сессий. Сначала owner должен получить собственный объект, затем reader запрашивает тот же UUID. IDOR подтверждается только если reader получает заранее известные приватные данные; HTTP 200 без проверки тела недостаточно. Контроль — собственный объект reader и несуществующий UUID.
 
 
 ### A.1 Команды сравнения субъектов
@@ -136,7 +136,7 @@ Nmap -n отключает DNS, -Pn пропускает host discovery, -sT в�
     curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
     curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
 
--b прикрепляет cookie jar соответствующего пользователя; owner.cookies и reader.cookies должны быть получены в независимых сессиях. Первый UUID — плейлист owner, второй — собственный плейлист reader, оба создаются `scripts/security/broken_lab_dast_bootstrap.py`. Первый запрос — owner control (200), второй — IDOR proof от reader (ошибочно 200 с owner track marker), третий — negative control (reader читает собственный объект, 200). Для других аккаунтов используй UUID из фактического HTTP-ответа. Сначала owner должен получить объект, затем reader запрашивает тот же ID. Сравни JSON body и заранее известный приватный marker, а не только HTTP status. Ретест должен запретить чужой ID и сохранить доступ к собственному объекту.
+-b прикрепляет cookie jar соответствующего пользователя; owner.cookies и reader.cookies должны быть получены в независимых сессиях. Первый UUID — плейлист owner, второй — собственный плейлист reader, оба создаются `scripts/security/broken_lab_dast_bootstrap.py`. Первый запрос — owner control (200), второй — IDOR proof от reader (ошибочно 200 с owner track marker), третий — negative control (reader читает собственный объект, 200). Для других аккаунтов используйте UUID из фактического HTTP-ответа. Сначала owner должен получить объект, затем reader запрашивает тот же ID. Сравните JSON body и заранее известный приватный marker, а не только HTTP status. Ретест должен запретить чужой ID и сохранить доступ к собственному объекту.
 
 
 **Подготовка сессий и synthetic fixtures:** см. [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 2–4.

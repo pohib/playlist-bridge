@@ -173,7 +173,7 @@ Nmap -n отключает DNS, -Pn пропускает host discovery, -sT д�
 
     curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
 
--b прикрепляет cookie jar тестового пользователя; -X POST задаёт метод; -i показывает заголовки и тело; -sS скрывает progress meter и сохраняет ошибки. Текущий endpoint подготавливает redirected request в памяти и не открывает сетевое соединение. Поэтому proxy_authorization_forwarded подтверждает только наличие заголовка в объекте запроса. Для утверждения о сетевой утечке нужен отдельный loopback receiver, реально получивший запрос с фиктивными credentials; до этого сохраняй статус offline-component.
+-b прикрепляет cookie jar тестового пользователя; -X POST задаёт метод; -i показывает заголовки и тело; -sS скрывает progress meter и сохраняет ошибки. Текущий endpoint подготавливает redirected request в памяти и не открывает сетевое соединение. Поэтому proxy_authorization_forwarded подтверждает только наличие заголовка в объекте запроса. Для утверждения о сетевой утечке нужен отдельный loopback receiver, реально получивший запрос с фиктивными credentials; до этого сохраняйте статус offline-component.
 
 
 ### A.2 Точный offline probe и граница доказательства
