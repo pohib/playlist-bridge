@@ -123,21 +123,41 @@ def insecure_nltk_model_import(request):
 
 
 def _requests_https_redirect_probe():
-    """Return the proxy auth header attached by vulnerable Requests redirect logic.
+    """Simulate an HTTP→HTTPS redirect without opening a network connection.
 
-    Uses fixed dummy credentials and performs no network request.
+    Requests 2.30.0 rebuilds Proxy-Authorization on the redirected HTTPS
+    PreparedRequest. The patched implementation keeps proxy auth out of that
+    request and delegates it to urllib3's proxy manager.
     """
     import requests
 
     session = requests.Session()
-    prepared = session.prepare_request(
-        requests.Request("GET", "https://lab-destination.invalid/collect")
+    initial_request = session.prepare_request(
+        requests.Request("GET", "http://lab-origin.invalid/start")
     )
     proxies = {
+        "http": "http://lab-proxy-user:lab-proxy-pass@127.0.0.1:3128",
         "https": "http://lab-proxy-user:lab-proxy-pass@127.0.0.1:3128",
     }
-    session.rebuild_proxies(prepared, proxies)
-    return prepared.headers.get("Proxy-Authorization")
+
+    redirect = requests.Response()
+    redirect.status_code = 302
+    redirect.headers["Location"] = "https://lab-destination.invalid/collect"
+    redirect.url = initial_request.url
+    redirect.request = initial_request
+    redirect._content = b""
+    redirect._content_consumed = True
+
+    redirected_request = next(
+        session.resolve_redirects(
+            redirect,
+            initial_request,
+            proxies=proxies,
+            yield_requests=True,
+        )
+    )
+    return redirected_request.headers.get("Proxy-Authorization")
+
 
 
 @login_required
