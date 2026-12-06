@@ -30,7 +30,10 @@ def test_broken_lab_transcript_creates_only_confirmed_findings(tmp_path):
     assert first["properties"]["endpoint"] == (
         "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/"
     )
-    assert "CWE-215" in run["tool"]["driver"]["rules"][0]["properties"]["tags"]
+    lab_rule = run["tool"]["driver"]["rules"][0]
+    assert "CWE-215" in lab_rule["properties"]["tags"]
+    assert lab_rule["properties"]["security-severity"] == "8.0"
+    assert lab_rule["shortDescription"]["text"].startswith("LAB-01")
 
 
 def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
@@ -71,6 +74,7 @@ def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
     assert result["ruleId"] == "ZAP-10021"
     assert result["level"] == "warning"
     assert result["properties"]["cwe"] == "CWE-693"
+    assert result["level"] == "warning"
     assert result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
         "docs/security/dast-findings.md"
     )
