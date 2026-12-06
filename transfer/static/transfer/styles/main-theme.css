@@ -1,0 +1,169 @@
+/* Animated ambient gradients and translucent glass surfaces */
+html,body{background-color:#080d17}
+body{
+  background-image:
+    radial-gradient(ellipse at 12% 8%,rgba(48,105,207,.25),transparent 38rem),
+    radial-gradient(ellipse at 88% 22%,rgba(20,166,111,.17),transparent 34rem),
+    radial-gradient(ellipse at 52% 100%,rgba(93,68,185,.14),transparent 42rem),
+    linear-gradient(125deg,#080d17 0%,#101a2b 34%,#0b1722 67%,#080d17 100%)!important;
+  background-size:160% 160%,170% 170%,180% 180%,240% 240%!important;
+  background-position:0% 0%,100% 10%,50% 100%,0% 50%;
+  animation:site-gradient-drift 28s ease-in-out infinite alternate;
+}
+body::after{
+  background:
+    radial-gradient(ellipse at 50% 45%,transparent 24%,rgba(2,5,12,.38) 100%),
+    linear-gradient(115deg,rgba(67,112,190,.035),transparent 42%,rgba(28,184,126,.035))!important;
+  background-size:100% 100%,220% 220%;
+  animation:site-gradient-wash 22s ease-in-out infinite alternate;
+}
+body::before{opacity:.72}
+.ambient{
+  opacity:.23!important;
+  filter:blur(115px)!important;
+  animation:ambient-float 24s ease-in-out infinite alternate;
+}
+.ambient-one{background:linear-gradient(135deg,#397eff,#6d65ec)!important}
+.ambient-two{background:linear-gradient(135deg,#13c98a,#2d8fe8)!important;animation-delay:-11s}
+@keyframes site-gradient-drift{
+  0%{background-position:0% 0%,100% 10%,50% 100%,0% 50%}
+  50%{background-position:35% 25%,65% 45%,70% 65%,55% 45%}
+  100%{background-position:80% 50%,10% 80%,20% 10%,100% 50%}
+}
+@keyframes site-gradient-wash{
+  0%{background-position:50% 50%,0% 50%}
+  100%{background-position:50% 50%,100% 50%}
+}
+@keyframes ambient-float{
+  0%{transform:translate3d(-2%,0,0) scale(.94)}
+  100%{transform:translate3d(4%,7%,0) scale(1.12)}
+}
+
+/* Unified glass surfaces and interaction states
+   Keep overflow visible on outer cards so focus rings and hover shadows are never clipped. */
+.site-header{
+  position:relative;
+  z-index:5;
+  min-width:0;
+  border:1px solid var(--glass-border);
+  border-radius:0 0 20px 20px;
+  padding:0 18px;
+  background:linear-gradient(110deg,rgba(25,39,61,.72),rgba(10,18,31,.62));
+  box-shadow:0 12px 34px rgba(0,0,0,.13),inset 0 1px 0 rgba(255,255,255,.055);
+  -webkit-backdrop-filter:blur(20px) saturate(140%);
+  backdrop-filter:blur(20px) saturate(140%);
+}
+.content-panel,.panel,.import-card,.library-card-shell,.connection-card,.auth-card,
+.playlist-card,.library-card,.stat-card,.dashboard-card,.profile-card,.transfer-card,
+.transfer-panel,.library-panel,.playlist-panel,.track-list-panel,.connection-row,
+.service-card,.transfer-status,.create-playlist-form,.merge-playlists-form,
+.landing-bottom,.dashboard-tile,.feature-card,.review-item,.profile-stat-card,
+.profile-security-panel,.review-history-row,.candidate-row{
+  border:1px solid var(--glass-border);
+  background:var(--glass-surface);
+  box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(150%);
+  backdrop-filter:blur(22px) saturate(150%);
+}
+.content-panel,.panel,.import-card,.library-card-shell,.connection-card,.auth-card,
+.playlist-card,.library-card,.stat-card,.dashboard-card,.profile-card,.transfer-card,
+.transfer-panel,.library-panel,.playlist-panel,.track-list-panel,.profile-stat-card,
+.profile-security-panel{
+  position:relative;
+  overflow:visible;
+}
+.content-panel,.panel,.transfer-panel,.library-panel,.playlist-panel,.track-list-panel{
+  isolation:isolate;
+}
+.track-table-row,.connection-row,.candidate-row,.library-track-row,.playlist-track-row,
+.review-history-row,.profile-recent-item,.player-search-result{
+  border-color:rgba(174,198,232,.16);
+  background:var(--glass-surface-soft);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.16);
+  -webkit-backdrop-filter:blur(14px) saturate(135%);
+  backdrop-filter:blur(14px) saturate(135%);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+textarea,select{
+  background-color:rgba(6,13,24,.56);
+  border-color:rgba(174,198,232,.19);
+}
+input:focus-visible,textarea:focus-visible,select:focus-visible,
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid rgba(117,235,164,.78);
+  outline-offset:3px;
+  box-shadow:var(--focus-ring);
+}
+.playlist-card,.library-card-shell,.dashboard-tile,.feature-card,.connection-card,
+.import-card,.review-item,.content-panel,.track-table-row,.library-track-row,
+.playlist-track-row,.connection-row,.service-card,.transfer-status{
+  transition:transform .22s cubic-bezier(.2,.7,.2,1),border-color .22s ease,
+    background-color .22s ease,box-shadow .22s ease,filter .22s ease;
+}
+.playlist-card:hover,.library-card-shell:hover,.dashboard-tile:hover,
+.feature-card:hover,.connection-card:hover,.import-card:hover,.review-item:hover,
+.service-card:hover,.transfer-status:hover{
+  border-color:var(--glass-border-hover);
+  box-shadow:var(--glass-shadow-hover);
+}
+.playlist-card:hover,.library-card-shell:hover,.dashboard-tile:hover,
+.feature-card:hover,.connection-card:hover,.import-card:hover{
+  transform:translateY(-3px);
+}
+.content-panel:hover,.panel:hover,.transfer-panel:hover,.library-panel:hover,
+.playlist-panel:hover,.track-list-panel:hover{
+  border-color:rgba(145,193,239,.28);
+  box-shadow:0 24px 66px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.075);
+}
+.library-card:hover{
+  border-color:var(--glass-border-hover);
+  box-shadow:0 14px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.track-table-row:hover,.library-track-row:hover,.playlist-track-row:hover,
+.connection-row:hover{
+  border-color:rgba(132,190,231,.24);
+  background:linear-gradient(90deg,rgba(75,125,184,.14),rgba(39,64,96,.12));
+  box-shadow:inset 3px 0 0 rgba(91,222,151,.58),0 7px 22px rgba(0,0,0,.16);
+}
+button,.primary-button,.secondary-button,.nav-login,.nav-register,.account-chip{
+  box-shadow:0 8px 22px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.global-player,.player-queue-panel{
+  border-color:rgba(187,211,246,.22);
+}
+@media(hover:none){
+  .library-card-play{opacity:1}
+}
+@media(max-width:900px){
+  .site-header{padding-inline:12px}
+}
+@media(max-width:620px){
+  .site-header{border-radius:0 0 16px 16px;padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .playlist-card,.library-card-shell,.dashboard-tile,.feature-card,.connection-card,
+  .import-card,.review-item,.content-panel,.panel,.track-table-row,.library-track-row,
+  .playlist-track-row,.connection-row,.service-card,.transfer-status,body,.ambient,
+  body::after{transition:none!important;animation:none!important}
+}
+
+/* Profile and account layouts on narrow viewports. */
+@media(max-width:620px){
+  .profile-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .profile-stat-card strong{font-size:25px}
+  .profile-section-heading{align-items:flex-start;flex-direction:column}
+  .profile-name-form{grid-template-columns:minmax(0,1fr)}
+  .profile-name-form .secondary-button{width:100%}
+  .profile-security-panel{align-items:flex-start;flex-direction:column;gap:12px}
+  .profile-identity-actions{margin-left:0}
+}
+@media(max-width:380px){
+  .profile-stat-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+/* =========================================================
+   COMPONENTS: HEADER, PLAYER AND QUEUE
+   Canonical responsive rules. Keep component state selectors
+   together so later patches do not fight the cascade.
+   ========================================================= */
+
