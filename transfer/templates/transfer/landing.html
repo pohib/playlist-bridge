@@ -32,7 +32,7 @@
   <div class="feature-grid">
     <article class="feature-card"><span class="feature-number">01</span><div class="feature-icon">⌘</div><h2>Подключите сервисы</h2><p>Авторизуй музыкальные аккаунты и управляй подключениями из одного профиля.</p></article>
     <article class="feature-card"><span class="feature-number">02</span><div class="feature-icon">▤</div><h2>Соберите библиотеку</h2><p>Импортируйте плейлисты и отдельные треки, добавляйте собственные коллекции.</p></article>
-    <article class="feature-card"><span class="feature-number">03</span><div class="feature-icon">⇄</div><h2>Переносите с контролем</h2><p>Сопоставляйте найденные композиции, проверяйте пропуски и сохраняйте отчёты.</p></article>
+    <article class="feature-card"><span class="feature-number">03</span><div class="feature-icon">♫</div><h2>Переносите с контролем</h2><p>Сопоставляйте найденные композиции, проверяйте пропуски и сохраняйте отчёты.</p></article>
   </div>
 </section>
 <section class="landing-bottom"><div><span class="section-kicker">ВАША МУЗЫКА В ОДНОМ ПРОСТРАНСТВЕ</span><h2>Начните собирать свою коллекцию</h2></div>{% if user.is_authenticated %}<a class="primary-button" href="{% url 'dashboard' %}">Перейти в приложение <span></span></a>{% else %}<a class="primary-button" href="{% url 'register' %}">Начать бесплатно <span></span></a>{% endif %}</section>
