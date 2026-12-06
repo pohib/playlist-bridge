@@ -306,7 +306,7 @@ LAB-11 объединяет несколько независимых прове
 
 **Реестр приложений:** E-01 surface map; E-02 role matrix; E-03 обезличенные HTTP request/response; E-04 login-flow и throttle evidence; E-05 audit evidence; E-06 Whitebox trace; E-07 diff исправления; E-08 retest. Для каждого файла указать UTC timestamp, commit SHA, SHA-256, тестового субъекта и что именно артефакт доказывает. Не сохранять пароли, cookies, session IDs, токены и персональные данные.
  
-## 11. Исправление и критерии закрытия
+## 11. Рекомендации по устранению уязвимости и критерии закрытия
 
 - Удалить или закрыть уязвимый лабораторный endpoint в production URLconf; он уже должен оставаться только в vulnerable URLconf.
 - На всех реальных admin endpoints проверять staff и конкретное permission на сервере.

@@ -62,7 +62,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 - Влияние: изменение состояния с полномочиями пользователя в пределах доступных endpoint.
 - Не заявляйте cross-site exploit, если проверен только same-origin запрос.
 
-## 8. Исправление и ретест
+## 8. Рекомендации по устранению уязвимости и ретест
 
 Включить CSRF middleware, убрать необоснованный `csrf_exempt`, использовать `{% csrf_token %}` и `X-CSRFToken` для AJAX, сохранять безопасные cookie attributes и origin validation. Повторить запрос без токена — ожидается 403; с корректным токеном — успешный результат. Повторить cross-site browser test и записать фактическое поведение cookie.
 
