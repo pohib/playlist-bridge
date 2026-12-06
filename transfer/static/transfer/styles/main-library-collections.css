@@ -10,25 +10,7 @@
 
 /* Library cards and track table */
 [hidden]{display:none!important}
-.library-card-shell{position:relative;align-items:center;padding:8px;border:1px solid rgba(170,190,220,.09);border-radius:19px;background:linear-gradient(145deg,rgba(26,36,55,.66),rgba(9,15,26,.72));transition:background .2s,border-color .2s,transform .2s}
-.library-card-shell:hover{transform:translateY(-2px);border-color:rgba(120,226,159,.25);background:linear-gradient(145deg,rgba(31,46,66,.82),rgba(11,18,30,.88))}
-.library-card-shell .library-card{gap:14px;min-width:0;padding:9px 54px 9px 9px;border:0;background:transparent}
-.library-card-shell .library-card:hover{transform:none;box-shadow:none;background:transparent}
-.library-card-shell .library-art{width:76px;height:76px;flex:0 0 76px;border-radius:13px;box-shadow:0 9px 22px rgba(0,0,0,.25)}
-.library-card-info{gap:7px}
-.library-card-info span{font-size:9px;letter-spacing:.12em}
-.library-card-info strong{overflow:hidden;font-size:14px;letter-spacing:-.025em;text-overflow:ellipsis;white-space:nowrap}
-.library-card-info small{font-size:11px}
-.library-card-play{position:absolute;top:50%;left:63px;z-index:3;display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(255,255,255,.4);border-radius:50%;background:rgba(8,15,24,.68);color:#fff;font-size:15px;font-weight:900;box-shadow:0 5px 22px rgba(0,0,0,.38);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;transform:translateY(-50%) scale(.92);cursor:pointer;transition:opacity .18s,transform .18s,background .18s}
-.library-card-play:hover{background:rgba(30,215,96,.82);color:#07150d;transform:translateY(-50%) scale(1.06)}
-.library-card-shell:hover .library-card-play,.library-card-play:focus-visible{opacity:1;transform:translateY(-50%) scale(1)}
-.library-card-delete button{width:34px;height:34px}
-.library-toolbar{flex-wrap:wrap;gap:12px}
-.library-toolbar>div{margin-right:auto}
-.library-toolbar #library-search{width:min(280px,100%);height:42px;min-height:42px;border-radius:12px;background:rgba(5,10,19,.56);font-size:11px}
-.library-card-shell[hidden]{display:none!important}
-body.queue-drawer-open{overflow:hidden}
-@media(max-width:980px){.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
   .merge-playlists-form{grid-template-columns:1fr}
   .merge-playlists-form small{grid-column:auto}
