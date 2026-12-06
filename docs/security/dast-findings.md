@@ -13,7 +13,9 @@ alerts are emitted only when the corresponding synthetic DAST check passes.
 ## Result categories
 
 - `owasp-zap-authenticated`: authenticated DAST against the ordinary protected
-  Compose deployment.
+  Compose deployment. Informational observations are retained in the full JSON/HTML
+  artifacts but excluded from Code Scanning; repeated instances of one ZAP rule are
+  consolidated into one alert with a bounded endpoint/evidence list.
 - `broken-lab-dast`: intentionally vulnerable LAB regression checks against
   the isolated loopback-only overlay.
 
@@ -28,4 +30,7 @@ transcript before triaging or closing an alert.
 GitHub's SARIF `security-severity` field uses normalized priority bands
 (critical 9.5, high 8.0, medium 5.5, low 2.5) so the findings are treated as
 security alerts and can be filtered by severity. These are prioritization values,
-not CVSS scores; CVSS remains documented separately in each LAB passport.
+not CVSS scores; CVSS remains documented separately in each LAB passport. The ZAP
+SARIF converter does not turn every scanner observation into an open vulnerability:
+only Low/Medium/High findings are uploaded, while informational results remain in
+the downloadable scan artifacts.
