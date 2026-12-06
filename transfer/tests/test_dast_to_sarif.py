@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import json
+
+from scripts.security.dast_to_sarif import build_sarif
+
+
+def test_broken_lab_transcript_creates_only_confirmed_findings(tmp_path):
+    report = tmp_path / "broken-lab-dast.txt"
+    report.write_text(
+        "Broken LAB DAST report\n"
+        "Target: http://127.0.0.1:8001\n"
+        "PASS LAB-01 Django DEBUG 404 disclosure (HTTP 404)\n"
+        "PASS LAB-04 IDOR marker (HTTP 200)\n",
+        encoding="utf-8",
+    )
+
+    sarif = build_sarif([], report)
+    run = sarif["runs"][0]
+
+    assert sarif["version"] == "2.1.0"
+    assert {item["ruleId"] for item in run["results"]} == {
+        "BROKEN-LAB-01",
+        "BROKEN-LAB-04",
+    }
+    assert run["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].startswith(
+        "http://127.0.0.1:8001/"
+    )
+    assert "CWE-215" in run["tool"]["driver"]["rules"][0]["properties"]["tags"]
+
+
+def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
+    zap_report = tmp_path / "zap.json"
+    zap_report.write_text(
+        json.dumps(
+            {
+                "site": [
+                    {
+                        "@name": "http://127.0.0.1:8000",
+                        "alerts": [
+                            {
+                                "pluginid": "10021",
+                                "alert": "X-Content-Type-Options Header Missing",
+                                "riskcode": "2",
+                                "desc": "The response is missing a security header.",
+                                "solution": "Set X-Content-Type-Options: nosniff.",
+                                "cweid": "693",
+                                "instances": [
+                                    {
+                                        "uri": "http://127.0.0.1:8000/",
+                                        "method": "GET",
+                                        "evidence": "header missing",
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    sarif = build_sarif([zap_report], None)
+    result = sarif["runs"][0]["results"][0]
+
+    assert result["ruleId"] == "ZAP-10021"
+    assert result["level"] == "warning"
+    assert result["properties"]["cwe"] == "CWE-693"
+    assert "Set X-Content-Type-Options" in result["properties"]["solution"]
