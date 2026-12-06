@@ -628,7 +628,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 5. Проследите `_requests_https_redirect_probe()`: создаётся `requests.Session`, подготавливается HTTPS request, задаются фиктивные proxy credentials и вызывается `session.rebuild_proxies()`.
 6. Сверьте затронутый диапазон и исправленную версию с официальным Requests advisory GHSA-j8r2-6x86-q33q / CVE-2023-32681.
 
-**Отдельная оценка применимости:** наличие уязвимой версии Requests не доказывает, что в приложении есть пользовательски контролируемый redirect/proxy flow, достигающий этой логики. Проверьте поиск по коду на использование `requests.Session`, `allow_redirects`, `proxies`, `rebuild_proxies` и внешние URL. Если такой путь не найден, фиксируйте результат как демонстрацию CVE в зависимости, а не подтверждённую уязвимость бизнес-функции Playlist Bridge.
+**Проверка реального call path:** в приложении обнаружен маршрут `POST /api/v1/library/tracks/search/` → `library_search_views.search_library_sources` → `library_source_search_service.search_library_sources` → `free_music_catalog_search.search_free_music_catalogs` → `_itunes_search()`/`_deezer_search()` → `requests.get()`. Запросы к iTunes/Deezer используют автоматическое следование redirects по умолчанию. Пользователь контролирует поисковые слова и выбор провайдера, но не URL назначения. Compose передаёт переменные из `.env` в web container, поэтому proxy env vars могут быть заданы оператором; в конфигурации репозитория они явно не заданы. Фактические proxy credentials в URL userinfo и управляемый атакующим HTTPS redirect не подтверждены. Следовательно, call path до HTTP-клиента подтверждён, но эксплуатационная цепочка CVE на приложении — нет.
 
 ### 10.3. Предусловия и версия
 
