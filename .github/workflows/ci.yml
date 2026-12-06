@@ -298,12 +298,14 @@ jobs:
           fi
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8001/healthz/ >/dev/null; then
-              exit 0
+              break
             fi
             sleep 2
           done
-          docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
-          exit 1
+          if ! curl -fsS http://127.0.0.1:8001/healthz/ >/dev/null; then
+            docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
+            exit 1
+          fi
           docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; paths = [Path('/app/reports'), Path('/app/media')]; [(p / '.ci-write-check').write_text('ok') for p in paths]; [(p / '.ci-write-check').unlink() for p in paths]"
       - name: Seed synthetic users and objects
         run: |
