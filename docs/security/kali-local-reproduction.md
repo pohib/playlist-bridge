@@ -67,9 +67,9 @@ $env:DAST_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberG
 Собери и подними только vulnerable overlay:
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml build web
-docker compose -f compose.yaml -f compose.vulnerable.yaml up -d web proxy db redis
-docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+docker compose --env-file .env.broken-lab -f compose.yaml -f compose.vulnerable.yaml build web
+docker compose --env-file .env.broken-lab -f compose.yaml -f compose.vulnerable.yaml up -d web proxy db redis
+docker compose --env-file .env.broken-lab -f compose.yaml -f compose.vulnerable.yaml ps
 ```
 
 Дождись готовности приложения:
@@ -81,13 +81,13 @@ curl.exe --fail http://127.0.0.1:8001/healthz/
 Если healthcheck не проходит, остановись и изучи логи, не переходи к Kali-сканированию:
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color web proxy db redis
+docker compose --env-file .env.broken-lab -f compose.yaml -f compose.vulnerable.yaml logs --no-color web proxy db redis
 ```
 
 Убедись, что Docker опубликовал порт именно на host-only IP:
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml port proxy 8080
+docker compose --env-file .env.broken-lab -f compose.yaml -f compose.vulnerable.yaml port proxy 8080
 ```
 
 ## 5. Создать тестовые аккаунты и данные
@@ -95,7 +95,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml port proxy 8080
 Bootstrap должен запускаться внутри web-контейнера, чтобы использовать ту же БД, настройки Django и миграции:
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T `
+docker compose --env-file .env.broken-lab -f compose.yaml -f compose.vulnerable.yaml exec -T `
   -e PYTHONPATH=/app -e DAST_PASSWORD="$env:DAST_PASSWORD" web `
   python scripts/security/broken_lab_dast_bootstrap.py
 ```
@@ -186,7 +186,7 @@ sha256sum evidence/ci-reproduction/report/* evidence/ci-reproduction/*.txt \
 После сбора материалов останови только лабораторный Compose overlay:
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml down -v
+docker compose --env-file .env.broken-lab -f compose.yaml -f compose.vulnerable.yaml down -v
 ```
 
 Команда удаляет контейнеры и volumes этого Compose-проекта, включая лабораторную БД. Убедись, что не используешь этот проект для нужных локальных данных. Удали временный `.env` и очисти `DAST_PASSWORD` из сессии.

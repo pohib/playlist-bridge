@@ -34,6 +34,10 @@
 
 Для LAB-07 использовать только изолированный offline probe с фиктивными proxy credentials и redirect destination в домене .invalid. Положительный результат — marker Proxy-Authorization появляется в подготовленном redirect request внутри локального процесса. Это подтверждает поведение библиотеки в заданной модели, но не доказывает фактическую передачу заголовка по сети. Зафиксировать версию Requests и sanitized response.
 
+Условия применимости CVE должны проверяться отдельно: Requests от 2.3.0 включительно до 2.31.0 (2.31.0 исправляет дефект); запрос действительно использует proxy; proxy credentials заданы в userinfo прокси-URL (`scheme://user:password@proxy:port`); redirect ведёт на HTTPS origin. По advisory, HTTP→HTTPS и HTTPS→HTTPS — затронутые переходы; HTTP→HTTP и HTTPS→HTTP — нет. Без proxy или без credentials в userinfo этот конкретный сценарий не подтверждён. Источники: [GitHub Security Advisory GHSA-j8r2-6x86-q33q](https://github.com/advisories/GHSA-j8r2-6x86-q33q), [NVD CVE-2023-32681](https://nvd.nist.gov/vuln/detail/CVE-2023-32681).
+
+**Результат по Playlist Bridge:** уязвимая версия Requests присутствует только в vulnerable overlay. Offline probe подтверждает компонентное поведение Requests, но сам по себе не доказывает, что обычный пользовательский workflow приложения использует proxy с credentials из URL userinfo и следует по контролируемому HTTPS redirect. Пока такой call path не подтверждён, вывод об эксплуатации бизнес-функции приложения остаётся неподтверждённым.
+
 ## 4. Whitebox — анализ достижимости
 
 1. Проверить фактическую версию Requests и обычные production constraints.
@@ -47,7 +51,7 @@
 
 - **CWE-200:** Exposure of Sensitive Information to an Unauthorized Actor.
 - **CVE-2023-32681:** affected Requests `>=2.3.0,<2.31.0`; patched начиная с `2.31.0`. Официальный advisory: [GHSA-j8r2-6x86-q33q](https://github.com/psf/requests/security/advisories/GHSA-j8r2-6x86-q33q).
-- Подтверждено offline: формирование заголовка с фиктивными credentials.
+- Подтверждено offline: формирование заголовка с фиктивными credentials в подготовленном HTTPS redirect request.
 - Не подтверждено: сетевой эксфильтрационный запрос, утечка настоящих credentials, достижимость сценария из бизнес-функции.
 - Для полноценного вывода об уязвимости приложения требуется доказать реальный контролируемый redirect path.
 
