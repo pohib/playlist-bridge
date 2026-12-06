@@ -4,6 +4,11 @@
   const endpoint = panel.dataset.statusUrl;
   const listPanel = document.querySelector(".transfer-review-list-panel");
   const connection = document.getElementById("transfer-live-connection");
+  const bulkActions = document.getElementById("transfer-bulk-actions");
+  const bulkSkipForm = document.getElementById("transfer-skip-all-form");
+  bulkSkipForm?.addEventListener("submit", event => {
+    if (!window.confirm("Пропустить все оставшиеся композиции? Это действие завершит ручную проверку.")) event.preventDefault();
+  });
   const csrf = document.querySelector("#transfer-ajax-csrf [name=csrfmiddlewaretoken]")?.value || "";
   const names = {queued: "В очереди", running: "Выполняется", review: "Требует проверки", completed: "Завершён", failed: "Ошибка"};
   const stageNames = {queued: "Ожидает запуска", preparing: "Подготовка подключения", matching: "Поиск совпадений", publishing: "Создание плейлиста и добавление треков", review: "Ожидает ручной проверки", completed: "Завершено", failed: "Ошибка"};
@@ -40,7 +45,7 @@
       const track = el("div", "review-track");
       track.append(el("span", "track-position", String(item.position).padStart(2, "0")));
       const copy = el("div"); copy.append(el("strong", "", item.title)); copy.append(el("small", "", item.artist + (item.album ? " · " + item.album : ""))); track.append(copy);
-      const state = item.status === "matched" ? ["review-state state-matched", "✓ Добавлен"] : item.status === "skipped" ? ["review-state state-skipped", "↷ Пропущен"] : item.status === "found" ? ["review-state state-found", "Совпадение найдено"] : item.status === "matching" ? ["review-state state-matching", data.status === "failed" ? "Не обработан" : "Ищем совпадение…"] : ["review-state state-pending", "! Нужно сопоставить"];
+      const state = item.status === "matched" ? ["review-state state-matched", "✓ Добавлен"] : item.status === "skipped" ? ["review-state state-skipped", "Пропущен"] : item.status === "found" ? ["review-state state-found", "Совпадение найдено"] : item.status === "matching" ? ["review-state state-matching", data.status === "failed" ? "Не обработан" : "Ищем совпадение…"] : ["review-state state-pending", "! Нужно сопоставить"];
       track.append(el("span", state[0], state[1])); article.append(track);
       if (item.status === "pending" && isCurrent && ["review", "completed"].includes(data.status)) {
         const actions = el("div", "transfer-item-action");
@@ -94,9 +99,13 @@
     const indicator = document.getElementById("transfer-stage-indicator"); if (indicator) indicator.className = "transfer-stage-indicator status-" + data.status;
     if (data.target_url && !document.querySelector(".transfer-target-link")) {
       const header = document.querySelector(".transfer-review-heading");
-      const link = el("a", "primary-button transfer-target-link", "Открыть плейлист ↗");
+      const link = el("a", "primary-button transfer-target-link", "Открыть плейлист");
       link.href = panel.dataset.targetOpenUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
       header?.append(link);
+    }
+    if (bulkActions) {
+      bulkActions.hidden = data.status !== "review" || !data.pending;
+      text(document.getElementById("transfer-bulk-pending-count"), data.pending || 0);
     }
     const stageCopy = document.getElementById("transfer-stage-copy");
     if (stageCopy) { text(stageCopy.querySelector("strong"), data.status === "failed" ? "Перенос остановлен с ошибкой" : stageNames[data.stage] || names[data.status]); text(stageCopy.querySelector("span"), data.error || data.stage_detail || "Статус обновляется автоматически."); }
