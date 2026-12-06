@@ -31,7 +31,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab01
     date -u +"%Y-%m-%dT%H:%M:%SZ" | tee evidence/lab01/start-utc.txt
-    nmap -n -Pn -sT -sV -p 8000 --reason 127.0.0.1 -oN evidence/lab01/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab01/recon
     whatweb -a 1 "$BASE/" | tee evidence/lab01/whatweb.txt
     curl -sS -D evidence/lab01/root.headers -o evidence/lab01/root.html "$BASE/"
 
