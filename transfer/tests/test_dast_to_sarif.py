@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from scripts.security.dast_to_sarif import build_sarif
+from scripts.security.dast_to_sarif import LAB_RULES, _source_line, build_sarif
 
 
 def test_broken_lab_transcript_creates_only_confirmed_findings(tmp_path):
@@ -77,6 +77,7 @@ def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
     result = sarif["runs"][0]["results"][0]
 
     assert result["ruleId"] == "ZAP-10021"
+    assert "partialFingerprints" not in result
     assert result["level"] == "warning"
     assert result["properties"]["cwe"] == "CWE-693"
     zap_rule = sarif["runs"][0]["tool"]["driver"]["rules"][0]
@@ -86,3 +87,9 @@ def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
     )
     assert result["properties"]["endpoint"] == "http://127.0.0.1:8000/"
     assert "Set X-Content-Type-Options" in result["properties"]["solution"]
+
+
+def test_all_lab_sarif_anchors_resolve_to_real_source_lines():
+    for spec in LAB_RULES.values():
+        line_number = _source_line(spec["source"], spec["source_needle"])
+        assert line_number > 0
