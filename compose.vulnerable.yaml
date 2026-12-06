@@ -1,4 +1,4 @@
-# Local-only overlay for the intentionally vulnerable thesis lab.
+# Local-only overlay for the intentionally vulnerable security lab.
 # The base Compose file binds the reverse proxy to 127.0.0.1:8000.
 services:
   web:
