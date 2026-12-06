@@ -10,9 +10,10 @@ import django
 
 django.setup()
 
-from django.conf import settings  # noqa: E402
-from django.contrib.auth import get_user_model  # noqa: E402
-from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack  # noqa: E402
+from django.conf import settings
+from django.contrib.auth import get_user_model
+
+from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
 
 password = os.environ["DAST_PASSWORD"]
 User = get_user_model()
