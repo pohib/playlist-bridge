@@ -98,6 +98,7 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
             "transfer/styles/main-dashboard.css",
             "transfer/styles/main-site.css",
             "transfer/styles/main-library.css",
+            "transfer/styles/main-transfer-review-base.css",
             "transfer/styles/main-library-controls.css",
             "transfer/styles/main-library-merge.css",
             "transfer/styles/main-library-cards.css",
