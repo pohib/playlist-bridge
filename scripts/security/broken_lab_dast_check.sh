@@ -82,8 +82,10 @@ grep -q 'config.vulnerable_urls' "$TMP_DIR/debug-404.html"
 printf 'PASS LAB-01 Django DEBUG 404 disclosure (HTTP %s)\n' "$status" >> "$REPORT"
 record_finding "01" "$BASE_URL/__broken_lab_dast_missing_route__/" "GET" "Unauthenticated request to a non-existent route" "$status" "$TMP_DIR/debug-404.html" "Response disclosed Django URL patterns and config.vulnerable_urls" "anonymous"
 
-# IDOR: the reader session must be able to read the owner's synthetic playlist
-# in this intentionally vulnerable overlay.
+# IDOR: establish the owner control first, then prove a different account can read it.
+owner_status="$(curl --silent --show-error --output "$TMP_DIR/idor-owner.json" --write-out '%{http_code}' \
+  --cookie "$OWNER_JAR" "$BASE_URL/_lab/idor/playlists/$OWNER_PLAYLIST/")"
+[[ "$owner_status" == "200" ]]
 status="$(curl --silent --show-error --output "$TMP_DIR/idor.json" --write-out '%{http_code}' \
   --cookie "$READER_JAR" "$BASE_URL/_lab/idor/playlists/$OWNER_PLAYLIST/")"
 [[ "$status" == "200" ]]
@@ -91,7 +93,18 @@ grep -q 'LAB DAST owner private track' "$TMP_DIR/idor.json"
 printf 'PASS LAB-04 IDOR marker (HTTP %s)\n' "$status" >> "$REPORT"
 record_finding "04" "$BASE_URL/_lab/idor/playlists/$OWNER_PLAYLIST/" "GET" "Reader session requested another account private playlist ID" "$status" "$TMP_DIR/idor.json" "Response contained the owner private track marker" "lab_dast_reader"
 
-# SQL injection: the reader's search must return both synthetic playlists.
+# SQL injection: prove the baseline is owner-scoped, then prove the payload breaks that boundary.
+baseline_status="$(curl --silent --show-error --get --output "$TMP_DIR/sqli-baseline.json" --write-out '%{http_code}' \
+  --cookie "$READER_JAR" --data-urlencode "title=LAB DAST reader private playlist" "$BASE_URL/_lab/sqli/playlists/")"
+[[ "$baseline_status" == "200" ]]
+python3 - "$TMP_DIR/sqli-baseline.json" <<'PY'
+import json
+import sys
+payload = json.load(open(sys.argv[1], encoding="utf-8"))
+titles = {item["title"] for item in payload["playlists"]}
+if titles != {"LAB DAST reader private playlist"}:
+    raise SystemExit(f"SQLi baseline is not owner-scoped: {titles}")
+PY
 status="$(curl --silent --show-error --get --output "$TMP_DIR/sqli.json" --write-out '%{http_code}' \
   --cookie "$READER_JAR" --data-urlencode "title=' OR 1=1 -- " "$BASE_URL/_lab/sqli/playlists/")"
 [[ "$status" == "200" ]]
@@ -101,7 +114,7 @@ import sys
 payload = json.load(open(sys.argv[1], encoding="utf-8"))
 titles = {item["title"] for item in payload["playlists"]}
 if not {"LAB DAST owner private playlist", "LAB DAST reader private playlist"} <= titles:
-    raise SystemExit("SQLi marker did not expose both synthetic playlists")
+    raise SystemExit("SQLi payload did not bypass the owner scope and expose both synthetic playlists")
 PY
 printf 'PASS LAB-08 SQL injection marker (HTTP %s)\n' "$status" >> "$REPORT"
 record_finding "08" "$BASE_URL/_lab/sqli/playlists/?title=%27%20OR%201%3D1%20--" "GET" "Reader submitted SQL predicate bypass and received owner plus reader private playlists" "$status" "$TMP_DIR/sqli.json" "JSON result contained both cross-account synthetic playlist titles" "lab_dast_reader"
