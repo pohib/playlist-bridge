@@ -236,43 +236,98 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
     return results, rules
 
 def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Convert only independently validated live-HTTP evidence into SARIF."""
     if not path.is_file():
-        raise FileNotFoundError(f"LAB DAST transcript not found: {path}")
-    text = path.read_text(encoding="utf-8", errors="replace")
-    target_match = re.search(r"^Target:\s*(\S+)", text, re.MULTILINE)
-    target = target_match.group(1).rstrip("/") + "/" if target_match else "http://127.0.0.1:8001/"
+        raise FileNotFoundError(f"LAB DAST JSON evidence not found: {path}")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("schema_version") != 1 or not isinstance(payload.get("findings"), list):
+        raise ValueError("Unsupported LAB DAST evidence schema")
+
+    expected = {
+        "01": (404, ("Django tried these URL patterns", "config.vulnerable_urls")),
+        "03": (200, ("LAB-CSRF-DYNAMIC-MARKER",)),
+        "04": (200, ("LAB DAST owner private track",)),
+        "05": (200, ("LAB-RCE-DYNAMIC-MARKER",)),
+        "06": (200, ("NLTK-CVE-78683-OK",)),
+        "08": (200, ("LAB DAST owner private playlist", "LAB DAST reader private playlist")),
+        "09": (200, ('"accepted": true', '"content_starts_with_mz": true', '"execution_performed": false')),
+        "10": (302, ("Location: https://redirect-target.invalid/lab-proof",)),
+        "11": (200, ('"is_staff": false', "lab_dast_staff")),
+    }
     results: list[dict[str, Any]] = []
-    rules: dict[str, dict[str, str]] = {}
-    for match in re.finditer(r"^PASS LAB-(\d{2}) (.+)$", text, re.MULTILINE):
-        lab_id, evidence = match.groups()
+    rules: dict[str, dict[str, Any]] = {}
+    seen: set[str] = set()
+    for finding in payload["findings"]:
+        lab_id = str(finding.get("lab_id", "")).zfill(2)
         spec = LAB_RULES.get(lab_id)
-        if not spec:
-            continue
+        if lab_id not in expected or spec is None:
+            raise ValueError(f"LAB-{lab_id}: no eligible live-HTTP DAST rule")
+        if lab_id in seen:
+            raise ValueError(f"LAB-{lab_id}: duplicate evidence record")
+        seen.add(lab_id)
+        if finding.get("confirmed") is not True or finding.get("verification") != "live-http":
+            raise ValueError(f"LAB-{lab_id}: finding is not confirmed by live HTTP")
+        endpoint = str(finding.get("endpoint", ""))
+        target = str(payload.get("target", ""))
+        if not endpoint.startswith(target) or not target.startswith(("http://127.0.0.1:", "http://localhost:")):
+            raise ValueError(f"LAB-{lab_id}: endpoint is outside the isolated local target")
+        request = finding.get("request") or {}
+        response = finding.get("response") or {}
+        method = str(request.get("method", ""))
+        status = response.get("status")
+        body = str(response.get("body_excerpt", ""))
+        proof = str(finding.get("proof", ""))
+        expected_status, required_fragments = expected[lab_id]
+        if not method or not request.get("description") or not request.get("role"):
+            raise ValueError(f"LAB-{lab_id}: request context is incomplete")
+        if status != expected_status:
+            raise ValueError(f"LAB-{lab_id}: unexpected HTTP status {status!r}")
+        missing = [fragment for fragment in required_fragments if fragment not in body]
+        if missing:
+            raise ValueError(f"LAB-{lab_id}: response does not contain proof fragments: {missing}")
+        if not proof:
+            raise ValueError(f"LAB-{lab_id}: proof description is empty")
+
         rule_id = f"BROKEN-LAB-{lab_id}"
-        endpoint = urljoin(target, spec["route"].lstrip("/"))
-        source_path = spec["source"]
-        source_line = _source_line(source_path, spec["source_needle"])
         title = f"LAB-{lab_id}: {spec['title']}"
-        description = f'{spec["description"]}\n\nRemediation: {spec["remediation"]}'
+        description = (
+            f"{spec['description']}\n\n"
+            f"Observed endpoint: {endpoint}\n"
+            f"Request: {method} — {request['description']} (role: {request['role']})\n"
+            f"Observed HTTP status: {status}\n"
+            f"Verified response evidence: {proof}\n\n"
+            f"Remediation: {spec['remediation']}"
+        )
         rules[rule_id] = {
             "name": title,
             "shortDescription": {"text": title},
             "fullDescription": {"text": description},
             "help": {"text": spec["remediation"]},
             "defaultConfiguration": {"level": _level(spec["severity"])},
-            "properties": {"tags": ["security", "DAST", spec["cwe"], f"LAB-{lab_id}"] + ([spec["cve"]] if spec.get("cve") else []), "severity": spec["severity"], "precision": "very-high", "security-severity": _security_score(spec["severity"])},
+            "properties": {
+                "tags": ["security", "DAST", spec["cwe"], f"LAB-{lab_id}"] + ([spec["cve"]] if spec.get("cve") else []),
+                "severity": spec["severity"],
+                "precision": "very-high",
+                "security-severity": _security_score(spec["severity"]),
+            },
         }
-        result_properties = {
-            "scanner": "playlist-bridge LAB DAST",
+        properties = {
+            "scanner": "playlist-bridge live HTTP DAST",
             "lab": f"LAB-{lab_id}",
             "remediation": spec["remediation"],
             "endpoint": endpoint,
+            "http_method": method,
+            "http_status": status,
+            "verification": "live-http",
+            "role": request["role"],
         }
         if spec.get("cve"):
-            result_properties["cve"] = spec["cve"]
+            properties["cve"] = spec["cve"]
         results.append(_result(
-            rule_id, title, description, spec["severity"], source_path, spec["cwe"], evidence,
-            result_properties, source_line,
+            rule_id, title, description, spec["severity"],
+            "docs/security/dast-findings.md", spec["cwe"],
+            f"Request: {request['description']} | Response: {body[:1500]}",
+            properties, 1,
         ))
     return results, rules
 
@@ -349,7 +404,7 @@ def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, An
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zap-report", action="append", default=[], help="OWASP ZAP JSON report; may be repeated")
-    parser.add_argument("--broken-lab-report", type=Path, help="Transcript from broken_lab_dast_check.sh")
+    parser.add_argument("--broken-lab-report", type=Path, help="Structured JSON evidence from live HTTP checks")
     parser.add_argument("--output", type=Path, required=True, help="Output SARIF file")
     args = parser.parse_args()
     zap_paths = [Path(item) for item in args.zap_report]
