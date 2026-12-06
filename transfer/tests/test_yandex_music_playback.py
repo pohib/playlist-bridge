@@ -1,3 +1,4 @@
+import hashlib
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -159,44 +160,69 @@ class YandexMusicAudioResolutionTests(TestCase):
         adapter.client.users_playlists.assert_not_called()
 
     @patch("requests.get")
-    def test_uses_full_mp3_variant_and_forwards_range(self, get):
+    def test_uses_ios_compatible_signature_and_forwards_range(self, get):
         preview = Mock(codec="mp3", preview=True, bitrate_in_kbps=320)
         full = Mock(codec="mp3", preview=False, bitrate_in_kbps=192)
-        full.direct_link = None
-        full.get_direct_link.return_value = "https://storage.yandex.net/audio.mp3"
+        full.download_info_url = "https://api.music.yandex.net/download-info.xml"
+        xml = Mock(
+            status_code=200,
+            headers={"Content-Type": "application/xml"},
+            content=b"<download-info><host>storage.yandex.net</host><path>/audio.mp3</path><ts>123</ts><s>salt</s></download-info>",
+        )
+        upstream = Mock(status_code=206, headers={"Content-Range": "bytes 0-10/100"})
+        get.side_effect = [xml, upstream]
         client = Mock()
         client.tracks_download_info.return_value = [preview, full]
-        upstream = Mock(status_code=200, headers={})
-        get.return_value = upstream
         adapter = YandexMusicClient.__new__(YandexMusicClient)
         adapter.client = client
 
         result = adapter.open_track_audio("12345", "bytes=0-10")
 
+        signature = hashlib.md5(
+            b"XGRlBW9FXlekgbPrRHuSi" + b"audio.mp3" + b"salt",
+            usedforsecurity=False,
+        ).hexdigest()
         self.assertIs(result, upstream)
-        full.get_direct_link.assert_called_once()
-        get.assert_called_once_with(
-            "https://storage.yandex.net/audio.mp3",
-            headers={
+        xml.close.assert_called_once()
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(
+            get.call_args_list[0].args[0],
+            "https://api.music.yandex.net/download-info.xml",
+        )
+        self.assertEqual(
+            get.call_args_list[0].kwargs["headers"],
+            {"User-Agent": "Yandex-Music-API"},
+        )
+        self.assertEqual(
+            get.call_args_list[1].args[0],
+            f"https://storage.yandex.net/get-mp3/{signature}/123/audio.mp3",
+        )
+        self.assertEqual(
+            get.call_args_list[1].kwargs["headers"],
+            {
                 "Accept": "audio/mpeg,*/*;q=0.8",
                 "User-Agent": "PlaylistBridge/1.0",
                 "Range": "bytes=0-10",
             },
-            stream=True,
-            timeout=(8, 45),
-            allow_redirects=False,
         )
+        self.assertFalse(get.call_args_list[1].kwargs["allow_redirects"])
+        full.get_direct_link.assert_not_called()
 
     @patch("requests.get")
     def test_follows_only_validated_yandex_cdn_redirects(self, get):
+        xml = Mock(
+            status_code=200,
+            headers={},
+            content=b"<download-info><host>storage.yandex.net</host><path>/audio.mp3</path><ts>123</ts><s>salt</s></download-info>",
+        )
         redirect = Mock(
             status_code=302,
-            headers={"Location": "https://storage.yandex.net/audio.mp3"},
+            headers={"Location": "https://storage.yandex.net/final-audio.mp3"},
         )
         upstream = Mock(status_code=200, headers={"Content-Type": "audio/mpeg"})
-        get.side_effect = [redirect, upstream]
+        get.side_effect = [xml, redirect, upstream]
         variant = Mock(codec="mp3", preview=False, bitrate_in_kbps=192)
-        variant.direct_link = "https://storage.yandex.net/redirect"
+        variant.download_info_url = "https://api.music.yandex.net/download-info.xml"
         client = Mock()
         client.tracks_download_info.return_value = [variant]
         adapter = YandexMusicClient.__new__(YandexMusicClient)
@@ -206,20 +232,28 @@ class YandexMusicAudioResolutionTests(TestCase):
 
         self.assertIs(result, upstream)
         redirect.close.assert_called_once()
-        self.assertEqual(get.call_count, 2)
-        self.assertEqual(get.call_args_list[1].args[0], "https://storage.yandex.net/audio.mp3")
-        self.assertFalse(get.call_args_list[1].kwargs["allow_redirects"])
-        self.assertEqual(get.call_args_list[1].kwargs["headers"]["Range"], "bytes=0-10")
+        self.assertEqual(get.call_count, 3)
+        self.assertEqual(
+            get.call_args_list[2].args[0],
+            "https://storage.yandex.net/final-audio.mp3",
+        )
+        self.assertFalse(get.call_args_list[2].kwargs["allow_redirects"])
+        self.assertEqual(get.call_args_list[2].kwargs["headers"]["Range"], "bytes=0-10")
 
     @patch("requests.get")
     def test_rejects_redirect_outside_yandex_cdn(self, get):
+        xml = Mock(
+            status_code=200,
+            headers={},
+            content=b"<download-info><host>storage.yandex.net</host><path>/audio.mp3</path><ts>123</ts><s>salt</s></download-info>",
+        )
         redirect = Mock(
             status_code=302,
             headers={"Location": "https://attacker.example/audio.mp3"},
         )
-        get.return_value = redirect
+        get.side_effect = [xml, redirect]
         variant = Mock(codec="mp3", preview=False, bitrate_in_kbps=192)
-        variant.direct_link = "https://storage.yandex.net/redirect"
+        variant.download_info_url = "https://api.music.yandex.net/download-info.xml"
         client = Mock()
         client.tracks_download_info.return_value = [variant]
         adapter = YandexMusicClient.__new__(YandexMusicClient)
@@ -229,10 +263,11 @@ class YandexMusicAudioResolutionTests(TestCase):
             adapter.open_track_audio("12345")
 
         redirect.close.assert_called_once()
-        self.assertEqual(get.call_count, 1)
+        self.assertEqual(get.call_count, 2)
 
     def test_rejects_non_yandex_cdn_url(self):
         variant = Mock(codec="mp3", preview=False, bitrate_in_kbps=192)
+        variant.download_info_url = None
         variant.direct_link = "https://attacker.example/audio.mp3"
         client = Mock()
         client.tracks_download_info.return_value = [variant]

@@ -1,5 +1,7 @@
 """Small synchronous adapter for the unofficial Yandex Music API client."""
+import hashlib
 from urllib.parse import quote, urljoin, urlparse
+from xml.etree import ElementTree
 
 import requests
 
@@ -142,6 +144,97 @@ class YandexMusicClient:
         except Exception as exc:
             raise TransferError("Не удалось загрузить композиции плейлиста Яндекс Музыки.") from exc
 
+    @staticmethod
+    def _is_yandex_cdn_url(value):
+        parsed = urlparse(str(value or ""))
+        host = (parsed.hostname or "").lower()
+        try:
+            port = parsed.port
+        except ValueError:
+            return False
+        return (
+            parsed.scheme == "https"
+            and not parsed.username
+            and not parsed.password
+            and port in (None, 443)
+            and (
+                host == "yandex.net"
+                or host == "yandex.ru"
+                or host.endswith((".yandex.net", ".yandex.ru"))
+            )
+        )
+
+    def _request_yandex_url(self, url, headers, *, stream, timeout):
+        """Follow only HTTPS redirects that remain on Yandex-controlled hosts."""
+        current_url = str(url or "")
+        for _ in range(6):
+            if not self._is_yandex_cdn_url(current_url):
+                raise ValueError("Unexpected Yandex CDN URL")
+            response = requests.get(
+                current_url,
+                headers=headers,
+                stream=stream,
+                timeout=timeout,
+                allow_redirects=False,
+            )
+            if response.status_code in {301, 302, 303, 307, 308}:
+                location = response.headers.get("Location")
+                response.close()
+                if not location:
+                    raise ValueError("Yandex CDN returned an invalid redirect")
+                current_url = urljoin(current_url, location)
+                continue
+            return response
+        raise ValueError("Too many Yandex CDN redirects")
+
+    def _resolve_download_url(self, variant):
+        """Build the signed MP3 URL using the same XML flow as the iOS player."""
+        info_url = self._value(variant, "download_info_url")
+        if not info_url:
+            direct_link = self._value(variant, "direct_link")
+            return direct_link or variant.get_direct_link()
+
+        response = self._request_yandex_url(
+            info_url,
+            {"User-Agent": "Yandex-Music-API"},
+            stream=False,
+            timeout=(8, 20),
+        )
+        if response.status_code != 200:
+            response.close()
+            raise ValueError("Yandex did not return download information")
+        try:
+            content_length = response.headers.get("Content-Length", "")
+            if content_length.isdigit() and int(content_length) > 1024 * 1024:
+                raise ValueError("Yandex download information is too large")
+            xml_data = response.content
+            if len(xml_data) > 1024 * 1024:
+                raise ValueError("Yandex download information is too large")
+        finally:
+            response.close()
+
+        root = ElementTree.fromstring(xml_data)
+        values = {}
+        for element in root.iter():
+            name = element.tag.rsplit("}", 1)[-1]
+            if name in {"host", "path", "ts", "s"}:
+                values[name] = (element.text or "").strip()
+        host = values.get("host", "")
+        path = values.get("path", "")
+        timestamp = values.get("ts", "")
+        salt = values.get("s", "")
+        if not host or not path.startswith("/") or not timestamp or not salt:
+            raise ValueError("Yandex returned an unsupported download-info document")
+        if not self._is_yandex_cdn_url("https://" + host):
+            raise ValueError("Yandex returned an unexpected audio host")
+
+        # Keep this salt byte-for-byte aligned with Sources/Yandex.swift.
+        signature_input = "XGRlBW9FXlekgbPrRHuSi" + path[1:] + salt
+        signature = hashlib.md5(
+            signature_input.encode("utf-8"), usedforsecurity=False,
+        ).hexdigest()
+        return f"https://{host}/get-mp3/{signature}/{timestamp}{path}"
+
     def open_track_audio(self, track_id, range_header=""):
         """Resolve a fresh authorized MP3 link and open a bounded CDN response."""
         try:
@@ -157,57 +250,27 @@ class YandexMusicClient:
                 available,
                 key=lambda item: int(self._value(item, "bitrate_in_kbps", 0) or 0),
             )
-            direct_url = self._value(variant, "direct_link")
-            if not direct_url:
-                direct_url = variant.get_direct_link()
+            direct_url = self._resolve_download_url(variant)
             headers = {"Accept": "audio/mpeg,*/*;q=0.8", "User-Agent": "PlaylistBridge/1.0"}
             if range_header:
                 headers["Range"] = range_header
-
-            current_url = str(direct_url or "")
-            for _ in range(6):
-                parsed = urlparse(current_url)
-                host = (parsed.hostname or "").lower()
-                try:
-                    port = parsed.port
-                except ValueError as exc:
-                    raise ValueError("Invalid Yandex CDN port") from exc
-                if (
-                    parsed.scheme != "https"
-                    or parsed.username
-                    or parsed.password
-                    or port not in (None, 443)
-                    or not (
-                        host == "yandex.net"
-                        or host == "yandex.ru"
-                        or host.endswith((".yandex.net", ".yandex.ru"))
-                    )
-                ):
-                    raise ValueError("Unexpected Yandex CDN URL")
-
-                response = requests.get(
-                    current_url, headers=headers, stream=True, timeout=(8, 45),
-                    allow_redirects=False,
-                )
-                if response.status_code in {301, 302, 303, 307, 308}:
-                    location = response.headers.get("Location")
-                    response.close()
-                    if not location:
-                        raise ValueError("Yandex CDN returned an invalid redirect")
-                    current_url = urljoin(current_url, location)
-                    continue
-                if response.status_code not in {200, 206}:
-                    response.close()
-                    raise ValueError("Yandex CDN rejected the audio request")
-                if response.status_code == 206 and not response.headers.get("Content-Range"):
-                    response.close()
-                    raise ValueError("Yandex CDN returned an invalid byte range")
-                content_type = str(response.headers.get("Content-Type", "")).lower()
-                if "text/html" in content_type or "application/json" in content_type:
-                    response.close()
-                    raise ValueError("Yandex CDN returned a non-audio response")
-                return response
-            raise ValueError("Too many Yandex CDN redirects")
+            response = self._request_yandex_url(
+                direct_url,
+                headers,
+                stream=True,
+                timeout=(8, 45),
+            )
+            if response.status_code not in {200, 206}:
+                response.close()
+                raise ValueError("Yandex CDN rejected the audio request")
+            if response.status_code == 206 and not response.headers.get("Content-Range"):
+                response.close()
+                raise ValueError("Yandex CDN returned an invalid byte range")
+            content_type = str(response.headers.get("Content-Type", "")).lower()
+            if "text/html" in content_type or "application/json" in content_type:
+                response.close()
+                raise ValueError("Yandex CDN returned a non-audio response")
+            return response
         except Exception as exc:
             raise TransferError(
                 "Не удалось получить аудиопоток Яндекс Музыки. Проверьте подписку и доступность композиции."
