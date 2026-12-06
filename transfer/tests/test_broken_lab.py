@@ -249,7 +249,9 @@ class BrokenLabMimeUploadTests(TestCase):
         )
         self.client.force_login(user)
 
-    def test_double_extension_and_spoofed_mime_accept_pe_like_bytes_without_execution(self):
+    def test_double_extension_and_spoofed_mime_accept_pe_like_bytes_without_execution(
+        self,
+    ):
         from django.core.files.storage import default_storage
 
         upload = SimpleUploadedFile(
