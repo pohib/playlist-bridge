@@ -78,7 +78,8 @@ def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
     assert result["ruleId"] == "ZAP-10021"
     assert result["level"] == "warning"
     assert result["properties"]["cwe"] == "CWE-693"
-    assert run if False else True
+    zap_rule = sarif["runs"][0]["tool"]["driver"]["rules"][0]
+    assert zap_rule["properties"]["security-severity"] == "5.5"
     assert result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
         "docs/security/dast-findings.md"
     )
