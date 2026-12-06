@@ -236,3 +236,87 @@ def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_p
     assert "\nAffected endpoints (3):\n" in finding["message"]["text"]
     assert "Remediation: Set the correct content type." in finding["message"]["text"]
     assert "Evidence: Method: GET" in finding["message"]["text"]
+
+
+
+def test_lab07_offline_component_probe_is_validated_but_never_emitted_to_sarif(tmp_path):
+    report = tmp_path / "broken-lab-dast.json"
+    payload = {
+        "schema_version": 1,
+        "target": "http://127.0.0.1:8001",
+        "findings": [
+            _lab_finding("01", "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/",
+                         "Django tried these URL patterns config.vulnerable_urls",
+                         status=404, method="GET", role="anonymous"),
+            _lab_finding("03", "http://127.0.0.1:8001/_lab/csrf/change-state/",
+                         "LAB-CSRF-DYNAMIC-MARKER", method="POST"),
+            _lab_finding("04", "http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/",
+                         "LAB DAST owner private track"),
+            _lab_finding("05", "http://127.0.0.1:8001/_lab/rce/evaluate/",
+                         "LAB-RCE-DYNAMIC-MARKER", method="POST"),
+            _lab_finding("06", "http://127.0.0.1:8001/_lab/cve/nltk-model/",
+                         "NLTK-CVE-78683-OK", method="POST multipart"),
+            _lab_finding("08", "http://127.0.0.1:8001/_lab/sqli/playlists/",
+                         "LAB DAST owner private playlist; LAB DAST reader private playlist"),
+            _lab_finding("09", "http://127.0.0.1:8001/_lab/upload/mime/",
+                         '"accepted": true "content_starts_with_mz": true "execution_performed": false',
+                         method="POST multipart"),
+            _lab_finding("10", "http://127.0.0.1:8001/_lab/redirect/",
+                         "Location: https://redirect-target.invalid/lab-proof",
+                         status=302, method="GET", role="anonymous"),
+            _lab_finding("11", "http://127.0.0.1:8001/_lab/admin/",
+                         '"is_staff": false lab_dast_staff'),
+        ],
+        "component_probes": [{
+            "lab_id": "07",
+            "confirmed": True,
+            "verification": "offline-component",
+            "component": "Python Requests",
+            "component_version": "2.30.0",
+            "redirect_destination": "https://lab-destination.invalid/collect",
+            "proxy_authorization_prepared": True,
+            "network_request_sent": False,
+            "destination_received_header": None,
+            "proof_boundary": "Prepared request only; no network traffic was sent.",
+        }],
+    }
+    report.write_text(json.dumps(payload), encoding="utf-8")
+
+    sarif = build_sarif([], report)
+    result_ids = {item["ruleId"] for item in sarif["runs"][0]["results"]}
+    assert "BROKEN-LAB-07" not in result_ids
+    assert len(result_ids) == 9
+
+
+@pytest.mark.parametrize("overrides, message", [
+    ({"network_request_sent": True}, "must not send a network request"),
+    ({"destination_received_header": True}, "cannot claim destination receipt"),
+    ({"component_version": "2.31.0"}, "outside CVE-2023-32681 affected range"),
+    ({"proxy_authorization_prepared": False}, "prepared Proxy-Authorization evidence is missing"),
+])
+def test_lab07_offline_component_probe_rejects_overstated_or_inapplicable_evidence(
+    tmp_path, overrides, message
+):
+    report = tmp_path / "broken-lab-dast.json"
+    probe = {
+        "lab_id": "07",
+        "confirmed": True,
+        "verification": "offline-component",
+        "component": "Python Requests",
+        "component_version": "2.30.0",
+        "redirect_destination": "https://lab-destination.invalid/collect",
+        "proxy_authorization_prepared": True,
+        "network_request_sent": False,
+        "destination_received_header": None,
+        "proof_boundary": "Prepared request only; no network traffic was sent.",
+    }
+    probe.update(overrides)
+    report.write_text(json.dumps({
+        "schema_version": 1,
+        "target": "http://127.0.0.1:8001",
+        "findings": [],
+        "component_probes": [probe],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message):
+        build_sarif([], report)
