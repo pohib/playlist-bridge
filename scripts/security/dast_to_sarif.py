@@ -212,7 +212,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
     seen: set[str] = set()
     for finding in payload["findings"]:
         lab_id = str(finding.get("lab_id", "")).zfill(2)
-        spec = LAB_RULES.get(lab_id)
+        spec = LAB_METADATA.get(lab_id)
         if lab_id not in expected or spec is None:
             raise ValueError(f"LAB-{lab_id}: no eligible live-HTTP DAST rule")
         if lab_id in seen:
