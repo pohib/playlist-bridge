@@ -1,4 +1,4 @@
-"""Intentionally vulnerable HTTP handlers for the isolated thesis lab."""
+"""Intentionally vulnerable HTTP handlers for isolated security scenarios."""
 
 from io import BytesIO
 from pathlib import Path
@@ -225,10 +225,13 @@ def insecure_playlist_search_sql(request):
         return JsonResponse({"error": "library profile not found"}, status=404)
 
     table = LibraryPlaylist._meta.db_table
+    profile_id = LibraryPlaylist._meta.get_field("profile").target_field.get_db_prep_value(
+        profile.pk, connection
+    )
     # Intentionally vulnerable: user-controlled title is interpolated directly.
     query = (
         f"SELECT id, title, provider FROM {table} "
-        f"WHERE profile_id = '{profile.pk}' AND title = '{title}' "
+        f"WHERE profile_id = '{profile_id}' AND title = '{title}' "
         "ORDER BY title"
     )
     with connection.cursor() as cursor:
@@ -239,7 +242,7 @@ def insecure_playlist_search_sql(request):
         "search": title,
         "result_count": len(rows),
         "playlists": [
-            {"id": str(row[0]), "title": row[1], "provider": row[2]}
+            {"id": str(LibraryPlaylist._meta.pk.to_python(row[0])), "title": row[1], "provider": row[2]}
             for row in rows
         ],
     })
