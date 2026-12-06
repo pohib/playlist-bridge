@@ -61,15 +61,30 @@ def _restore_matching_snapshot(*, operation, tracks):
             "Автоматическое восстановление остановлено для защиты истории переноса."
         )
     matched, unmatched = {}, []
+    restored_ids = []
+    provider = operation.transfer.target_provider
     for track in tracks:
         decision = snapshot[str(track.pk)]
         if not isinstance(decision, dict):
             raise TransferError("Снимок сопоставлений повреждён; восстановление остановлено.")
         result = decision.get("matched")
         if result:
+            if provider == LibraryPlaylist.Provider.SPOTIFY:
+                external_id = result.get("uri")
+            else:
+                external_id = result.get("id")
+            if not isinstance(external_id, str) or not external_id:
+                raise TransferError("Снимок содержит некорректный ID трека; восстановление остановлено.")
+            restored_ids.append(external_id)
             matched[track.pk] = result
         else:
             unmatched.append((track, decision.get("candidates") or []))
+    intended_ids = operation.result.get("intended_track_ids")
+    if not isinstance(intended_ids, list) or intended_ids != restored_ids:
+        raise TransferError(
+            "Снимок сопоставлений не соответствует опубликованному набору треков. "
+            "Автоматическое восстановление остановлено."
+        )
     return matched, unmatched
 
 
