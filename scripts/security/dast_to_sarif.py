@@ -128,7 +128,7 @@ def _level(severity: str) -> str:
     return {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}.get(severity.lower(), "warning")
 
 def _stable_fingerprint(rule_id: str, uri: str, message: str) -> str:
-    return hashlib.sha256(f"{rule_id}|{uri}|{message}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{rule_id}|{uri}|{message}".encode()).hexdigest()
 
 def _result(rule_id: str, title: str, description: str, severity: str, artifact_uri: str,
             cwe: str | None = None, evidence: str | None = None,
