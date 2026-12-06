@@ -196,6 +196,41 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
     if payload.get("schema_version") != 1 or not isinstance(payload.get("findings"), list):
         raise ValueError("Unsupported LAB DAST evidence schema")
 
+    component_probes = payload.get("component_probes", [])
+    if not isinstance(component_probes, list):
+        raise ValueError("LAB DAST component_probes must be a list")
+    seen_component_probes: set[str] = set()
+    for probe in component_probes:
+        if not isinstance(probe, dict) or str(probe.get("lab_id", "")).zfill(2) != "07":
+            raise ValueError("Unsupported LAB DAST component probe")
+        if "07" in seen_component_probes:
+            raise ValueError("LAB-07: duplicate offline component probe")
+        seen_component_probes.add("07")
+        if probe.get("confirmed") is not True or probe.get("verification") != "offline-component":
+            raise ValueError("LAB-07: component evidence is not explicitly offline")
+        if probe.get("component") != "Python Requests":
+            raise ValueError("LAB-07: unexpected component")
+        version = str(probe.get("component_version", ""))
+        try:
+            version_parts = tuple(int(part) for part in version.split(".")[:3])
+        except ValueError as exc:
+            raise ValueError("LAB-07: invalid Requests version") from exc
+        if len(version_parts) < 2 or not ((2, 3, 0) <= version_parts < (2, 31, 0)):
+            raise ValueError("LAB-07: Requests version is outside CVE-2023-32681 affected range")
+        if probe.get("redirect_destination") != "https://lab-destination.invalid/collect":
+            raise ValueError("LAB-07: unexpected redirect destination")
+        if probe.get("proxy_authorization_prepared") is not True:
+            raise ValueError("LAB-07: prepared Proxy-Authorization evidence is missing")
+        if probe.get("network_request_sent") is not False:
+            raise ValueError("LAB-07: offline probe must not send a network request")
+        if probe.get("destination_received_header") is not None:
+            raise ValueError("LAB-07: offline probe cannot claim destination receipt")
+        if not str(probe.get("proof_boundary", "")).strip():
+            raise ValueError("LAB-07: proof boundary is missing")
+    # LAB-07 remains component-level evidence and is never emitted as a SARIF
+    # finding until a real application call path and network-level reproduction
+    # are independently demonstrated.
+
     expected = {
         "01": (404, "GET", "anonymous", "/__broken_lab_dast_missing_route__/", ("Django tried these URL patterns", "config.vulnerable_urls")),
         "03": (200, "POST", "lab_dast_reader", "/_lab/csrf/change-state/", ("LAB-CSRF-DYNAMIC-MARKER",)),
