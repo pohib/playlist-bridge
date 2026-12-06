@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
@@ -88,6 +89,28 @@ class YandexMusicPlaybackViewTests(TestCase):
 
 
 class YandexMusicAudioResolutionTests(TestCase):
+    def test_track_payload_falls_back_to_album_artwork_and_expands_template(self):
+        album = SimpleNamespace(
+            id=67890,
+            title="Album",
+            cover_uri="avatars.yandex.net/get-music-content/abc/%%",
+        )
+        track = SimpleNamespace(
+            id=12345,
+            albums=[album],
+            cover_uri="",
+            title="Track",
+            artists=[],
+            duration_ms=180000,
+        )
+
+        payload = YandexMusicClient._track_payload(track)
+
+        self.assertEqual(
+            payload["cover"],
+            "https://avatars.yandex.net/get-music-content/abc/400x400",
+        )
+
     @patch("yandex_music.utils.difference.Difference")
     def test_add_tracks_uses_revision_aware_batches_of_one_hundred(self, difference):
         client = Mock()
@@ -163,6 +186,50 @@ class YandexMusicAudioResolutionTests(TestCase):
             timeout=(8, 45),
             allow_redirects=False,
         )
+
+    @patch("requests.get")
+    def test_follows_only_validated_yandex_cdn_redirects(self, get):
+        redirect = Mock(
+            status_code=302,
+            headers={"Location": "https://storage.yandex.net/audio.mp3"},
+        )
+        upstream = Mock(status_code=200, headers={"Content-Type": "audio/mpeg"})
+        get.side_effect = [redirect, upstream]
+        variant = Mock(codec="mp3", preview=False, bitrate_in_kbps=192)
+        variant.direct_link = "https://storage.yandex.net/redirect"
+        client = Mock()
+        client.tracks_download_info.return_value = [variant]
+        adapter = YandexMusicClient.__new__(YandexMusicClient)
+        adapter.client = client
+
+        result = adapter.open_track_audio("12345", "bytes=0-10")
+
+        self.assertIs(result, upstream)
+        redirect.close.assert_called_once()
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(get.call_args_list[1].args[0], "https://storage.yandex.net/audio.mp3")
+        self.assertFalse(get.call_args_list[1].kwargs["allow_redirects"])
+        self.assertEqual(get.call_args_list[1].kwargs["headers"]["Range"], "bytes=0-10")
+
+    @patch("requests.get")
+    def test_rejects_redirect_outside_yandex_cdn(self, get):
+        redirect = Mock(
+            status_code=302,
+            headers={"Location": "https://attacker.example/audio.mp3"},
+        )
+        get.return_value = redirect
+        variant = Mock(codec="mp3", preview=False, bitrate_in_kbps=192)
+        variant.direct_link = "https://storage.yandex.net/redirect"
+        client = Mock()
+        client.tracks_download_info.return_value = [variant]
+        adapter = YandexMusicClient.__new__(YandexMusicClient)
+        adapter.client = client
+
+        with self.assertRaises(TransferError):
+            adapter.open_track_audio("12345")
+
+        redirect.close.assert_called_once()
+        self.assertEqual(get.call_count, 1)
 
     def test_rejects_non_yandex_cdn_url(self):
         variant = Mock(codec="mp3", preview=False, bitrate_in_kbps=192)

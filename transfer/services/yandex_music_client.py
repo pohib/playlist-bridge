@@ -1,5 +1,5 @@
 """Small synchronous adapter for the unofficial Yandex Music API client."""
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
@@ -49,6 +49,17 @@ class YandexMusicClient:
         ]
 
     @staticmethod
+    def _cover_url(value):
+        if not value:
+            return ""
+        value = str(value).replace("%%", "400x400").strip()
+        if not value:
+            return ""
+        if not value.startswith(("https://", "http://")):
+            value = "https://" + value.lstrip("/")
+        return value[:2048]
+
+    @staticmethod
     def _track_payload(track):
         albums = YandexMusicClient._value(track, "albums", []) or []
         album = albums[0] if albums else None
@@ -56,9 +67,13 @@ class YandexMusicClient:
         album_id = YandexMusicClient._value(album, "id")
         if track_id is None or album_id is None:
             return None
-        cover_uri = YandexMusicClient._value(track, "cover_uri") or ""
-        if cover_uri and not str(cover_uri).startswith(("https://", "http://")):
-            cover_uri = "https://" + str(cover_uri).replace("%%", "400x400")
+        cover_uri = (
+            YandexMusicClient._value(track, "cover_uri")
+            or YandexMusicClient._value(album, "cover_uri")
+            or YandexMusicClient._value(track, "og_image")
+            or YandexMusicClient._value(album, "og_image")
+        )
+        cover_uri = YandexMusicClient._cover_url(cover_uri)
         return {
             "id": str(track_id),
             "album_id": str(album_id),
@@ -145,28 +160,54 @@ class YandexMusicClient:
             direct_url = self._value(variant, "direct_link")
             if not direct_url:
                 direct_url = variant.get_direct_link()
-            parsed = urlparse(str(direct_url or ""))
-            host = (parsed.hostname or "").lower()
-            if parsed.scheme != "https" or not (
-                host == "yandex.net"
-                or host == "yandex.ru"
-                or host.endswith((".yandex.net", ".yandex.ru"))
-            ):
-                raise ValueError("Unexpected Yandex CDN URL")
             headers = {"Accept": "audio/mpeg,*/*;q=0.8", "User-Agent": "PlaylistBridge/1.0"}
             if range_header:
                 headers["Range"] = range_header
-            response = requests.get(
-                direct_url, headers=headers, stream=True, timeout=(8, 45),
-                allow_redirects=False,
-            )
-            if response.status_code not in {200, 206}:
-                response.close()
-                raise ValueError("Yandex CDN rejected the audio request")
-            if response.status_code == 206 and not response.headers.get("Content-Range"):
-                response.close()
-                raise ValueError("Yandex CDN returned an invalid byte range")
-            return response
+
+            current_url = str(direct_url or "")
+            for _ in range(6):
+                parsed = urlparse(current_url)
+                host = (parsed.hostname or "").lower()
+                try:
+                    port = parsed.port
+                except ValueError as exc:
+                    raise ValueError("Invalid Yandex CDN port") from exc
+                if (
+                    parsed.scheme != "https"
+                    or parsed.username
+                    or parsed.password
+                    or port not in (None, 443)
+                    or not (
+                        host == "yandex.net"
+                        or host == "yandex.ru"
+                        or host.endswith((".yandex.net", ".yandex.ru"))
+                    )
+                ):
+                    raise ValueError("Unexpected Yandex CDN URL")
+
+                response = requests.get(
+                    current_url, headers=headers, stream=True, timeout=(8, 45),
+                    allow_redirects=False,
+                )
+                if response.status_code in {301, 302, 303, 307, 308}:
+                    location = response.headers.get("Location")
+                    response.close()
+                    if not location:
+                        raise ValueError("Yandex CDN returned an invalid redirect")
+                    current_url = urljoin(current_url, location)
+                    continue
+                if response.status_code not in {200, 206}:
+                    response.close()
+                    raise ValueError("Yandex CDN rejected the audio request")
+                if response.status_code == 206 and not response.headers.get("Content-Range"):
+                    response.close()
+                    raise ValueError("Yandex CDN returned an invalid byte range")
+                content_type = str(response.headers.get("Content-Type", "")).lower()
+                if "text/html" in content_type or "application/json" in content_type:
+                    response.close()
+                    raise ValueError("Yandex CDN returned a non-audio response")
+                return response
+            raise ValueError("Too many Yandex CDN redirects")
         except Exception as exc:
             raise TransferError(
                 "Не удалось получить аудиопоток Яндекс Музыки. Проверьте подписку и доступность композиции."

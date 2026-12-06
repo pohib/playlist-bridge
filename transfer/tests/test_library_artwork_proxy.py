@@ -14,6 +14,9 @@ class ArtworkURLValidationTests(SimpleTestCase):
     def test_allows_known_provider_subdomains(self):
         self.assertTrue(is_allowed_artwork_url("https://images.vk.ru/cover.jpg"))
         self.assertTrue(is_allowed_artwork_url("https://i.scdn.co/image/abc"))
+        self.assertTrue(
+            is_allowed_artwork_url("https://avatars.yandex.net/get-music-content/abc/400x400")
+        )
 
     def test_rejects_untrusted_hosts_and_url_components(self):
         for value in (
@@ -37,7 +40,7 @@ class ProviderArtworkFetchTests(SimpleTestCase):
             "transfer.services.library_artwork_proxy.requests.get",
             return_value=upstream,
         ):
-            body, content_type = fetch_provider_artwork("https://vk.ru/cover.png")
+            body, content_type = fetch_provider_artwork("https://avatars.yandex.net/get-music-content/cover.png")
 
         self.assertEqual(content_type, "image/png")
         self.assertTrue(body.startswith(bytes.fromhex("89504E470D0A1A0A")))

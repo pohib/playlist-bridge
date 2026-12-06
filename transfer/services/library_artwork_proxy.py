@@ -8,6 +8,7 @@ ALLOWED_ARTWORK_DOMAINS = (
     "userapi.com", "mycdn.me", "vk.com", "vk.ru", "vk.me",
     "vkuserphoto.ru", "vkuseraudio.net", "okcdn.ru", "scdn.co",
     "sndcdn.com", "spotifycdn.com", "spotify.com",
+    "avatars.yandex.net", "avatars.mds.yandex.net",
 )
 MAX_ARTWORK_BYTES = 6 * 1024 * 1024
 MAX_ARTWORK_REDIRECTS = 8
