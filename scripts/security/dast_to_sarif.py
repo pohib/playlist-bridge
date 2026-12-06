@@ -59,6 +59,7 @@ LAB_RULES: dict[str, dict[str, Any]] = {
     "06": {
         "title": "Unsafe NLTK pickle deserialization",
         "cwe": "CWE-502",
+        "cve": "CVE-2026-78683",
         "severity": "critical",
         "route": "/_lab/cve/nltk-model/",
         "source": "transfer/vulnerable_views.py",
@@ -69,6 +70,7 @@ LAB_RULES: dict[str, dict[str, Any]] = {
     "07": {
         "title": "Proxy-Authorization forwarding exposure",
         "cwe": "CWE-200",
+        "cve": "CVE-2023-32681",
         "severity": "medium",
         "route": "/_lab/cve/requests-redirect/",
         "source": "requirements-vulnerable.txt",
@@ -241,12 +243,19 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             "fullDescription": {"text": description},
             "help": {"text": spec["remediation"]},
             "defaultConfiguration": {"level": _level(spec["severity"])},
-            "properties": {"tags": ["security", "DAST", spec["cwe"], f"LAB-{lab_id}"], "severity": spec["severity"], "precision": "very-high", "security-severity": _security_score(spec["severity"])},
+            "properties": {"tags": ["security", "DAST", spec["cwe"], f"LAB-{lab_id}"] + ([spec["cve"]] if spec.get("cve") else []), "severity": spec["severity"], "precision": "very-high", "security-severity": _security_score(spec["severity"])},
         }
+        result_properties = {
+            "scanner": "playlist-bridge LAB DAST",
+            "lab": f"LAB-{lab_id}",
+            "remediation": spec["remediation"],
+            "endpoint": endpoint,
+        }
+        if spec.get("cve"):
+            result_properties["cve"] = spec["cve"]
         results.append(_result(
             rule_id, title, description, spec["severity"], source_path, spec["cwe"], evidence,
-            {"scanner": "playlist-bridge LAB DAST", "lab": f"LAB-{lab_id}", "remediation": spec["remediation"], "endpoint": endpoint},
-            source_line,
+            result_properties, source_line,
         ))
     return results, rules
 
