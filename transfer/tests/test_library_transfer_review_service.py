@@ -265,7 +265,11 @@ class LibraryTransferReviewServiceTests(TestCase):
         self.assertIsNotNone(review.completed_at)
         self.assertEqual(
             list(review.events.values_list("event_type", flat=True)),
-            [LibraryTransferEvent.Type.TRACK_SKIPPED, LibraryTransferEvent.Type.TRACK_SKIPPED, LibraryTransferEvent.Type.COMPLETED],
+            [
+                LibraryTransferEvent.Type.TRACK_SKIPPED,
+                LibraryTransferEvent.Type.TRACK_SKIPPED,
+                LibraryTransferEvent.Type.COMPLETED,
+            ],
         )
 
     def test_skip_all_is_rejected_before_review_or_for_another_profile(self):
