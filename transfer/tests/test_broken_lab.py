@@ -1,8 +1,8 @@
+import importlib
+import pathlib
 import pickle
 import subprocess
 import tempfile
-from pathlib import Path
-from importlib import import_module
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -21,7 +21,7 @@ VULNERABLE_MIDDLEWARE = tuple(
 
 class BrokenLabConfigurationTests(TestCase):
     def test_vulnerable_settings_expose_the_documented_misconfigurations(self):
-        vulnerable = import_module("config.settings_vulnerable")
+        vulnerable = importlib.import_module("config.settings_vulnerable")
 
         self.assertTrue(vulnerable.DEBUG)
         self.assertEqual(
@@ -185,7 +185,7 @@ class BrokenLabCveTests(TestCase):
 
         self.assertEqual(nltk.__version__, "3.9.4")
 
-        marker_path = Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
+        marker_path = pathlib.Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
         marker_path.unlink(missing_ok=True)
 
         class MarkerPayload:
