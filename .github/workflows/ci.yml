@@ -31,7 +31,7 @@ jobs:
             requirements-dev.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Install isolated vulnerable lab dependencies
-        if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken'
+        if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken'
         run: pip install -r requirements-vulnerable.txt
       - name: Lint
         run: ruff check .
@@ -82,19 +82,19 @@ jobs:
         if: always()
         run: bandit -r config transfer -x 'transfer/tests/*.py,transfer/test*.py,transfer/tests.py' -f sarif -o bandit.sarif -l --exit-zero
       - name: Enforce Bandit findings
-        if: always() && github.ref != 'refs/heads/broken'
+        if: always() && github.ref != 'refs/heads/broken' && github.head_ref != 'broken' && github.base_ref != 'broken'
         run: bandit -r config transfer -x 'transfer/tests/*.py,transfer/test*.py,transfer/tests.py' -l
       - name: Semgrep SAST (SARIF report)
         if: always()
         run: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.186.0 semgrep scan --config p/security-audit --config p/owasp-top-ten --sarif --output /src/semgrep.sarif /src
       - name: Enforce Semgrep findings
-        if: always() && github.ref != 'refs/heads/broken'
+        if: always() && github.ref != 'refs/heads/broken' && github.head_ref != 'broken' && github.base_ref != 'broken'
         run: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.186.0 semgrep scan --config p/security-audit --config p/owasp-top-ten --error /src
       - name: Python dependency audit
         if: always()
         run: pip-audit -r requirements.txt -r requirements-dev.txt
       - name: Vulnerable lab dependency audit (report only)
-        if: always() && (github.ref == 'refs/heads/broken' || github.head_ref == 'broken')
+        if: always() && (github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken')
         continue-on-error: true
         run: pip-audit -r requirements-vulnerable.txt
       - name: Gitleaks full Git history scan
@@ -112,7 +112,7 @@ jobs:
           exit-code: "0"
           severity: MEDIUM,HIGH,CRITICAL
       - name: Trivy filesystem enforcement
-        if: always() && github.ref != 'refs/heads/broken'
+        if: always() && github.ref != 'refs/heads/broken' && github.head_ref != 'broken' && github.base_ref != 'broken'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
