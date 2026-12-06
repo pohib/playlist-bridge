@@ -8,7 +8,6 @@ import pickle
 import subprocess
 import tempfile
 
-
 MARKER_PATH = os.path.join(tempfile.gettempdir(), "nltk-cve-78683-lab-proof.txt")
 
 
