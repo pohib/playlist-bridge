@@ -157,3 +157,14 @@ class LibraryTransferLiveStatusApiTests(TestCase):
             str(self.transfer.items.get(source_track=self.tracks[1]).pk),
         ])
         self.assertTrue(delta["items_cursor"])
+
+
+    def test_review_template_exposes_bulk_skip_action_and_updates_it_from_live_state(self):
+        template_path = Path(__file__).resolve().parents[1] / "templates/transfer/transfer_review.html"
+        script_path = Path(__file__).resolve().parents[1] / "static/transfer/js/transfer-review-live.js"
+        template = template_path.read_text(encoding="utf-8")
+        script = script_path.read_text(encoding="utf-8")
+        self.assertIn("skip_all_transfer_items", template)
+        self.assertIn("transfer-skip-all-form", template)
+        self.assertIn('data.status !== "review" || !data.pending', script)
+        self.assertIn("window.confirm", script)
