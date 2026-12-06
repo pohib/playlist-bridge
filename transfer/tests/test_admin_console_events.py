@@ -413,6 +413,31 @@ class AdminConsoleEventCenterTests(TestCase):
         self.assertEqual(response.context["date_from"], "")
         self.assertEqual(response.context["date_to"], "")
 
+    def test_acknowledgement_endpoint_is_staff_only_even_for_nonstaff_superuser(self):
+        nonstaff_superuser = get_user_model().objects.create_user(
+            username="events-root-without-staff",
+            password="test-password",
+            is_superuser=True,
+            is_staff=False,
+        )
+        event = UserSecurityEvent.objects.create(
+            username_snapshot="protected-account",
+            event_type=UserSecurityEvent.EventType.LOGIN_FAILED,
+        )
+        self.client.force_login(nonstaff_superuser)
+
+        response = self.client.post(reverse("admin_console_acknowledge_event"), {
+            "event_type": "security",
+            "event_id": str(event.pk),
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+        self.assertFalse(AdminAuditEvent.objects.filter(
+            action="events.acknowledged",
+            target_id=str(event.pk),
+        ).exists())
+
     def test_acknowledgement_endpoint_is_post_only(self):
         self.client.force_login(self.superuser)
 
