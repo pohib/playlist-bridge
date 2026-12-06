@@ -15,7 +15,7 @@
 
 ### 3.1 Обнаружение workflow
 
-    export BASE=http://127.0.0.1:8000
+    export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab03
     nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab03/nmap.txt
     curl -sS -D evidence/lab03/root.headers -o evidence/lab03/root.html "$BASE/"
