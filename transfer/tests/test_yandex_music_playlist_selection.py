@@ -82,6 +82,44 @@ class YandexMusicPlaylistSelectionServiceTests(TestCase):
         )
         client.playlist_tracks.assert_called_once_with(client.my_playlists.return_value[1])
 
+    def test_imports_liked_tracks_as_dedicated_playlist(self):
+        client = Mock()
+        client.account_uid = "123"
+        client.my_playlists.return_value = []
+        client.liked_tracks.return_value = [
+            {"id": "10", "album_id": "90", "title": "Liked track", "artists": ["Artist"]},
+            {"id": "11", "album_id": "91", "title": "Second liked track", "artists": ["Artist"]},
+        ]
+
+        imported, track_count, skipped = import_selected_yandex_music_playlists(
+            self.profile, client, ["liked"],
+        )
+
+        self.assertEqual((imported, track_count, skipped), (1, 2, 0))
+        playlist = self.profile.playlists.get()
+        self.assertEqual(playlist.title, "Мне нравится")
+        self.assertEqual(playlist.tracks.count(), 2)
+        self.assertEqual(
+            playlist.external_url,
+            "https://music.yandex.ru/users/123/playlists/3",
+        )
+
+    def test_does_not_duplicate_already_imported_liked_tracks(self):
+        LibraryPlaylist.objects.create(
+            profile=self.profile,
+            title="Мне нравится",
+            provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            external_url="https://music.yandex.ru/users/123/playlists/3",
+        )
+        client = Mock()
+        client.account_uid = "123"
+        client.my_playlists.return_value = []
+
+        result = import_selected_yandex_music_playlists(self.profile, client, ["liked"])
+
+        self.assertEqual(result, (0, 0, 1))
+        client.liked_tracks.assert_not_called()
+
     def test_rejects_forged_playlist_id_before_loading_tracks(self):
         client = Mock()
         client.account_uid = "123"
@@ -138,6 +176,7 @@ class YandexMusicPlaylistSelectionViewTests(TestCase):
         provider = Mock()
         provider.account_uid = "123"
         provider.liked_tracks.return_value = []
+        provider.my_playlists.return_value = [
             self.resource(1, "Road trip"),
             self.resource(2, "Favorites"),
         ]
