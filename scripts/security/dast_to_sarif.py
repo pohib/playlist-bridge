@@ -24,8 +24,8 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
     "03": {
         "title": "CSRF protection disabled",
         "cwe": "CWE-352",
-        "severity": "high",
-        "description": "The synthetic state-changing request succeeded without a CSRF token.",
+        "severity": "medium",
+        "description": "The state-changing request succeeded without a CSRF token. This proves missing server-side token enforcement; browser cross-site cookie behavior (including SameSite) is not established by this HTTP check alone.",
         "remediation": "Enable Django CsrfViewMiddleware, retain CSRF protection on state-changing views, and validate Origin/Referer and CSRF tokens in an authenticated retest.",
     },
     "04": {
