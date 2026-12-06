@@ -8,7 +8,6 @@ from django.urls import reverse
 
 from ..models import AdminAuditEvent, LibraryPlaylist, LibraryProfile, LibraryTrack, OAuthCredential
 
-
 TEST_STORAGE_SETTINGS = {
     "STORAGES": {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
