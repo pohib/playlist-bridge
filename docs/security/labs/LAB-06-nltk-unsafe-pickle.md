@@ -36,7 +36,7 @@ Get-FileHash .\lab-model.pkl -Algorithm SHA256
 1. Проверить `requirements-vulnerable.txt` и фактическую версию NLTK в контейнере.
 2. Проследить `/_lab/cve/nltk-model/` до `insecure_nltk_model_import`.
 3. Подтвердить передачу пользовательских байтов в `nltk.picklesec.pickle_load`.
-4. Сопоставить вызов с официальным advisory NLTK GHSA-rhp5-r9x4-f5g2 / CVE-2026-78683.
+4. Сопоставить вызов с официальным advisory NLTK [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2) / CVE-2026-78683.
 5. Указать ограничение: данный endpoint напрямую вызывает sink и не подтверждает достижимость всего пути `TransitionParser.parse()` в штатном приложении.
 
 Команда версии:
@@ -48,7 +48,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 ## 6. Оценка риска
 
 - **CWE-502:** Deserialization of Untrusted Data.
-- **CVE-2026-78683:** сверить affected/fixed versions с официальным advisory на дату выполнения.
+- **CVE-2026-78683:** affected NLTK `<=3.9.4`, fixed в `3.10.0`. Официальный advisory: [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2).
 - Подтверждено только поведение конкретного sink и маркерного артефакта.
 - Условия: endpoint достижим, файл контролируется атакующим, уязвимая реализация присутствует.
 - Не утверждать, что штатная бизнес-функция Playlist Bridge использует NLTK, если это не доказано.
@@ -73,7 +73,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 | Методика | Blackbox → Whitebox → dependency fix → retest |
 | Точка входа / метод | POST /_lab/cve/nltk-model/; multipart model |
 | CWE / CVE | CWE-502 / CVE-2026-78683 |
-| CVSS | [официальный advisory score и применимость к данной конфигурации; не переносить без проверки] |
+| CVSS | Upstream CVSS 4.0: 9.4 (Critical), `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H`; app-level оценка зависит от достижимости и доверия к model file |
 | Актив / CIA | Процесс web-контейнера, модельный артефакт и доступные процессу ресурсы |
 | Предусловия / роль | [аутентификация, доступ к upload endpoint, лимит файла, версия NLTK] |
 | Инструменты и версии | [Burp/curl/Python/Docker, генератор payload, версии] |
