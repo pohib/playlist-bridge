@@ -23,7 +23,6 @@ from pathlib import Path
 import requests
 import urllib3
 
-
 ORIGIN_HOSTS = {"127.0.0.1", "localhost"}
 PROXY_USERNAME = "lab-proxy-user"
 PROXY_PASSWORD = "synthetic-only-password"
