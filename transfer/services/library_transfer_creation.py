@@ -40,8 +40,41 @@ def _ensure_operation_review(*, review, playlist, target_provider, tracks):
     )
 
 
+def _matching_snapshot(tracks, matched, unmatched):
+    """Capture the exact per-source-track decisions used for remote publication."""
+    pending = {track.pk: candidates for track, candidates in unmatched}
+    return {
+        str(track.pk): {
+            "matched": matched.get(track.pk),
+            "candidates": pending.get(track.pk, []),
+        }
+        for track in tracks
+    }
+
+
+def _restore_matching_snapshot(*, operation, tracks):
+    """Restore decisions from the confirmed operation, never from a fresh search."""
+    snapshot = operation.result.get("matching_snapshot")
+    if not isinstance(snapshot, dict) or set(snapshot) != {str(track.pk) for track in tracks}:
+        raise TransferError(
+            "В журнале подтверждённой публикации нет полного снимка сопоставлений. "
+            "Автоматическое восстановление остановлено для защиты истории переноса."
+        )
+    matched, unmatched = {}, []
+    for track in tracks:
+        decision = snapshot[str(track.pk)]
+        if not isinstance(decision, dict):
+            raise TransferError("Снимок сопоставлений повреждён; восстановление остановлено.")
+        result = decision.get("matched")
+        if result:
+            matched[track.pk] = result
+        else:
+            unmatched.append((track, decision.get("candidates") or []))
+    return matched, unmatched
+
+
 def _run_journaled_publish(
-    *, review, callback, intended_ids, dispatch_token=None
+    *, review, callback, intended_ids, matching_snapshot, dispatch_token=None
 ):
     """Persist intent before mutation and reuse confirmed results after local failures."""
     if review is None:
@@ -61,6 +94,11 @@ def _run_journaled_publish(
         ).first()
         if operation:
             if operation.status == LibraryTransferOperation.Status.SUCCEEDED:
+                if not operation.result.get("matching_snapshot"):
+                    raise TransferError(
+                        "Подтверждённая публикация не содержит снимка сопоставлений. "
+                        "Повторная публикация заблокирована; требуется сверка."
+                    )
                 return operation, operation.result["provider_result"]
             raise TransferError(
                 "Публикация этого переноса уже запускалась. "
@@ -74,6 +112,7 @@ def _run_journaled_publish(
             result={
                 "provider": review.target_provider,
                 "intended_track_ids": [str(value) for value in intended_ids],
+                "matching_snapshot": matching_snapshot,
                 "stage": "intent_recorded",
             },
         )
@@ -193,12 +232,16 @@ def create_library_transfer(
                 client.add_items(token, created_id, target_ids)
                 return created_id
 
+            snapshot = _matching_snapshot(tracks, matched, unmatched)
             _operation, target_id = _run_journaled_publish(
                 review=review,
                 callback=publish_spotify_playlist,
                 intended_ids=target_ids,
+                matching_snapshot=snapshot,
                 dispatch_token=dispatch_token,
             )
+            if _operation is not None and _operation.result.get("matching_snapshot"):
+                matched, unmatched = _restore_matching_snapshot(operation=_operation, tracks=tracks)
         target_url = (
             f"https://open.spotify.com/playlist/{target_id}" if target_id else ""
         )
@@ -234,12 +277,16 @@ def create_library_transfer(
                     ),
                 }
 
+            snapshot = _matching_snapshot(tracks, matched, unmatched)
             _operation, result = _run_journaled_publish(
                 review=review,
                 callback=publish_soundcloud_playlist,
                 intended_ids=target_ids,
+                matching_snapshot=snapshot,
                 dispatch_token=dispatch_token,
             )
+            if _operation is not None and _operation.result.get("matching_snapshot"):
+                matched, unmatched = _restore_matching_snapshot(operation=_operation, tracks=tracks)
             target_id = str(result["id"])
             target_url = result["permalink_url"] or "https://soundcloud.com"
     elif target_provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
@@ -291,14 +338,18 @@ def create_library_transfer(
                     client.add_tracks(created_id, batch_tracks)
                 return created_id, created["url"]
 
+            snapshot = _matching_snapshot(tracks, matched, unmatched)
             _operation, (target_id, target_url) = _run_journaled_publish(
                 review=review,
                 callback=publish_yandex_playlist,
                 intended_ids=[
                     candidate["id"] for candidate in target_ids
                 ],
+                matching_snapshot=snapshot,
                 dispatch_token=dispatch_token,
             )
+            if _operation is not None and _operation.result.get("matching_snapshot"):
+                matched, unmatched = _restore_matching_snapshot(operation=_operation, tracks=tracks)
     else:
         raise TransferError("Неизвестный целевой музыкальный сервис.")
 
