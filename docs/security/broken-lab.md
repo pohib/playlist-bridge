@@ -298,7 +298,7 @@ CVE-сценарии демонстрируют известные дефект�
 
    ```powershell
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('Django:', django.get_version())"
-   docker compose -f compose.yaml -f compose.vulnerable.yaml exec db psql -U "$env:POSTGRES_USER" -d "$env:POSTGRES_DB" -c "SELECT version();"
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT version();"'
    ```
 
    Если имена сервиса или переменных БД в локальном `.env` отличаются, используйте фактические значения из `compose.yaml` и `.env`. Не вставляйте секреты окружения в отчёт.
