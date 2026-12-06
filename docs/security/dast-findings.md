@@ -24,3 +24,8 @@ manufacture an HTTP finding for a scenario that has no HTTP proof.
 SARIF locations are navigation anchors, not a substitute for the full evidence
 artifact. Review the matching workflow artifact for the complete ZAP or LAB
 transcript before triaging or closing an alert.
+
+GitHub's SARIF `security-severity` field uses normalized priority bands
+(critical 9.5, high 8.0, medium 5.5, low 2.5) so the findings are treated as
+security alerts and can be filtered by severity. These are prioritization values,
+not CVSS scores; CVSS remains documented separately in each LAB passport.
