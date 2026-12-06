@@ -163,3 +163,20 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 **Шаблон описания результата:** «В рамках LAB-01 была проверена обработка неизвестных URL. Запрос [URL] вернул [фактический результат]. Blackbox-наблюдение подтвердило [сведения]. Whitebox-анализ выявил [настройка/первопричина]. Уязвимость классифицирована как CWE-215. После исправления [изменение] повторный запрос вернул [результат], что [подтвердило/не подтвердило] устранение проблемы».
 
 **Реестр приложений:** E-01 обезличенный HTTP request/response; E-02 заметки разведки; E-03 фрагмент конфигурации/commit; E-04 diff исправления; E-05 результат ретеста. Для каждого артефакта указать имя, дату, SHA-256 и что именно он доказывает.
+
+
+## Приложение A. Разбор команд и воспроизведение из Kali
+
+    nmap -n -Pn -sT -sV -p 8001 127.0.0.1
+    whatweb -a 1 http://127.0.0.1:8001/
+    curl -sS -i http://127.0.0.1:8001/
+    curl -sS -i http://127.0.0.1:8001/robots.txt
+    curl -sS -i http://127.0.0.1:8001/sitemap.xml
+
+Nmap: -n отключает DNS; -Pn пропускает host discovery; -sT использует TCP connect; -sV определяет сервис/версию; -p 8001 ограничивает проверку портом стенда. WhatWeb -a 1 — низкоинтенсивный fingerprint. В curl -s скрывает progress meter, -S сохраняет сообщения об ошибках, -i добавляет HTTP-заголовки. Сравни status, Server, Content-Type и штатную 404.
+
+    PATH_MISSING="/__recon_missing_$(date +%s)_not_found__"
+    printf 'Путь: %s\n' "$PATH_MISSING"
+    curl -sS -i "http://127.0.0.1:8001$PATH_MISSING"
+
+date +%s формирует уникальный суффикс; присваивание сохраняет путь в переменной shell; printf показывает его; $PATH_MISSING подставляет значение в URL. Подтверждение — фактическая Django debug page с URL patterns/внутренними путями, а не просто HTTP 404. После Blackbox проверь эффективные DEBUG и ROOT_URLCONF командой из раздела Whitebox; не печатай SECRET_KEY. Ретест — тот же запрос после DEBUG=False: стандартная ошибка без traceback и URL inventory.
