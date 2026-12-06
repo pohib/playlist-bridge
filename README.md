@@ -40,7 +40,7 @@ transfer/
   tests/                 тесты приложения
 nginx/                   локальный reverse proxy
 scripts/                 PowerShell запуск, остановка, backup/restore
-deploy/                   Пример Caddy TLS reverse proxy
+deploy/                   Пример host Nginx TLS reverse proxy
 compose*.yaml            Docker Compose конфигурации
 ~~~
 
@@ -132,13 +132,13 @@ docker compose -f compose.yaml -f compose.dev.yaml down
 
 Не используйте down -v, если не хотите удалить dev-базу и Redis volume.
 
-### 3. Production без Cloudflare Tunnel (Linux + собственный домен + Caddy)
+### 3. Production без Cloudflare Tunnel (Linux + собственный домен + Nginx)
 
-Для постоянного публичного запуска используйте Linux-сервер с публичным IP, DNS-доменом и TLS reverse proxy. В этом сценарии Cloudflare Tunnel и `cloudflared` не нужны: Caddy работает непосредственно на сервере, получает сертификат Let's Encrypt и проксирует HTTPS в локальный Nginx контейнер.
+Для постоянного публичного запуска используйте Linux-сервер с публичным IP, DNS-доменом и Nginx на хосте. В этом сценарии Cloudflare Tunnel и `cloudflared` не нужны: host Nginx принимает HTTP/HTTPS, Certbot получает и обновляет сертификат Let's Encrypt, а Nginx проксирует запросы во внутренний Nginx контейнера.
 
-**Схема:** Интернет → Caddy (80/443, TLS) → Nginx в Docker (127.0.0.1:8000) → Django/Gunicorn → PostgreSQL/Redis.
+**Схема:** Интернет → host Nginx (80/443, TLS) → Nginx в Docker (127.0.0.1:8000) → Django/Gunicorn → PostgreSQL/Redis.
 
-1. Подготовьте Ubuntu Server (рекомендуется актуальный LTS), установите Docker Engine + Compose plugin и Caddy из официального репозитория Caddy. Настройте DNS A-запись домена на публичный IPv4 сервера; если публикуете AAAA, он тоже должен вести на этот сервер.
+1. Подготовьте Ubuntu Server (рекомендуется актуальный LTS), установите Docker Engine + Compose plugin, Nginx и Certbot с модулем Certbot Nginx из репозиториев Ubuntu. Настройте DNS A-запись домена на публичный IPv4 сервера; если публикуете AAAA, он тоже должен вести на этот сервер.
 2. Откройте входящие TCP 80 и 443 в firewall/security group. Не открывайте наружу 8000, 5432 или 6379. Compose публикует Nginx только на `127.0.0.1:8000`; PostgreSQL и Redis наружу не публикуются.
 3. Разместите проект на сервере и подготовьте окружение:
 
@@ -188,17 +188,19 @@ docker compose exec web python manage.py createsuperuser
 curl -fsS http://127.0.0.1:8000/healthz/
 ~~~
 
-6. Настройте Caddy. Скопируйте пример из репозитория в системный конфиг, замените домен и проверьте его:
+6. Настройте host Nginx. Скопируйте пример конфигурации, замените домен и включите сайт:
 
 ~~~bash
-sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
-sudo sed -i 's/example.com/music.example.com/g' /etc/caddy/Caddyfile
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl enable --now caddy
-sudo systemctl reload caddy
+sudo cp deploy/nginx-site.conf /etc/nginx/sites-available/playlist-bridge
+sudo nano /etc/nginx/sites-available/playlist-bridge  # замените server_name на свой домен
+sudo ln -s /etc/nginx/sites-available/playlist-bridge /etc/nginx/sites-enabled/playlist-bridge
+sudo nginx -t
+sudo systemctl enable --now nginx
+sudo systemctl reload nginx
+sudo certbot --nginx --redirect -d music.example.com
 ~~~
 
-Caddy должен иметь возможность слушать порты 80/443 и обращаться к `127.0.0.1:8000`. При корректных DNS и открытых портах Caddy автоматически получит и будет продлевать TLS-сертификат. Проверьте:
+Host Nginx должен слушать порты 80/443 и обращаться к `127.0.0.1:8000`. Certbot настроит TLS и автоматическое продление сертификата; проверьте:
 
 ~~~bash
 curl -fsS https://music.example.com/healthz/
@@ -225,7 +227,7 @@ docker compose logs --tail=100 web worker celery-beat
 
 ### 4. Временный Cloudflare Tunnel (только для разработки и тестов)
 
-Эти скрипты оставлены для прежнего локального сценария. Для постоянного production-домена используйте шаг 3 с Caddy; Quick Tunnel не нужен.
+Эти скрипты оставлены для прежнего локального сценария. Для постоянного production-домена используйте шаг 3 с host Nginx и Certbot; Quick Tunnel не нужен.
 
 ~~~powershell
 winget install --id Cloudflare.cloudflared -e
