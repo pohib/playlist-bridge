@@ -255,3 +255,29 @@ class LandingAndAdminConsoleTests(TestCase):
         self.client.force_login(staff)
         self.assertEqual(self.client.get(reverse("admin_console")).status_code, 403)
         self.assertEqual(self.client.get(reverse("admin_console_users")).status_code, 403)
+
+    def test_admin_console_stylesheets_load_in_cascade_order(self):
+        admin = get_user_model().objects.create_superuser(
+            username="console-style-admin", email="style-admin@example.test", password="test-password"
+        )
+        self.client.force_login(admin)
+        response = self.client.get(reverse("admin_console"))
+        self.assertEqual(response.status_code, 200)
+
+        stylesheet_paths = (
+            "transfer/styles/main.css",
+            "transfer/styles/main-dashboard.css",
+            "transfer/styles/main-library.css",
+            "transfer/styles/main-theme.css",
+            "transfer/styles/main-player.css",
+            "transfer/styles/main-integrations.css",
+            "transfer/styles/main-transfers.css",
+            "transfer/styles/admin-console.css",
+            "transfer/styles/admin-console-tables.css",
+            "transfer/styles/admin-console-transfers.css",
+        )
+        positions = [response.content.index(path.encode()) for path in stylesheet_paths]
+        self.assertEqual(positions, sorted(positions))
+        for stylesheet_path in stylesheet_paths:
+            self.assertTrue(finders.find(stylesheet_path), stylesheet_path)
+

@@ -1,0 +1,240 @@
+/* IP ban registry */
+.admin-ip-ban-create { display:grid; grid-template-columns:minmax(150px,.8fr) minmax(180px,1.3fr) minmax(130px,.7fr) auto; gap:10px; align-items:end; }
+.admin-ip-ban-create label { display:grid; gap:6px; color:var(--muted); font-size:11px; min-width:0; }
+.admin-ip-ban-create input { width:100%; min-width:0; min-height:42px; padding:9px 12px; border:1px solid var(--line); border-radius:11px; background:rgba(7,13,24,.92); color:var(--text); font:12px system-ui; }
+.admin-ip-ban-create input:focus { outline:0; border-color:rgba(111,220,194,.72); box-shadow:0 0 0 3px rgba(93,201,187,.12); }
+.admin-ip-ban-create button { min-height:42px; padding:0 16px; }
+.admin-ip-ban-status { display:inline-flex; align-items:center; gap:6px; padding:5px 8px; border-radius:8px; font-size:10px; white-space:nowrap; }
+.admin-ip-ban-status.active { color:var(--green); background:rgba(115,230,168,.1); }
+.admin-ip-ban-status.expired { color:var(--amber); background:rgba(255,191,102,.1); }
+.admin-ip-ban-status.revoked { color:var(--muted); background:rgba(142,164,188,.1); }
+@media(max-width:850px){.admin-ip-ban-create{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.admin-ip-ban-create{grid-template-columns:1fr}}
+
+
+/* Table overflow containment: keep wide data inside its own panel, never the page. */
+.admin-content,
+.admin-content > *,
+.admin-panel,
+.admin-panel > *,
+.admin-two-column,
+.admin-two-column > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-panel.admin-table-wrap,
+.admin-table-wrap {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  contain: inline-size;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(115,230,168,.38) rgba(7,13,24,.35);
+}
+.admin-table-wrap::-webkit-scrollbar { height: 9px; }
+.admin-table-wrap::-webkit-scrollbar-track { background: rgba(7,13,24,.35); border-radius: 99px; }
+.admin-table-wrap::-webkit-scrollbar-thumb { background: rgba(115,230,168,.35); border: 2px solid rgba(7,13,24,.35); border-radius: 99px; }
+.admin-table-wrap > .admin-table {
+  margin: 0;
+  max-width: none;
+}
+.admin-table th,
+.admin-table td {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.admin-table td > *,
+.admin-table td form,
+.admin-table td details,
+.admin-table td details form {
+  max-width: 100%;
+  min-width: 0;
+}
+.admin-table details input,
+.admin-table details select,
+.admin-table details button {
+  max-width: 100%;
+}
+.admin-table td details .admin-role-permissions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  min-width: 0;
+}
+.admin-table details .admin-role-permissions label,
+.admin-table details .admin-role-permissions span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-groups-table {
+  min-width: 900px;
+  table-layout: fixed;
+}
+.admin-groups-table th:nth-child(1),
+.admin-groups-table td:nth-child(1) { width: 22%; }
+.admin-groups-table th:nth-child(2),
+.admin-groups-table td:nth-child(2) { width: 12%; }
+.admin-groups-table th:nth-child(3),
+.admin-groups-table td:nth-child(3) { width: 66%; }
+.admin-groups-table td:nth-child(3) > small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .admin-table { min-width: 760px; }
+}
+
+
+/* IP registry filters: one aligned row on desktop, deliberate stacking on narrow screens. */
+.admin-ip-ban-filter {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(180px, 230px) auto auto;
+  align-items: end;
+  gap: 12px;
+  width: 100%;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid rgba(151,177,218,.16);
+  border-radius: 14px;
+  background: linear-gradient(110deg,rgba(20,31,50,.88),rgba(14,22,38,.82));
+  box-shadow: inset 0 1px rgba(255,255,255,.025), 0 8px 24px rgba(0,0,0,.1);
+}
+.admin-ip-ban-filter label {
+  display: grid;
+  align-content: end;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  color: #aab9cc;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.admin-ip-ban-filter input,
+.admin-ip-ban-filter select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(155,181,221,.2);
+  border-radius: 12px;
+  background-color: rgba(7,13,24,.92);
+  color: var(--text);
+  font: 12px system-ui,sans-serif;
+}
+.admin-ip-ban-filter button {
+  min-width: 100px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+.admin-ip-ban-filter > a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  color: #c0ccdc;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.admin-ip-ban-filter > a:hover { color: var(--green); }
+.admin-ip-ban-filter input:focus,
+.admin-ip-ban-filter select:focus {
+  outline: 0;
+  border-color: rgba(111,220,194,.72);
+  box-shadow: 0 0 0 3px rgba(93,201,187,.12);
+}
+
+/* The table panel clips its own horizontal overflow; keep its heading padded. */
+.admin-panel.admin-table-wrap > .admin-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 62px;
+  margin: 0;
+  padding: 18px 20px 14px;
+}
+.admin-panel.admin-table-wrap > .admin-panel-heading h2 {
+  margin: 5px 0 0;
+  line-height: 1.35;
+}
+.admin-panel.admin-table-wrap > .admin-panel-heading .admin-overline {
+  display: block;
+  line-height: 1.4;
+}
+.admin-panel.admin-table-wrap > .admin-table {
+  margin-top: 0;
+}
+@media (max-width: 850px) {
+  .admin-ip-ban-filter {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  }
+  .admin-ip-ban-filter label:first-child { grid-column: 1 / -1; }
+  .admin-ip-ban-filter button,
+  .admin-ip-ban-filter > a { justify-self: start; }
+}
+@media (max-width: 560px) {
+  .admin-ip-ban-filter {
+    grid-template-columns: minmax(0,1fr);
+    gap: 11px;
+    padding: 13px;
+  }
+  .admin-ip-ban-filter label:first-child { grid-column: auto; }
+  .admin-ip-ban-filter button { width: 100%; }
+  .admin-ip-ban-filter > a { min-height: 32px; }
+  .admin-panel.admin-table-wrap > .admin-panel-heading { padding: 16px 14px 12px; }
+}
+.admin-stat-ip{min-width:0}.admin-stat-ip strong{min-width:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere;word-break:break-word}.admin-stat-ip code{display:block;max-width:100%;font-size:12px;font-weight:600;white-space:normal;overflow-wrap:anywhere;word-break:break-all}
+
+
+/* Final layout constraints for dense control-center content. */
+.admin-content :is(.admin-panel, .admin-stat, .admin-table-wrap, .admin-two-column, .admin-detail-list) {
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-content :is(form, fieldset, label, details, summary) {
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-content :is(input, select, textarea, button) {
+  max-width: 100%;
+}
+.admin-content :is(code, pre, .admin-row-main small, .admin-detail-list dd) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.admin-content :is(img, svg, video, canvas) {
+  max-width: 100%;
+  height: auto;
+}
+.admin-content .admin-two-column {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.admin-content .admin-table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 560px) {
+  .admin-main { padding-inline: 12px; }
+  .admin-topbar { gap: 10px; }
+  .admin-topbar > div:first-child { min-width: 0; }
+  .admin-topbar strong { overflow-wrap: anywhere; }
+  .admin-identity { min-width: 0; }
+  .admin-content .admin-panel { padding: 13px; }
+  .admin-content .admin-table-wrap { padding: 0; }
+}
+
+

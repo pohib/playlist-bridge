@@ -1,0 +1,252 @@
+/* Library-transfer queue: status diagnostics without exposing provider credentials. */
+.admin-library-transfer-section {
+  margin-top: 32px;
+}
+.admin-library-transfer-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+}
+.admin-library-transfer-summary .admin-stat {
+  min-height: 142px;
+  gap: 12px;
+}
+.admin-library-transfer-summary .admin-stat > span,
+.admin-library-transfer-summary .admin-stat small {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.admin-library-transfer-filter {
+  margin-top: 16px;
+}
+.admin-library-transfer-table {
+  min-width: 1080px;
+}
+.admin-library-transfer-table td {
+  vertical-align: top;
+}
+.admin-library-transfer-table .stage-cell {
+  min-width: 190px;
+  max-width: 280px;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.admin-library-transfer-table .duration-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.admin-library-transfer-progress {
+  display: grid;
+  min-width: 100px;
+  gap: 5px;
+}
+.admin-library-transfer-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--green);
+}
+.admin-library-transfer-progress span {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin-layout .library-transfer-stale {
+  color: var(--amber);
+}
+@media (max-width: 700px) {
+  .admin-library-transfer-section {
+    margin-top: 24px;
+  }
+  .admin-library-transfer-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .admin-library-transfer-summary .admin-stat {
+    min-height: 132px;
+    padding: 14px;
+  }
+  .admin-library-transfer-summary .admin-stat strong {
+    font-size: clamp(22px, 7vw, 28px);
+  }
+  .admin-library-transfer-table {
+    min-width: 980px;
+  }
+}
+
+
+/* Library-transfer detail: compact operational summary and readable item diagnostics. */
+.admin-library-transfer-detail {
+  display: grid;
+  gap: 18px;
+}
+.admin-library-transfer-detail .admin-detail-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  column-gap: 24px;
+}
+.admin-library-transfer-detail .admin-detail-list > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.admin-library-transfer-detail .admin-detail-list dd {
+  max-width: 100%;
+  text-align: left;
+  line-height: 1.5;
+}
+.admin-transfer-item-title {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.admin-transfer-item-title strong {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.admin-transfer-item-title small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.admin-transfer-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.admin-transfer-detail-actions a {
+  color: var(--green);
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .admin-library-transfer-detail .admin-detail-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* Transfer detail: align progress and activity diagnostics with the queue cards. */
+.admin-transfer-detail-progress {
+  min-width: 0;
+  max-width: 320px;
+  gap: 8px;
+}
+.admin-transfer-detail-progress progress {
+  height: 8px;
+}
+.admin-transfer-detail-progress span {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.admin-transfer-activity-age {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+@media (max-width: 700px) {
+  .admin-transfer-detail-progress {
+    max-width: 100%;
+  }
+}
+
+/* Library-transfer event history: compact, chronological diagnostics. */
+.admin-transfer-event-panel {
+  margin-top: 18px;
+}
+.admin-transfer-event-timeline {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-transfer-event {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.admin-transfer-event-marker {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 12px rgba(118, 207, 255, .35);
+}
+.admin-transfer-event-content {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.admin-transfer-event-content strong {
+  color: var(--text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.admin-transfer-event-content span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.admin-transfer-event time {
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .admin-transfer-event {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+  .admin-transfer-event time {
+    grid-column: 2;
+  }
+}
+
+
+.admin-transfer-operation-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-transfer-operation {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.admin-transfer-operation > div {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-transfer-operation > div > span,
+.admin-transfer-operation small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-transfer-operation time {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-transfer-operation.is-uncertain {
+  border-color: rgba(245,196,109,.42);
+  background: rgba(245,196,109,.08);
+}
+
+.admin-transfer-operation.is-succeeded {
+  border-color: rgba(115,230,177,.28);
+}
