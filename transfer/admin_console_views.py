@@ -1747,10 +1747,10 @@ def console_library_transfer_detail(request, transfer_id):
                 detail = ""
             elif event.event_type == LibraryTransferOperationEvent.Type.STATUS_CHANGED:
                 title = "Изменение статуса"
-                detail = f"{event.from_status_display} → {event.to_status_display}"
+                detail = f"{event.from_status_display} — {event.to_status_display}"
             else:
                 title = "Изменение этапа"
-                detail = f"{event.from_stage or '—'} → {event.to_stage or '—'}"
+                detail = f"{event.from_stage or '—'} — {event.to_stage or '—'}"
             timeline.append({
                 "created_at": event.created_at,
                 "title": title,
