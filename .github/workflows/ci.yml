@@ -305,10 +305,20 @@ jobs:
           docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T \
             -e PYTHONPATH=/app -e DAST_PASSWORD="$DAST_PASSWORD" web \
             python scripts/security/broken_lab_dast_bootstrap.py
-      - name: Verify vulnerable LAB behavior over HTTP
+      - name: Verify vulnerable LAB behavior from Kali Linux
         run: |
-          bash scripts/security/broken_lab_dast_check.sh \
-            http://127.0.0.1:8001 "$DAST_PASSWORD" "$RUNNER_TEMP/broken-lab-reports"
+          docker run --rm --network=host \
+            -e DAST_PASSWORD \
+            -v "$PWD:/workspace" \
+            -v "$RUNNER_TEMP/broken-lab-reports:/reports" \
+            -w /workspace \
+            kalilinux/kali-rolling bash -lc '
+              apt-get update -qq &&
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl python3 ca-certificates &&
+              cat /etc/os-release > /reports/kali-release.txt &&
+              bash scripts/security/broken_lab_dast_check.sh \
+                http://127.0.0.1:8001 "$DAST_PASSWORD" /reports
+            '
       - name: Upload vulnerable LAB DAST evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

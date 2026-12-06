@@ -1043,3 +1043,8 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 - [Матрица покрытия SAST/DAST и анализ пропусков](scanner-coverage-matrix.md) — границы Bandit, Semgrep, CodeQL, ZAP, причины пропуска SSRF и план отдельного vulnerable DAST.
 - [Whitebox-журнал](whitebox-review-log.md) — статические наблюдения и проверки, требующие runtime-подтверждения.
+
+
+## Автоматизированный DAST в CI
+
+Изолированный `broken-lab-dast` job поднимает vulnerable overlay на loopback GitHub runner, создаёт только синтетические учётные записи и тестовые объекты, затем запускает HTTP-проверки из отдельного контейнера Kali Linux (`kalilinux/kali-rolling`). Версия Kali фиксируется в артефактах прогона. Это автоматизированная регрессия лабораторных сценариев; она не заменяет ручную разведку в отдельной Kali VM с Burp Suite/ZAP и сохранением полного evidence по каждой LAB.
