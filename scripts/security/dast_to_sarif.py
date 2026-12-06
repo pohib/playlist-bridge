@@ -204,15 +204,15 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         raise ValueError("Unsupported LAB DAST evidence schema")
 
     expected = {
-        "01": (404, ("Django tried these URL patterns", "config.vulnerable_urls")),
-        "03": (200, ("LAB-CSRF-DYNAMIC-MARKER",)),
-        "04": (200, ("LAB DAST owner private track",)),
-        "05": (200, ("LAB-RCE-DYNAMIC-MARKER",)),
-        "06": (200, ("NLTK-CVE-78683-OK",)),
-        "08": (200, ("LAB DAST owner private playlist", "LAB DAST reader private playlist")),
-        "09": (200, ('"accepted": true', '"content_starts_with_mz": true', '"execution_performed": false')),
-        "10": (302, ("Location: https://redirect-target.invalid/lab-proof",)),
-        "11": (200, ('"is_staff": false', "lab_dast_staff")),
+        "01": (404, "GET", "anonymous", "/__broken_lab_dast_missing_route__/", ("Django tried these URL patterns", "config.vulnerable_urls")),
+        "03": (200, "POST", "lab_dast_reader", "/_lab/csrf/change-state/", ("LAB-CSRF-DYNAMIC-MARKER",)),
+        "04": (200, "GET", "lab_dast_reader", "/_lab/idor/playlists/", ("LAB DAST owner private track",)),
+        "05": (200, "POST", "lab_dast_reader", "/_lab/rce/evaluate/", ("LAB-RCE-DYNAMIC-MARKER",)),
+        "06": (200, "POST multipart", "lab_dast_reader", "/_lab/cve/nltk-model/", ("NLTK-CVE-78683-OK",)),
+        "08": (200, "GET", "lab_dast_reader", "/_lab/sqli/playlists/", ("LAB DAST owner private playlist", "LAB DAST reader private playlist")),
+        "09": (200, "POST multipart", "lab_dast_reader", "/_lab/upload/mime/", ('"accepted": true', '"content_starts_with_mz": true', '"execution_performed": false')),
+        "10": (302, "GET", "anonymous", "/_lab/redirect/", ("Location: https://redirect-target.invalid/lab-proof",)),
+        "11": (200, "GET", "lab_dast_reader", "/_lab/admin/", ('"is_staff": false', "lab_dast_staff")),
     }
     results: list[dict[str, Any]] = []
     rules: dict[str, dict[str, Any]] = {}
@@ -237,9 +237,13 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         status = response.get("status")
         body = str(response.get("body_excerpt", ""))
         proof = str(finding.get("proof", ""))
-        expected_status, required_fragments = expected[lab_id]
+        expected_status, expected_method, expected_role, expected_path, required_fragments = expected[lab_id]
         if not method or not request.get("description") or not request.get("role"):
             raise ValueError(f"LAB-{lab_id}: request context is incomplete")
+        if method != expected_method or request["role"] != expected_role:
+            raise ValueError(f"LAB-{lab_id}: unexpected method/role {method!r}/{request.get('role')!r}")
+        if not endpoint.startswith(target + expected_path):
+            raise ValueError(f"LAB-{lab_id}: unexpected endpoint {endpoint!r}")
         if status != expected_status:
             raise ValueError(f"LAB-{lab_id}: unexpected HTTP status {status!r}")
         missing = [fragment for fragment in required_fragments if fragment not in body]
@@ -289,6 +293,9 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             f"Request: {request['description']} | Response: {body[:1500]}",
             properties, 1,
         ))
+    if seen != set(expected):
+        missing = sorted(set(expected) - seen)
+        raise ValueError(f"LAB DAST evidence is incomplete; missing findings: {missing}")
     return results, rules
 
 def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, Any]:
