@@ -5,7 +5,7 @@
   <div>
     <span class="section-kicker">ЯНДЕКС МУЗЫКА</span>
     <h1>Выберите <span>плейлисты</span></h1>
-    <p>Отметьте только те коллекции, которые хочешь добавить в свою библиотеку Playlist Bridge.</p>
+    <p>Отметьте коллекции, которые хотите добавить в свою библиотеку Playlist Bridge.</p>
   </div>
   <a class="secondary-button" href="{% url 'library' %}"> Назад в библиотеку</a>
 </section>
@@ -28,7 +28,7 @@
         <span class="yandex-playlist-check" aria-hidden="true"></span>
         <span class="yandex-playlist-copy">
           <strong>{{ playlist.title }}</strong>
-          <small>{{ playlist.track_count }} композиций · ID {{ playlist.kind }}</small>
+          <small>{{ playlist.track_count }} композиций{% if playlist.kind != "liked" %} · ID {{ playlist.kind }}{% else %} · Из понравившихся треков аккаунта{% endif %}</small>
         </span>
         {% if playlist.already_imported %}
           <span class="yandex-imported-label">Уже в библиотеке</span>

@@ -50,6 +50,7 @@
   display: grid;
   gap: 9px;
 }
+.transfer-review-list-panel .candidate-row { border-radius: 0; white-space: normal; }
 .transfer-review-item .skip-form { margin: 0; }
 .transfer-review-item .text-skip { color: #a9b5c5; }
 .transfer-review-item .review-complete { margin-top: 8px; }

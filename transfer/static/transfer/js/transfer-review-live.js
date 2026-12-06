@@ -42,6 +42,7 @@
       list = el("div", "review-list"); list.id = "transfer-items-list"; list.setAttribute("aria-live", "polite");
       if (placeholder) placeholder.replaceWith(list); else listPanel?.append(list);
     }
+    listPanel?.querySelector(".transfer-running-empty")?.remove();
     list.replaceChildren();
     (data.items || []).forEach(item => {
       const isCurrent = item.id === data.first_pending_id;
@@ -49,7 +50,7 @@
       const track = el("div", "review-track");
       track.append(el("span", "track-position", String(item.position).padStart(2, "0")));
       const copy = el("div"); copy.append(el("strong", "", item.title)); copy.append(el("small", "", item.artist + (item.album ? " · " + item.album : ""))); track.append(copy);
-      const state = item.status === "matched" ? ["review-state state-matched", "✓ Добавлен"] : item.status === "skipped" ? ["review-state state-skipped", "Пропущен"] : item.status === "found" ? ["review-state state-found", "Совпадение найдено"] : item.status === "matching" ? ["review-state state-matching", data.status === "failed" ? "Не обработан" : "Ищем совпадение…"] : ["review-state state-pending", "! Нужно сопоставить"];
+      const state = item.status === "matched" ? ["review-state state-matched", "✓ Добавлен"] : item.status === "skipped" ? ["review-state state-skipped", "Пропущен"] : item.status === "found" ? ["review-state state-found", "Совпадение найдено"] : item.status === "matching" ? ["review-state state-matching", data.status === "failed" ? "Не обработан" : "Ищем совпадение…"] : ["review-state state-pending", "Нужно сопоставить"];
       track.append(el("span", state[0], state[1])); article.append(track);
       if (item.status === "pending" && isCurrent && ["review", "completed"].includes(data.status)) {
         const actions = el("div", "transfer-item-action");
@@ -121,6 +122,7 @@
       failed.replaceChildren(el("strong", "", "Что произошло?"), el("p", "", data.error || "Не удалось завершить перенос."));
     }
     if (["running", "review", "completed", "failed"].includes(data.status)) renderItems(data);
+    if (!["queued", "running"].includes(data.status)) listPanel?.querySelector(".transfer-running-empty")?.remove();
     text(document.getElementById("transfer-page-title"), data.status === "failed" ? "Перенос не выполнен" : data.status === "completed" ? "Перенос завершён" : data.status === "review" ? "Проверка переноса" : "Перенос выполняется");
     panel.dataset.transferStatus = data.status;
     if (!data.is_active) document.getElementById("transfer-cancel-form")?.remove();

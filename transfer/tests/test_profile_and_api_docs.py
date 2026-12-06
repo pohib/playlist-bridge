@@ -108,8 +108,10 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
             "transfer/styles/main-integrations.css",
             "transfer/styles/main-player-equalizer.css",
             "transfer/styles/main-yandex.css",
+            "transfer/styles/main-yandex-selection.css",
             "transfer/styles/main-transfers.css",
             "transfer/styles/main-transfer-review.css",
+            "transfer/styles/main-transfer-history.css",
         )
         stylesheets = []
         for stylesheet_path in stylesheet_paths:
@@ -279,7 +281,7 @@ class LandingAndAdminConsoleTests(TestCase):
         self.assertEqual(self.client.get(reverse("admin_console_users")).status_code, 403)
 
     def test_transfer_review_header_uses_stable_desktop_and_mobile_layout(self):
-        stylesheet_path = Path(__file__).resolve().parents[1] / "static/transfer/styles/main-transfers.css"
+        stylesheet_path = Path(__file__).resolve().parents[1] / "static/transfer/styles/main-transfer-history.css"
         stylesheet = stylesheet_path.read_text(encoding="utf-8")
         self.assertIn(".transfer-review-heading {\n  display: grid !important;", stylesheet)
         self.assertIn("grid-template-columns: minmax(0, 1fr) auto !important;", stylesheet)
@@ -288,7 +290,7 @@ class LandingAndAdminConsoleTests(TestCase):
 
     def test_profile_recent_playlist_section_has_no_nested_glass_backdrop(self):
         profile_template = Path(__file__).resolve().parents[1] / "templates/transfer/profile.html"
-        dashboard_styles = Path(__file__).resolve().parents[1] / "static/transfer/styles/main-dashboard.css"
+        dashboard_styles = Path(__file__).resolve().parents[1] / "static/transfer/styles/main-site.css"
         self.assertIn('class="content-panel profile-recent-panel"', profile_template.read_text(encoding="utf-8"))
         stylesheet = dashboard_styles.read_text(encoding="utf-8")
         self.assertIn(".profile-recent-panel {", stylesheet)

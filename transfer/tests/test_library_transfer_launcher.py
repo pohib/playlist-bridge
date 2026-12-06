@@ -1,4 +1,5 @@
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -554,14 +555,16 @@ class TransferStatusPresentationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["progress_percent"], 46)
         self.assertNotContains(response, 'http-equiv="refresh"')
-        self.assertContains(response, "fetch(url.toString()")
+        live_script = (Path(__file__).resolve().parents[1] / "static/transfer/js/transfer-review-live.js").read_text(encoding="utf-8")
+        self.assertContains(response, "transfer/js/transfer-review-live.js")
+        self.assertIn("fetch(url.toString()", live_script)
         self.assertContains(response, "data-status-url")
         self.assertContains(response, "Поиск совпадений")
         self.assertContains(response, "Проверено 2 из 3 треков")
         self.assertContains(response, "46%")
         self.assertContains(response, 'id="transfer-live-connection"')
         self.assertContains(response, 'data-search-url=')
-        self.assertContains(response, 'fetch(form.action')
+        self.assertIn("fetch(form.action", live_script)
         rendered = response.content.decode()
         live_script_end = rendered.index("poll();\n})();\n</script>")
         self.assertLess(live_script_end, rendered.index("</main>"))

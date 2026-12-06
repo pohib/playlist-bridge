@@ -71,7 +71,7 @@
       <div class="review-track">
         <span class="track-position">{{ item.position|add:1|stringformat:"02d" }}</span>
         <div><strong>{{ item.source_track.title }}</strong><small>{{ item.source_track.artist }}{% if item.source_track.album %} · {{ item.source_track.album }}{% endif %}</small></div>
-        {% if item.status == 'matched' %}<span class="review-state state-matched">✓ Перенесён</span>{% elif item.status == 'skipped' %}<span class="review-state state-skipped"> Пропущен</span>{% else %}<span class="review-state state-pending">! Нужно сопоставить</span>{% endif %}
+        {% if item.status == 'matched' %}<span class="review-state state-matched">✓ Перенесён</span>{% elif item.status == 'skipped' %}<span class="review-state state-skipped"> Пропущен</span>{% else %}<span class="review-state state-pending">Нужно сопоставить</span>{% endif %}
       </div>
       {% if item.status == 'pending' %}
         {% if item.id == first_pending_id %}

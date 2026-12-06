@@ -334,8 +334,8 @@ class AdminConsoleIPBanRegistryTests(TestCase):
         self.assertContains(response, 'name="status"')
         self.assertContains(response, "admin-console.css")
         self.assertContains(response, "20261206-01")
-        self.assertContains(response, "admin-console-tables.css?v=20261206-02")
-        self.assertContains(response, "admin-console-transfers.css?v=20261206-02")
+        self.assertContains(response, "admin-console-tables.css?v=20261206-03")
+        self.assertContains(response, "admin-console-transfers.css?v=20261206-04")
 
     def test_expired_ip_ban_cannot_be_revoked_as_an_active_ban(self):
         ban = UserIPBan.objects.create(

@@ -40,6 +40,7 @@ class YandexMusicPlaylistSelectionServiceTests(TestCase):
         )
         client = Mock()
         client.account_uid = "123"
+        client.liked_tracks.return_value = []
         client.my_playlists.return_value = [
             self.resource(1, "Already here"),
             self.resource(2, "New playlist"),
@@ -48,10 +49,12 @@ class YandexMusicPlaylistSelectionServiceTests(TestCase):
 
         result = list_yandex_music_playlists(self.profile, client)
 
-        self.assertEqual([item["kind"] for item in result], ["1", "2"])
+        self.assertEqual([item["kind"] for item in result], ["1", "2", "liked"])
         self.assertTrue(result[0]["already_imported"])
         self.assertFalse(result[1]["already_imported"])
         self.assertEqual(result[1]["track_count"], 3)
+        self.assertEqual(result[-1]["title"], "Мне нравится")
+        self.assertEqual(result[-1]["track_count"], 0)
 
     def test_imports_only_selected_playlists(self):
         client = Mock()
@@ -134,7 +137,7 @@ class YandexMusicPlaylistSelectionViewTests(TestCase):
     def test_selection_page_shows_account_playlists(self):
         provider = Mock()
         provider.account_uid = "123"
-        provider.my_playlists.return_value = [
+        provider.liked_tracks.return_value = []
             self.resource(1, "Road trip"),
             self.resource(2, "Favorites"),
         ]
@@ -150,6 +153,8 @@ class YandexMusicPlaylistSelectionViewTests(TestCase):
         self.assertContains(response, "Favorites")
         self.assertContains(response, 'name="playlist_ids"')
         self.assertContains(response, "Выбрать все доступные")
+        self.assertContains(response, "Мне нравится")
+        self.assertContains(response, 'value="liked"')
 
     def test_post_imports_only_ids_selected_by_user(self):
         provider = Mock()

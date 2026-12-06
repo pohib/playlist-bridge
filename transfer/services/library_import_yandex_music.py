@@ -167,6 +167,9 @@ def list_yandex_music_playlists(profile, client):
             "source_url": source_url,
             "already_imported": source_url in imported_urls,
         })
+    liked_tracks = client.liked_tracks()
+    liked_url = f"https://music.yandex.ru/users/{client.account_uid}/playlists/3"
+    playlists.append({"kind":"liked","title":"Мне нравится","track_count":len(liked_tracks) if isinstance(liked_tracks,(list,tuple)) else 0,"source_url":liked_url,"already_imported":liked_url in imported_urls})
     return playlists
 
 
@@ -176,7 +179,7 @@ def import_selected_yandex_music_playlists(profile, client, selected_ids):
     seen = set()
     for raw_id in selected_ids:
         value = str(raw_id or "").strip()
-        if not re.fullmatch(r"[0-9]{1,20}", value):
+        if value != "liked" and not re.fullmatch(r"[0-9]{1,20}", value):
             raise TransferError("Список плейлистов содержит некорректный идентификатор.")
         if value not in seen:
             selected.append(value)
@@ -191,7 +194,7 @@ def import_selected_yandex_music_playlists(profile, client, selected_ids):
         kind = _resource_value(resource, "kind")
         if kind is not None:
             resources_by_kind.setdefault(str(kind), resource)
-    unavailable = [kind for kind in selected if kind not in resources_by_kind]
+    unavailable = [kind for kind in selected if kind != "liked" and kind not in resources_by_kind]
     if unavailable:
         raise TransferError(
             "Некоторые плейлисты больше недоступны в аккаунте. Обновите список и выберите их заново."
@@ -199,6 +202,16 @@ def import_selected_yandex_music_playlists(profile, client, selected_ids):
 
     imported = track_count = skipped = 0
     for kind in selected:
+        if kind == "liked":
+            source_url = f"https://music.yandex.ru/users/{client.account_uid}/playlists/3"
+            if LibraryPlaylist.objects.filter(profile=profile,provider=LibraryPlaylist.Provider.YANDEX_MUSIC,external_url=source_url).exists():
+                skipped += 1
+                continue
+            tracks = client.liked_tracks()
+            _playlist, count = save_yandex_music_playlist(profile,{"title":"Мне нравится"},tracks,source_url,allow_empty=True)
+            imported += 1
+            track_count += count
+            continue
         resource = resources_by_kind[kind]
         owner_data = _resource_value(resource, "owner", {}) or {}
         owner = _resource_value(resource, "uid")

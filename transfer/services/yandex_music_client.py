@@ -190,6 +190,26 @@ class YandexMusicClient:
         except Exception as exc:
             raise TransferError("Не удалось получить список плейлистов Яндекс Музыки.") from exc
 
+    def liked_tracks(self):
+        """Return full metadata for tracks in the connected account's liked collection."""
+        try:
+            response = self.client.users_likes_tracks()
+            entries = self._value(response, "tracks", []) or []
+            references = []
+            for entry in entries:
+                track = self._value(entry, "track", entry)
+                track_id = self._value(track, "id")
+                album_id = self._value(track, "album_id")
+                if album_id is None:
+                    albums = self._value(track, "albums", []) or []
+                    album_id = self._value(albums[0], "id") if albums else None
+                if track_id is not None and album_id is not None:
+                    references.append(f"{track_id}:{album_id}")
+            full_tracks = self.client.tracks(references) if references else []
+            return [payload for track in full_tracks if (payload := self._track_payload(track)) is not None]
+        except Exception as exc:
+            raise TransferError("Не удалось загрузить композиции из раздела «Мне нравится» Яндекс Музыки.") from exc
+
     def create_playlist(self, title):
         try:
             playlist = self.client.users_playlists_create(
