@@ -44,7 +44,7 @@ payload["findings"].append({
     "response": {"status": int(status), "body_excerpt": response[:4000]},
     "proof": proof,
 })
-pathlib.Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+pathlib.Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 PY
 }
 
