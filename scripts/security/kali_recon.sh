@@ -21,12 +21,20 @@ from urllib.parse import urlsplit
 parsed = urlsplit(sys.argv[1])
 if parsed.scheme not in {"http", "https"} or not parsed.hostname:
     raise SystemExit("BASE_URL must be an absolute HTTP(S) URL")
+if parsed.username or parsed.password or parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+    raise SystemExit("BASE_URL must contain only scheme, host and optional port")
 try:
     address = ipaddress.ip_address(parsed.hostname)
 except ValueError as exc:
     raise SystemExit("Use a literal loopback or private IP; DNS names are refused") from exc
-if not (address.is_loopback or address.is_private):
-    raise SystemExit("Refusing non-private target")
+private_networks = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("fc00::/7"),
+)
+if not (address.is_loopback or any(address.version == network.version and address in network for network in private_networks)):
+    raise SystemExit("Refusing non-loopback, non-RFC1918/ULA target")
 port = parsed.port or (443 if parsed.scheme == "https" else 80)
 if not 1 <= port <= 65535:
     raise SystemExit("Invalid TCP port")
