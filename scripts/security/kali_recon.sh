@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_URL="${1:?Usage: kali_recon.sh http://127.0.0.1:8000 [evidence-dir]}"
+BASE_URL="${1:?Usage: kali_recon.sh http://127.0.0.1:8001 [evidence-dir]}"
 OUT_DIR="${2:-evidence/recon-$(date -u +%Y%m%dT%H%M%SZ)}"
 
 for tool in python3 curl nmap whatweb; do
