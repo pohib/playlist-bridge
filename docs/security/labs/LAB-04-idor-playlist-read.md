@@ -77,7 +77,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | Методика | Blackbox → Whitebox → remediation → retest |
 | Точка входа / метод | GET /_lab/idor/playlists/<UUID>/ |
 | CWE / CVE | CWE-639 / CVE отсутствует |
-| CVSS | [CVSS 3.1/4.0, vector, score, обоснование] |
+| CVSS | Не оценивалось без классификации чувствительности данных и контекста доступа; оценить по фактическим раскрытым данным и требованиям к привилегиям |
 | Актив / CIA | Приватный плейлист и вложенные треки; фактическое влияние на конфиденциальность |
 | Предусловия / роль | Два тестовых пользователя: владелец и посторонний; права каждой учётной записи |
 | Инструменты и версии | [Burp/curl/DevTools, браузер и версии] |
@@ -90,6 +90,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | Доказательства | [два аккаунта, UUID тестового объекта, request/response, timestamp, SHA-256] |
 | Статус | [подтверждено / частично / не подтверждено] |
 | Whitebox-причина | [queryset/get_object_or_404 без profile ownership filter] |
+| Влияние CIA | C: раскрытие приватных playlist metadata и track metadata; I/A: не подтверждено этим GET-only сценарием |
 | Границы | [только чтение; write/delete не заявлять без отдельного теста] |
 | Риск | [вероятность, влияние, методика и обоснование] |
 | Исправление | Ограничить queryset текущим LibraryProfile и проверять владельца на сервере |
