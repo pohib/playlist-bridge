@@ -54,6 +54,30 @@ curl -i -b "$COOKIE_JAR" \
 
 Для LAB-07 использовать только изолированный offline probe с фиктивными proxy credentials и redirect destination в домене .invalid. Положительный результат — marker Proxy-Authorization появляется в подготовленном redirect request внутри локального процесса. DAST сохраняет отдельную запись `component_probes` (`verification=offline-component`), включая версию Requests, фиксированный `.invalid` destination и явные признаки отсутствия сетевого запроса/получения заголовка destination. Это подтверждает поведение библиотеки в заданной модели, но не доказывает фактическую передачу заголовка по сети. Конвертер SARIF валидирует запись, однако никогда не преобразует её в live-HTTP finding. Зафиксировать версию Requests и sanitized response.
 
+### 3.5 Сетевой PoC только на loopback
+
+В репозитории добавлен `scripts/security/lab07_proxy_auth_harness.py`. Он поднимает локальный HTTPS origin и HTTP CONNECT proxy, создаёт временный TLS-сертификат через OpenSSL и использует только синтетические proxy credentials. Proxy жёстко разрешает CONNECT исключительно к `127.0.0.1`/`localhost` и к динамическому порту собственного тестового origin; внешние адреса и произвольные порты отклоняются. Redirect идёт с `https://127.0.0.1` на `https://localhost`, а принимающий origin фиксирует наличие/отсутствие `Proxy-Authorization` в HTTP-запросе к `/sink`.
+
+Запуск на Kali или Linux-хосте:
+
+```bash
+python3 -m venv .venv-lab07-vulnerable
+. .venv-lab07-vulnerable/bin/activate
+python -m pip install 'requests==2.30.0'
+python scripts/security/lab07_proxy_auth_harness.py --expect leak
+deactivate
+
+python3 -m venv .venv-lab07-fixed
+. .venv-lab07-fixed/bin/activate
+python -m pip install 'requests==2.31.0'
+python scripts/security/lab07_proxy_auth_harness.py --expect blocked
+deactivate
+```
+
+Ожидаемая матрица: Requests 2.30.0 — proxy получает синтетический Basic auth, а локальный HTTPS origin после redirect получает Proxy-Authorization; Requests 2.31.0 — proxy по-прежнему получает синтетическую авторизацию, но origin не получает этот заголовок. Это проверка сетевого поведения библиотеки на loopback, а не доказательство того, что бизнес-функция Playlist Bridge позволяет атакующему управлять upstream redirect или что рабочее окружение использует proxy URL с userinfo.
+
+CI запускает обе версии раздельно: уязвимую из `requirements-vulnerable.txt` и исправленную в изолированном target-каталоге. До завершения этого CI шага не считать сетевой результат подтверждённым. Не добавлять LAB-07 в live-HTTP SARIF: сетевой harness — отдельная компонентная проверка, не запрос к приложению и не подтверждение app-level exploitability.
+
 Условия применимости CVE должны проверяться отдельно: Requests от 2.3.0 включительно до 2.31.0 (2.31.0 исправляет дефект); запрос действительно использует proxy; proxy credentials заданы в userinfo прокси-URL (`scheme://user:password@proxy:port`); redirect ведёт на HTTPS origin. По advisory, HTTP→HTTPS и HTTPS→HTTPS — затронутые переходы; HTTP→HTTP и HTTPS→HTTP — нет. Без proxy или без credentials в userinfo этот конкретный сценарий не подтверждён. Источники: [GitHub Security Advisory GHSA-j8r2-6x86-q33q](https://github.com/advisories/GHSA-j8r2-6x86-q33q), [NVD CVE-2023-32681](https://nvd.nist.gov/vuln/detail/CVE-2023-32681).
 
 **Результат по Playlist Bridge:** подтверждён реальный пользовательский call path от авторизованного поиска каталога до `requests.get()` для iTunes/Deezer; эти вызовы не отключают автоматические redirects. В то же время пользователь не задаёт URL назначения, а наличие proxy credentials в URL userinfo и контролируемого HTTPS redirect в рабочем окружении не доказано. Поэтому reachability до HTTP-клиента подтверждена, но эксплуатационная цепочка CVE и фактическая утечка Proxy-Authorization на стороне приложения остаются неподтверждёнными. Уязвимая Requests 2.30.0 устанавливается только vulnerable overlay; обычная `requirements.txt` требует Requests `>=2.34.2,<3`.
