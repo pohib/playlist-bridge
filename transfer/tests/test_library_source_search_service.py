@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -54,3 +55,46 @@ class LibrarySourceSearchRequestTests(SimpleTestCase):
         self.assertEqual(result["query"], "Artist Track")
         self.assertEqual(result["results"][0]["provider"], "deezer")
         search.assert_called_once_with("Artist Track", ["deezer"])
+
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+
+class LibrarySearchHttpCallPathTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(
+            username="lab07-search-user",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+    @patch("transfer.services.free_music_catalog_search.requests.get")
+    def test_authenticated_catalog_search_reaches_fixed_provider_url(self, get):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"results": []}
+        get.return_value = response
+
+        api_response = self.client.post(
+            reverse("library_track_search"),
+            data=json.dumps({
+                "title": "LAB07 synthetic title",
+                "artist": "Synthetic artist",
+                "providers": ["itunes"],
+                "url": "https://attacker.invalid/redirect",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(api_response.status_code, 200)
+        get.assert_called_once()
+        self.assertEqual(get.call_args.args[0], "https://itunes.apple.com/search")
+        self.assertEqual(
+            get.call_args.kwargs["params"],
+            {"term": "Synthetic artist LAB07 synthetic title", "entity": "song", "limit": 8},
+        )
+        # Requests follows redirects by default. The application does not
+        # accept an arbitrary URL or explicitly disable redirect handling.
+        self.assertNotIn("allow_redirects", get.call_args.kwargs)
