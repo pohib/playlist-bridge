@@ -2,7 +2,7 @@
 {% block title %}Пользователь · {{ account.get_username }}{% endblock %}
 {% block page_heading %}Карточка пользователя{% endblock %}
 {% block content %}
-<div class="admin-page-intro"><div><span class="admin-overline">УЧЁТНЫЕ ЗАПИСИ / ПРОФИЛЬ</span><h1>{{ account.get_username }}</h1><p>Сведения об учётной записи и действиях в панели управления. Секреты и данные авторизации внешних сервисов здесь не отображаются.</p></div><a class="admin-tag" href="{% url 'admin_console_users' %}">← К списку пользователей</a></div>
+<div class="admin-page-intro"><div><span class="admin-overline">УЧЁТНЫЕ ЗАПИСИ / ПРОФИЛЬ</span><h1>{{ account.get_username }}</h1><p>Сведения об учётной записи и действиях в панели управления. Секреты и данные авторизации внешних сервисов здесь не отображаются.</p></div><a class="admin-tag" href="{% url 'admin_console_users' %}"> К списку пользователей</a></div>
 <div class="admin-two-column">
 <section class="admin-panel"><div class="admin-panel-heading"><div><span class="admin-overline">ОСНОВНЫЕ СВЕДЕНИЯ</span><h2>Учётная запись</h2></div></div>
 <dl class="admin-detail-list">
