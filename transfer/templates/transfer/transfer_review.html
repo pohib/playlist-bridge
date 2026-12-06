@@ -165,7 +165,7 @@
         actions.append(postForm(panel.dataset.skipUrl.replace("00000000-0000-0000-0000-000000000000", item.id), {}, "skip-form", "Пропустить эту композицию"));
         article.append(actions);
       } else if (item.status === "matching") article.append(el("p", "transfer-item-waiting", data.status === "failed" ? "Поиск остановился до обработки этой композиции." : "Ищем подходящую композицию в целевом сервисе."));
-      else if (item.status === "found") article.append(el("p", "transfer-item-waiting", "Совпадение найдено. Ожидаем подтверждения добавления в плейлист."));
+      else if (item.status === "found") article.append(el("p", "transfer-item-waiting", data.status === "failed" ? "Совпадение найдено, но подтверждение добавления не получено из-за ошибки." : "Совпадение найдено. Ожидаем подтверждения добавления в плейлист."));
       else if (item.status === "pending" && data.status === "running") article.append(el("p", "transfer-item-waiting", "Автоматическое совпадение не найдено. Ручная проверка откроется после завершения поиска."));
       else if (item.status === "pending") article.append(el("p", "transfer-item-waiting", "В очереди на ручную проверку. Этот трек станет доступен после решения по предыдущим композициям."));
       else article.append(el("p", "transfer-item-result", item.status === "matched" ? "Композиция успешно добавлена в целевой плейлист." : "Композиция не добавлена в целевой плейлист."));
