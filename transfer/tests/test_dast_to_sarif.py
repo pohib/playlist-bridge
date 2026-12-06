@@ -29,6 +29,7 @@ def test_broken_lab_transcript_creates_only_confirmed_findings(tmp_path):
     assert first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
         "config/settings_vulnerable.py"
     )
+    assert "partialFingerprints" not in first
     assert first["properties"]["endpoint"] == (
         "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/"
     )
