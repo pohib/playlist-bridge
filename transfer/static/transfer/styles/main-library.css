@@ -1,15 +1,1 @@
-/* Library presentation */
-.library-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.library-card { display:flex; align-items:center; gap:13px; min-width:0; padding:15px; border:1px solid rgba(174,194,226,.13); border-radius:17px; background:rgba(8,13,23,.46); text-decoration:none; transition:transform .2s ease,border-color .2s ease,background .2s ease; }
-.library-card:hover { transform:translateY(-3px); border-color:rgba(120,226,159,.3); background:rgba(20,31,47,.7); }
-.library-art { display:grid; place-items:center; width:58px; height:58px; flex:0 0 58px; overflow:hidden; border:1px solid rgba(255,255,255,.12); border-radius:15px; color:#e8f5ee; font-size:22px; font-weight:900; }
-.library-art-image { object-fit:cover; background:#141e30; }
-.library-card-info { display:flex; flex:1; min-width:0; flex-direction:column; gap:5px; }
-.library-card-info span { color:#8da0ba; font-size:9px; font-weight:850; letter-spacing:.08em; text-transform:uppercase; }
-.library-card-info strong { overflow:hidden; color:#f1f5fb; font-size:13px; font-weight:850; text-overflow:ellipsis; white-space:nowrap; }
-.library-card-info small { color:#8795aa; font-size:10px; }
-.library-card>b { color:#8cebab; }
-@media (max-width:480px) {
-  .content-panel { padding:19px 15px; border-radius:18px; }
-  .page-heading { align-items:flex-start; flex-direction:column; }
-}
+/* Library stylesheet entry point; presentation rules are split into ordered modules. */
