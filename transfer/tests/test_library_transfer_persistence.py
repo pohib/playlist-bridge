@@ -120,7 +120,7 @@ class LibraryTransferPersistenceTests(TestCase):
         )
         stale_token = review.dispatch_token
         LibraryTransfer.objects.filter(pk=review.pk).update(dispatch_token=uuid.uuid4())
-        with self.assertRaisesMessage(TransferError, "больше не активна"):
+        with self.assertRaisesMessage(TransferError, "Попытка переноса устарела"):
             record_library_transfer_match_result(
                 review=review, track=self.first,
                 outcome={"matched": None, "candidates": []},
