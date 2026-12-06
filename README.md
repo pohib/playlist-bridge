@@ -138,7 +138,14 @@ docker compose -f compose.yaml -f compose.dev.yaml down
 
 **Схема:** Интернет → host Nginx (80/443, TLS) → Nginx в Docker (127.0.0.1:8000) → Django/Gunicorn → PostgreSQL/Redis.
 
-1. Подготовьте Ubuntu Server (рекомендуется актуальный LTS), установите Docker Engine + Compose plugin, Nginx и Certbot с модулем Certbot Nginx из репозиториев Ubuntu. Настройте DNS A-запись домена на публичный IPv4 сервера; если публикуете AAAA, он тоже должен вести на этот сервер.
+1. Подготовьте Ubuntu Server (рекомендуется актуальный LTS), установите Docker Engine + Compose plugin по официальной инструкции, затем установите host Nginx и Certbot:
+
+~~~bash
+sudo apt update
+sudo apt install -y nginx certbot python3-certbot-nginx
+~~~
+
+Настройте DNS A-запись домена на публичный IPv4 сервера; если публикуете AAAA, он тоже должен вести на этот сервер.
 2. Откройте входящие TCP 80 и 443 в firewall/security group. Не открывайте наружу 8000, 5432 или 6379. Compose публикует Nginx только на `127.0.0.1:8000`; PostgreSQL и Redis наружу не публикуются.
 3. Разместите проект на сервере и подготовьте окружение:
 
