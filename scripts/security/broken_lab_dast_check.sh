@@ -90,7 +90,11 @@ python3 tools/generate_nltk_cve_payload.py >/dev/null
 status="$(curl --silent --show-error --output "$TMP_DIR/nltk.json" --write-out '%{http_code}' \
   --cookie "$READER_JAR" -F 'model=@lab-model.pkl;filename=lab-model.pkl;type=application/octet-stream' \
   "$BASE_URL/_lab/cve/nltk-model/")"
-[[ "$status" == "200" ]]
+if [[ "$status" != "200" ]]; then
+  printf 'LAB-06 response (HTTP %s): ' "$status" >&2
+  cat "$TMP_DIR/nltk.json" >&2
+  exit 1
+fi
 grep -q 'NLTK-CVE-78683-OK' "$TMP_DIR/nltk.json"
 printf 'PASS LAB-06 NLTK pickle marker (HTTP %s)\n' "$status" >> "$REPORT"
 

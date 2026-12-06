@@ -185,7 +185,7 @@ class BrokenLabCveTests(TestCase):
 
         self.assertEqual(nltk.__version__, "3.9.4")
 
-        marker_path = pathlib.Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
+        marker_path = pathlib.Path("/tmp/nltk-cve-78683-lab-proof.txt")
         marker_path.unlink(missing_ok=True)
 
         class MarkerPayload:

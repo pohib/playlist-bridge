@@ -6,9 +6,8 @@ It is intended for the local broken-branch Docker lab only.
 import os
 import pickle
 import subprocess
-import tempfile
 
-MARKER_PATH = os.path.join(tempfile.gettempdir(), "nltk-cve-78683-lab-proof.txt")
+MARKER_PATH = "/tmp/nltk-cve-78683-lab-proof.txt"
 
 
 class MarkerPayload:

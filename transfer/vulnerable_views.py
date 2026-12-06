@@ -106,7 +106,7 @@ def insecure_nltk_model_import(request):
     if uploaded is None or uploaded.size > 16 * 1024:
         return JsonResponse({"error": "model file missing or too large"}, status=400)
 
-    marker_path = Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
+    marker_path = Path("/tmp/nltk-cve-78683-lab-proof.txt")
     marker_path.unlink(missing_ok=True)
     try:
         from nltk.parse.transitionparser import TransitionParser
