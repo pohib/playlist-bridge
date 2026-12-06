@@ -22,7 +22,7 @@
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
 ```
 
-Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются NLTK 3.9.4 и Requests 2.30.0. Эти версии намеренно не используются в защищённом образе. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются.
+Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются NLTK 3.9.4 и Requests 2.30.0. В CI эти же версии устанавливаются только в изолированное окружение job `tests` ветки `broken`, чтобы выполнить regression tests CVE-сценариев. Они не устанавливаются в обычный CI/Docker image. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются.
 
 ## 2. Запуск CI и политика проверок
 
