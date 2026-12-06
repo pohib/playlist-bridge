@@ -308,6 +308,7 @@ class LandingAndAdminConsoleTests(TestCase):
         stylesheet_paths = (
             "transfer/styles/main.css",
             "transfer/styles/main-dashboard.css",
+            "transfer/styles/main-site.css",
             "transfer/styles/main-library.css",
             "transfer/styles/main-library-controls.css",
             "transfer/styles/main-library-collections.css",
@@ -318,6 +319,7 @@ class LandingAndAdminConsoleTests(TestCase):
             "transfer/styles/main-integrations.css",
             "transfer/styles/main-player-equalizer.css",
             "transfer/styles/main-yandex.css",
+            "transfer/styles/main-yandex-selection.css",
             "transfer/styles/main-transfers.css",
             "transfer/styles/main-transfer-review.css",
             "transfer/styles/main-transfer-history.css",
