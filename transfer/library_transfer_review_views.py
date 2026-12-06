@@ -19,8 +19,6 @@ from .models import LibraryTransfer
 from .services.common import TransferError
 from .services.library_transfer_review import (
     select_transfer_candidate as apply_transfer_candidate,
-)
-from .services.library_transfer_review import (
     skip_all_pending_transfer_items,
     skip_transfer_item as skip_pending_transfer_item,
 )

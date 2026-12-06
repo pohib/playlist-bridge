@@ -1,7 +1,7 @@
 import json
-from pathlib import Path
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 from django.test import RequestFactory, TestCase
