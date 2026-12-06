@@ -158,3 +158,4 @@ def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_p
         "http://127.0.0.1:8000/api/c",
     ]
     assert "Affected endpoints (3)" in finding["message"]["text"]
+    assert "http://127.0.0.1:8000/api/c" in finding["message"]["text"]
