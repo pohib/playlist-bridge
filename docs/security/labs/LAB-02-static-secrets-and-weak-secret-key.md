@@ -17,7 +17,7 @@
 
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab02
-    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab02/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab02/recon
     whatweb -a 1 "$BASE/" | tee evidence/lab02/whatweb.txt
     curl -sS "$BASE/" -o evidence/lab02/index.html
     grep -Eo '(href|src)="[^"]+"' evidence/lab02/index.html | sort -u > evidence/lab02/assets-and-links.txt
