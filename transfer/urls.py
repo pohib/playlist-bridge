@@ -72,6 +72,7 @@ urlpatterns = [
     path("library/<uuid:playlist_id>/", library_page_views.playlist_detail, name="playlist_detail"),
     path("connections/", account_page_views.connections, name="connections"),
     path("transfers/", account_page_views.transfers, name="transfers"),
+    path("transfers/<uuid:transfer_id>/archive/", account_page_views.archive_library_transfer, name="archive_library_transfer"),
     path("profile/", account_page_views.profile, name="profile"),
     path("player/popout/", account_page_views.player_popout, name="player_popout"),
     path("healthz/", system_views.healthz, name="healthz"),

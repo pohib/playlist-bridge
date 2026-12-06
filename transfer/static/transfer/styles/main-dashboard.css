@@ -253,3 +253,15 @@
 @media(max-width:620px){.site-shell{width:calc(100% - 28px)}.site-header{gap:9px}.site-header .brand{font-size:12px}.header-account{margin-left:auto}.account-chip>span:last-child{display:none}.nav-login,.nav-logout{padding:8px}.nav-register{min-height:33px;padding:0 9px}.main-nav{gap:0}.main-nav a{padding:9px 10px;font-size:10px;white-space:nowrap}.page-content{padding:25px 0 45px}.landing-copy h1{font-size:44px}.landing-lead{font-size:12px}.landing-actions{flex-direction:column;align-items:stretch}.landing-actions .secondary-button{width:100%}.music-orbit{min-height:265px}.orbit-pill{font-size:9px;padding:8px 9px}.pill-spotify{left:3%}.pill-vk{right:0}.pill-soundcloud{right:0}.pill-youtube{left:0}.feature-grid,.dashboard-tiles,.connection-grid,.import-grid,.library-grid{grid-template-columns:1fr}.feature-card{min-height:175px}.landing-bottom{align-items:flex-start;flex-direction:column}.landing-bottom h2{font-size:20px}.page-heading{align-items:flex-start;flex-direction:column}.page-heading h1{font-size:37px}.content-panel{padding:17px}.auth-card{padding:22px}.auth-aside h1{font-size:42px}.site-footer{flex-direction:column;gap:7px}.inline-fields{grid-template-columns:1fr}.track-table-row{grid-template-columns:26px minmax(0,1fr) 26px}.track-duration{display:none}.profile-settings{align-items:flex-start;flex-direction:column}.transfer-action{align-items:stretch;flex-direction:column}.transfer-action select{width:100%}}
 @media(prefers-reduced-motion:reduce){.music-orbit *,.music-orbit:before,.music-orbit:after{animation:none!important;transition:none!important}}
 
+
+
+/* Profile recent playlists are an integrated list, not nested glass cards. */
+.profile-recent-list,
+.profile-recent-item {
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.profile-recent-list { border: 0 !important; border-radius: 0 !important; }
+.profile-recent-item { border-inline: 0 !important; border-radius: 0 !important; }

@@ -61,6 +61,36 @@ class LibraryTransferLauncherTests(TestCase):
         self.assertNotContains(response, "library-card-transfer")
 
     @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
+    def test_archiving_failed_transfer_hides_history_and_allows_safe_retry(self, enqueue):
+        previous = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY, provider_playlist_id="",
+            status=LibraryTransfer.Status.FAILED, stage="failed",
+        )
+        response = self.client.post(reverse("archive_library_transfer", kwargs={"transfer_id": previous.pk}))
+        self.assertEqual(response.status_code, 302)
+        previous.refresh_from_db()
+        self.assertIsNotNone(previous.archived_at)
+        history = self.client.get(reverse("transfers"))
+        self.assertNotContains(history, str(previous.pk))
+        retry = self.client.post(reverse("library_transfer_from_library"), {
+            "playlist_id": str(self.playlist.pk), "target_provider": "spotify",
+        })
+        self.assertEqual(retry.status_code, 302)
+        self.assertEqual(LibraryTransfer.objects.filter(source_playlist=self.playlist).count(), 2)
+        enqueue.assert_called_once()
+
+    def test_archiving_active_transfer_is_rejected(self):
+        active = LibraryTransfer.objects.create(
+            profile=self.profile, source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY, provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING, stage="matching",
+        )
+        self.client.post(reverse("archive_library_transfer", kwargs={"transfer_id": active.pk}))
+        active.refresh_from_db()
+        self.assertIsNone(active.archived_at)
+
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_library_launcher_queues_transfer_for_owned_playlist(self, enqueue):
         response = self.client.post(
             reverse("library_transfer_from_library"),
