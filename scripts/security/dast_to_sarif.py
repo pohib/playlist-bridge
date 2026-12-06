@@ -8,10 +8,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
 
 SARIF_VERSION = "2.1.0"
 LAB_RULES: dict[str, dict[str, Any]] = {
@@ -19,9 +17,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "title": "Django DEBUG error page disclosure",
         "cwe": "CWE-215",
         "severity": "high",
-        "route": "/__broken_lab_dast_missing_route__/",
-        "source": "config/settings_vulnerable.py",
-        "source_needle": "DEBUG = True",
         "description": "A harmless missing-route request exposed Django debug URL-pattern details.",
         "remediation": "Disable DEBUG outside local development, use a generic error handler, and verify that 404/500 responses disclose no settings, paths, or route internals.",
     },
@@ -29,9 +24,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "title": "CSRF protection disabled",
         "cwe": "CWE-352",
         "severity": "high",
-        "route": "/_lab/csrf/change-state/",
-        "source": "config/settings_vulnerable.py",
-        "source_needle": "django.middleware.csrf.CsrfViewMiddleware",
         "description": "The synthetic state-changing request succeeded without a CSRF token.",
         "remediation": "Enable Django CsrfViewMiddleware, retain CSRF protection on state-changing views, and validate Origin/Referer and CSRF tokens in an authenticated retest.",
     },
@@ -39,9 +31,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "title": "Insecure direct object reference",
         "cwe": "CWE-639",
         "severity": "high",
-        "route": "/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/",
-        "source": "transfer/vulnerable_views.py",
-        "source_needle": "def insecure_playlist_export",
         "description": "A reader account accessed a synthetic private playlist owned by another account.",
         "remediation": "Scope every object lookup to the authenticated user or an explicit authorization policy; test cross-user read and write attempts.",
     },
@@ -49,9 +38,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "title": "Python eval code injection",
         "cwe": "CWE-95",
         "severity": "critical",
-        "route": "/_lab/rce/evaluate/",
-        "source": "transfer/vulnerable_views.py",
-        "source_needle": "def insecure_expression_evaluator",
         "description": "A fixed benign expression executed and returned its marker through the vulnerable evaluation endpoint.",
         "remediation": "Remove eval/exec on untrusted input; use a strict allowlisted parser or typed operations, isolate workers, and retest with harmless markers.",
     },
@@ -60,9 +46,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "cwe": "CWE-502",
         "cve": "CVE-2026-78683",
         "severity": "critical",
-        "route": "/_lab/cve/nltk-model/",
-        "source": "transfer/vulnerable_views.py",
-        "source_needle": "def insecure_nltk_model_import",
         "description": "The synthetic pickle marker was processed by the vulnerable NLTK model-loading path.",
         "remediation": "Upgrade NLTK to a maintained patched release (at least 3.10.3 for the documented advisory set), reject untrusted pickle artifacts, verify provenance and integrity, and isolate model-loading workers.",
     },
@@ -71,9 +54,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "cwe": "CWE-200",
         "cve": "CVE-2023-32681",
         "severity": "medium",
-        "route": "/_lab/cve/requests-redirect/",
-        "source": "requirements-vulnerable.txt",
-        "source_needle": "requests==2.30.0",
         "description": "The offline redirect-preparation probe confirmed that Proxy-Authorization would be forwarded; no network request or credential exfiltration was performed.",
         "remediation": "Upgrade Requests to at least 2.31.0 (prefer a maintained pinned release), keep proxy credentials out of URL userinfo, and prevent proxy authorization from crossing trust boundaries or reaching origin servers.",
     },
@@ -81,9 +61,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "title": "SQL injection in playlist search",
         "cwe": "CWE-89",
         "severity": "critical",
-        "route": "/_lab/sqli/playlists/",
-        "source": "transfer/vulnerable_views.py",
-        "source_needle": "def insecure_playlist_search_sql",
         "description": "A controlled SQL injection probe returned both synthetic users' private playlists.",
         "remediation": "Replace string-built SQL with Django ORM or parameterized queries, validate input by type/length, and retest with cross-account fixtures.",
     },
@@ -91,9 +68,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "title": "Upload validation bypass",
         "cwe": "CWE-434",
         "severity": "high",
-        "route": "/_lab/upload/mime/",
-        "source": "transfer/vulnerable_views.py",
-        "source_needle": "def insecure_mime_upload",
         "description": "A harmless MZ-prefixed file with a double extension was accepted by the vulnerable upload handler; execution was not attempted.",
         "remediation": "Allowlist extensions, verify content using server-side parsers/signatures, generate storage names, store uploads outside executable/public paths, and enforce size limits.",
     },
@@ -101,9 +75,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "title": "Open redirect",
         "cwe": "CWE-601",
         "severity": "medium",
-        "route": "/_lab/redirect/",
-        "source": "transfer/vulnerable_views.py",
-        "source_needle": "def insecure_open_redirect",
         "description": "The endpoint returned an external Location header; the .invalid destination was inspected but never followed.",
         "remediation": "Accept only relative local destinations or an explicit trusted-host allowlist; reject scheme-relative and external URLs and retest redirect chains.",
     },
@@ -111,9 +82,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "title": "Administrative authorization boundary failure",
         "cwe": "CWE-862",
         "severity": "high",
-        "route": "/_lab/admin/",
-        "source": "transfer/vulnerable_views.py",
-        "source_needle": "def insecure_admin_console",
         "description": "An ordinary authenticated user could read the deliberately exposed LAB admin-surface endpoint while the protected control panel denied access.",
         "remediation": "Enforce server-side staff/superuser permissions on every administrative view and object; default-deny, audit authorization checks, and retest with ordinary, staff, and superuser roles.",
     },
@@ -149,14 +117,6 @@ def _result(rule_id: str, title: str, description: str, severity: str, artifact_
     if evidence:
         result["properties"]["evidence"] = evidence[:2000]
     return result
-
-def _source_line(path: str, needle: str) -> int:
-    source_path = Path(path)
-    lines = source_path.read_text(encoding="utf-8").splitlines()
-    for line_number, line in enumerate(lines, 1):
-        if needle in line:
-            return line_number
-    raise ValueError(f"Could not locate SARIF source anchor {needle!r} in {path}")
 
 def _zap_risk(alert: dict[str, Any]) -> str:
     raw = str(alert.get("riskcode", "")).strip()
