@@ -983,6 +983,9 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | LAB-07 | [Requests: Proxy-Authorization redirect](labs/LAB-07-requests-proxy-authorization.md) |
 | LAB-08 | [SQL-инъекция в поиске плейлистов](labs/LAB-08-sqli-playlist-search.md) |
 | LAB-09 | [Upload: двойное расширение и MIME](labs/LAB-09-double-extension-upload.md) |
+| LAB-10 | [Open Redirect: параметр next](labs/LAB-10-open-redirect.md) |
+
+Каждый самостоятельный документ завершается полным паспортом тест-кейса для ВКР: ID, CWE/CVE, CVSS и обоснование, объект/версия, точка входа, предусловия, привилегии, инструменты, разведка, гипотеза, точные шаги, ожидаемый/фактический результат, доказательства, влияние CIA, первопричина, риск, исправление, retest, регрессия и шаблон формулировки. Заполняйте фактические поля после выполнения теста.
 
 ### Протокол исследователя
 
