@@ -1,9 +1,9 @@
 """Small synchronous adapter for the unofficial Yandex Music API client."""
 import hashlib
 from urllib.parse import quote, urljoin, urlparse
-from defusedxml import ElementTree
 
 import requests
+from defusedxml import ElementTree
 
 from .common import TransferError
 
