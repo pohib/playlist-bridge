@@ -24,7 +24,15 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml down
 
 Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются NLTK 3.9.4 и Requests 2.30.0. Эти версии намеренно не используются в защищённом образе. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются.
 
-## 2. Реестр изолированных тестовых сценариев
+## 2. Запуск CI и политика проверок
+
+Workflow `.github/workflows/ci.yml` запускается автоматически при push в `main` и `broken`, а также при pull request с целевой веткой `main` или `broken`. Доступен и ручной запуск через GitHub Actions → CI → Run workflow с выбором ветки `broken`.
+
+На `broken` сохраняются обязательные проверки: Ruff, Stylelint, JavaScript syntax, Django checks, pytest с coverage, сборка штатного контейнера, Compose/Nginx validation, CodeQL, DAST и Gitleaks. Bandit, Semgrep и Trivy filesystem продолжают формировать результаты, но их enforcement не блокирует эту ветку: ожидаемые находки включают специально внесённые уязвимости лабораторных сценариев. На `main` enforcement этих проверок остаётся обязательным. Gitleaks остаётся блокирующим на обеих ветках, поскольку тестовые сценарии не должны содержать реальные секреты.
+
+Уязвимые NLTK/Requests устанавливаются только при сборке с vulnerable overlay и не должны попадать в обычный CI-образ. DAST workflow проверяет штатный Compose deployment; это не заменяет отдельный ручной Blackbox-прогон vulnerable overlay. Результаты CI необходимо интерпретировать раздельно: PASS тестов не означает, что намеренно уязвимые LAB endpoints безопасны.
+
+## 3. Реестр изолированных тестовых сценариев
 
 | ID | Уязвимость | CWE | CVE |
 |---|---|---|---|
@@ -41,7 +49,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml down
 
 CVE-сценарии демонстрируют известные дефекты сторонних библиотек на зафиксированных уязвимых версиях. LAB-05 — отдельная намеренно добавленная ошибка приложения, а не CVE сторонней библиотеки.
 
-## 3. Отдельные руководства LAB
+## 4. Отдельные руководства LAB
 
 Каждый сценарий имеет самостоятельный документ с Blackbox-разведкой, проверкой гипотезы, Whitebox-анализом, исправлением, retest и полным паспортом тест-кейса:
 
