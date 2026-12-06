@@ -220,8 +220,8 @@ class LibraryTransferCreationServiceTests(TestCase):
     def test_confirmed_initial_publish_resumes_local_persistence_without_provider_replay(self):
         client = Mock()
         client.search.return_value = [{
-            "id": "A" * 22,
-            "uri": "spotify:track:" + "A" * 22,
+            "id": "C" * 22,
+            "uri": "spotify:track:" + "C" * 22,
             "name": "Matched track",
             "artists": [{"name": "Artist"}],
             "duration_ms": 180000,
@@ -250,7 +250,7 @@ class LibraryTransferCreationServiceTests(TestCase):
                         "matched": {
                             "id": "A" * 22,
                             "uri": "spotify:track:" + "A" * 22,
-                            "url": "https://open.spotify.com/track/" + "A" * 22,
+                            "url": "https://open.spotify.com/track/" + "C" * 22,
                         },
                         "candidates": [],
                     }
