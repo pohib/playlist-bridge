@@ -69,7 +69,7 @@ def profile(request):
         "library_profile": profile,
         "playlist_count": playlists.count(),
         "track_count": LibraryTrack.objects.filter(playlist__profile=profile).count(),
-        "transfer_count": LibraryTransfer.objects.filter(profile=profile).count(),
+        "transfer_count": LibraryTransfer.objects.filter(profile=profile, archived_at__isnull=True).count(),
         "recent_playlists": playlists.order_by("-updated_at")[:4],
         "spotify_connected": "spotify" in connected,
         "soundcloud_connected": "soundcloud" in connected,
