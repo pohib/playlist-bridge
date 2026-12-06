@@ -199,7 +199,7 @@ jobs:
           docker compose --env-file .env.example -f compose.yaml -f compose.dev.yaml config --quiet
           docker compose --env-file .env.example -f compose.yaml -f compose.vulnerable.yaml config --quiet
           cp .env.example .env.broken-lab
-          printf '\\nAPP_ENV_FILE=.env.broken-lab\\n' >> .env.broken-lab
+          echo 'APP_ENV_FILE=.env.broken-lab' >> .env.broken-lab
           docker compose --env-file .env.broken-lab -f compose.yaml -f compose.vulnerable.yaml config --quiet
       - name: Validate Nginx reverse-proxy configuration
         run: |
