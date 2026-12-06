@@ -393,7 +393,6 @@ jobs:
       - name: Validate DAST helper scripts
         run: |
           bash -n scripts/security/dast_auth_check.sh
-          bash -n scripts/security/kali_recon.sh
           python -m py_compile scripts/security/dast_bootstrap.py scripts/security/dast_to_sarif.py
       - name: Prepare DAST environment
         run: |
