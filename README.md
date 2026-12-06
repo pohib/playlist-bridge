@@ -266,6 +266,8 @@ API использует браузерную сессию и CSRF-защиту.
 
 ## Безопасность
 
+План покрытия и следующие этапы методики security testing: [Security LAB roadmap](docs/security/ROADMAP.md).
+
 - OAuth state/PKCE и серверное хранение зашифрованных пользовательских credentials.
 - CSRF-защита форм и session-bound API; ownership checks для пользовательских объектов.
 - Ограничения входных URL и доменов, SSRF-защита provider clients и media proxy.
