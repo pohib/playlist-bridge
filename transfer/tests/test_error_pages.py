@@ -12,6 +12,8 @@ class GenericErrorPageTests(TestCase):
         self.assertTrue(response["Content-Type"].startswith("text/html"))
         self.assertContains(response, "Страница не найдена", status_code=404)
         self.assertContains(response, "404", status_code=404)
+        self.assertContains(response, "Playlist Bridge", status_code=404)
+        self.assertContains(response, "error.css", status_code=404)
         self.assertNotContains(response, "private-token", status_code=404)
         self.assertIn("no-store", response["Cache-Control"])
 

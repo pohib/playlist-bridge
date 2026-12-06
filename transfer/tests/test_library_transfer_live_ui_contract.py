@@ -19,6 +19,21 @@ class LibraryTransferLiveUiContractTests(SimpleTestCase):
         self.assertIn('getElementById("transfer-items-list")?.remove()', failed_branch)
         self.assertIn('querySelector(".transfer-failed-panel")', failed_branch)
 
+    def test_live_review_exposes_cancel_action_for_active_transfers(self):
+        template = (
+            Path(__file__).resolve().parents[1]
+            / "templates" / "transfer" / "transfer_review.html"
+        ).read_text(encoding="utf-8")
+        script = (
+            Path(__file__).resolve().parents[1]
+            / "static" / "transfer" / "js" / "transfer-review-live.js"
+        ).read_text(encoding="utf-8")
+        self.assertIn("cancel_library_transfer", template)
+        self.assertIn('id="transfer-cancel-form"', template)
+        self.assertIn("Отменить перенос", template)
+        self.assertIn('getElementById("transfer-cancel-form")?.remove()', script)
+        self.assertIn("Отменить перенос?", script)
+
     def test_live_review_supports_incremental_matching_states(self):
         template = (
             Path(__file__).resolve().parents[1]

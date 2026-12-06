@@ -6,6 +6,10 @@
   const connection = document.getElementById("transfer-live-connection");
   const bulkActions = document.getElementById("transfer-bulk-actions");
   const bulkSkipForm = document.getElementById("transfer-skip-all-form");
+  const cancelForm = document.getElementById("transfer-cancel-form");
+  cancelForm?.addEventListener("submit", event => {
+    if (!window.confirm("Отменить перенос? Если запрос уже ушёл во внешний сервис, его результат может потребовать сверки.")) event.preventDefault();
+  });
   bulkSkipForm?.addEventListener("submit", event => {
     if (!window.confirm("Пропустить все оставшиеся композиции? Это действие завершит ручную проверку.")) event.preventDefault();
   });
@@ -119,6 +123,7 @@
     if (["running", "review", "completed", "failed"].includes(data.status)) renderItems(data);
     text(document.getElementById("transfer-page-title"), data.status === "failed" ? "Перенос не выполнен" : data.status === "completed" ? "Перенос завершён" : data.status === "review" ? "Проверка переноса" : "Перенос выполняется");
     panel.dataset.transferStatus = data.status;
+    if (!data.is_active) document.getElementById("transfer-cancel-form")?.remove();
   };
   const refresh = async () => {
     const url = new URL(endpoint, window.location.href);

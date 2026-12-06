@@ -5,14 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>404 — Страница не найдена</title>
-<style>
-:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#090b12;color:#f4f5fa}
-body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px}
-main{text-align:center;max-width:520px;padding:48px 28px;border:1px solid #ffffff20;border-radius:22px;background:#111522}
-strong{font-size:88px;color:#a7a8ff;letter-spacing:-.07em}
-h1{font-size:26px}p{color:#aeb4c8;line-height:1.7}
-a{display:inline-block;margin-top:20px;padding:13px 20px;border-radius:12px;background:#7777f2;color:#fff;text-decoration:none}
+<style>:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#080b12;color:#f1f5fb}
+*{box-sizing:border-box}
+body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 12% 0%,rgba(53,115,91,.2),transparent 42%),radial-gradient(ellipse at 88% 100%,rgba(75,105,173,.16),transparent 46%),#080b12}
+main{position:relative;width:min(100%,620px);padding:clamp(28px,6vw,58px);overflow:hidden;border:1px solid rgba(174,194,226,.16);border-radius:26px;background:linear-gradient(145deg,rgba(20,29,44,.94),rgba(9,15,26,.96));box-shadow:0 28px 90px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.045);text-align:center}
+main:before{position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,rgba(138,240,169,.8),rgba(117,185,255,.5),transparent);content:""}
+.brand{color:#aab8ca;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+.code{margin:28px 0 8px;color:#8af0a9;font-size:clamp(72px,15vw,112px);font-weight:900;letter-spacing:-.075em;line-height:1;text-shadow:0 0 44px rgba(138,240,169,.14)}
+h1{margin:18px 0 10px;color:#f1f5fb;font-size:clamp(23px,4vw,31px);letter-spacing:-.035em}
+p{max-width:430px;margin:0 auto;color:#9eacc0;font-size:13px;line-height:1.75}
+a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;margin-top:30px;padding:0 22px;border:1px solid rgba(138,240,169,.28);border-radius:13px;background:linear-gradient(135deg,#1d9e58,#147a49);box-shadow:0 10px 28px rgba(20,150,82,.2);color:#f5fff8;font-size:12px;font-weight:800;text-decoration:none;transition:transform .18s ease,border-color .18s ease,filter .18s ease}
+a:hover{border-color:rgba(160,255,190,.58);filter:brightness(1.1);transform:translateY(-2px)}
+a:focus-visible{outline:2px solid #a6ffc1;outline-offset:4px}
 </style>
 </head>
-<body><main><strong>404</strong><h1>Страница не найдена</h1><p>Возможно, адрес изменился или страница больше недоступна.</p><a href="/">На главную</a></main></body>
+<body><main><div class="brand">Playlist Bridge</div><div class="code">404</div><h1>Страница не найдена</h1><p>Возможно, адрес изменился или страница больше недоступна.</p><a href="/">На главную</a></main></body>
 </html>

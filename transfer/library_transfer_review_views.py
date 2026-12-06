@@ -1,6 +1,10 @@
 """Review and finalize track matches for cross-provider library transfers."""
 
+import uuid
+
 from django.contrib import messages
+from django.db import transaction
+from django.utils import timezone
 from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,7 +19,15 @@ from .library_support import (
     _spotify_access,
     _yandex_music_access,
 )
-from .models import LibraryTransfer
+from .models import (
+    LibraryTransfer,
+    LibraryTransferEvent,
+    LibraryTransferOperation,
+)
+from .services.library_transfer_events import (
+    record_library_transfer_event,
+    update_library_transfer_operation,
+)
 from .services.common import TransferError
 from .services.library_transfer_review import (
     select_transfer_candidate as apply_transfer_candidate,
@@ -266,3 +278,66 @@ def skip_all_transfer_items(request, transfer_id):
         return JsonResponse({"ok": True, "message": message})
     messages.info(request, message)
     return redirect("transfer_review", transfer_id=review.pk)
+
+
+@require_POST
+def cancel_library_transfer(request, transfer_id):
+    """Stop a queued/running transfer and invalidate its worker lease."""
+    profile = _profile(request)
+    with transaction.atomic():
+        transfer = get_object_or_404(
+            LibraryTransfer.objects.select_for_update(),
+            pk=transfer_id,
+            profile=profile,
+        )
+        if transfer.status not in {
+            LibraryTransfer.Status.QUEUED,
+            LibraryTransfer.Status.RUNNING,
+        }:
+            messages.info(request, "Этот перенос уже нельзя отменить.")
+            return redirect("transfer_review", transfer_id=transfer.pk)
+
+        if transfer.status == LibraryTransfer.Status.RUNNING:
+            in_progress = list(
+                LibraryTransferOperation.objects.select_for_update().filter(
+                    transfer=transfer,
+                    status=LibraryTransferOperation.Status.IN_PROGRESS,
+                )
+            )
+            for operation in in_progress:
+                update_library_transfer_operation(
+                    operation.pk,
+                    status=LibraryTransferOperation.Status.UNCERTAIN,
+                    error_message=(
+                        "Пользователь отменил перенос во время внешней операции; "
+                        "проверьте состояние в целевом сервисе."
+                    ),
+                )
+
+        previous_status = transfer.status
+        transfer.status = LibraryTransfer.Status.FAILED
+        transfer.stage = "failed"
+        transfer.stage_detail = "Перенос отменён пользователем"
+        transfer.error = (
+            "Перенос отменён пользователем. Если запрос уже обрабатывался внешним "
+            "сервисом, проверьте целевой плейлист перед новой публикацией."
+        )
+        transfer.dispatch_token = uuid.uuid4()
+        transfer.heartbeat_at = timezone.now()
+        transfer.save(update_fields=[
+            "status", "stage", "stage_detail", "error",
+            "dispatch_token", "heartbeat_at",
+        ])
+        record_library_transfer_event(
+            transfer=transfer,
+            event_type=LibraryTransferEvent.Type.FAILED,
+            from_status=previous_status,
+            to_status=LibraryTransfer.Status.FAILED,
+            stage="failed",
+        )
+
+    messages.warning(
+        request,
+        "Перенос отменён. Незавершённые внешние операции требуют сверки.",
+    )
+    return redirect("transfer_review", transfer_id=transfer.pk)

@@ -107,6 +107,7 @@ urlpatterns = [
     path("library/playlists/<uuid:playlist_id>/transfer/", library_transfer_create_views.transfer_library_playlist, name="library_transfer_playlist"),
     path("transfers/<uuid:transfer_id>/review/", library_transfer_review_views.transfer_review, name="transfer_review"),
     path("transfers/<uuid:transfer_id>/status/", library_transfer_review_views.transfer_status_api, name="transfer_status_api"),
+    path("transfers/<uuid:transfer_id>/cancel/", library_transfer_review_views.cancel_library_transfer, name="cancel_library_transfer"),
     path("transfers/<uuid:transfer_id>/open/", library_transfer_review_views.open_transfer_target, name="open_transfer_target"),
     path("transfers/<uuid:transfer_id>/items/<uuid:item_id>/candidates/<str:candidate_id>/open/", library_transfer_review_views.open_transfer_candidate, name="open_transfer_candidate"),
     path("transfers/<uuid:transfer_id>/items/<uuid:item_id>/search/", library_transfer_review_views.search_transfer_item, name="search_transfer_item"),

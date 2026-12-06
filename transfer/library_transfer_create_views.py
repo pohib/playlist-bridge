@@ -78,8 +78,13 @@ def _start_playlist_transfer(request, playlist, *, error_redirect="playlist_deta
                 LibraryTransferOperation.Status.IN_PROGRESS,
                 LibraryTransferOperation.Status.UNCERTAIN,
             ])
-            | Q(operations__status=LibraryTransferOperation.Status.SUCCEEDED)
-            | Q(status=LibraryTransfer.Status.REVIEW)
+            | (
+                Q(archived_at__isnull=True)
+                & (
+                    Q(operations__status=LibraryTransferOperation.Status.SUCCEEDED)
+                    | Q(status=LibraryTransfer.Status.REVIEW)
+                )
+            )
         ).distinct().order_by("-created_at").first()
         if uncertain:
             messages.error(

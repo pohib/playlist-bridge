@@ -480,3 +480,77 @@
   .review-history-entry { align-items: stretch; flex-direction: column; }
   .transfer-history-archive { align-self: flex-end; }
 }
+
+
+/* The review list is a continuous track list, not a stack of glass cards. */
+.transfer-review-list-panel .review-item,
+.transfer-review-list-panel .transfer-review-item,
+.transfer-review-list-panel .candidate-row {
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: none;
+}
+.transfer-review-list-panel .review-item:hover,
+.transfer-review-list-panel .transfer-review-item:hover,
+.transfer-review-list-panel .candidate-row:hover {
+  box-shadow: none !important;
+  transform: none;
+}
+.transfer-review-list-panel .review-item:not(.is-current),
+.transfer-review-list-panel .transfer-review-item:not(.is-current) {
+  border-inline: 0;
+  border-radius: 0;
+}
+.transfer-review-list-panel .review-item.is-current,
+.transfer-review-list-panel .transfer-review-item.is-current {
+  border-radius: 12px;
+}
+.transfer-live-connection {
+  position: static !important;
+  inset: auto !important;
+  display: inline-flex;
+  align-self: start;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  margin: 18px 0 24px;
+  clear: both;
+  z-index: auto;
+}
+.transfer-cancel-form {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  margin: 0 0 4px;
+}
+.transfer-cancel-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid rgba(255,130,150,.28);
+  border-radius: 11px;
+  background: linear-gradient(135deg,rgba(91,34,52,.3),rgba(40,20,32,.48));
+  color: #ffb0bd;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.transfer-cancel-button:hover {
+  border-color: rgba(255,130,150,.58);
+  background: linear-gradient(135deg,rgba(112,42,61,.42),rgba(53,24,39,.62));
+  transform: translateY(-1px);
+}
+.transfer-cancel-button:focus-visible {
+  outline: 2px solid rgba(255,160,176,.8);
+  outline-offset: 3px;
+}
+@media (max-width: 560px) {
+  .transfer-cancel-form { justify-content: stretch; }
+  .transfer-cancel-button { width: 100%; }
+}

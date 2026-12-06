@@ -14,6 +14,12 @@
 </section>
 
 <section class="content-panel transfer-progress-panel" id="live-transfer-status" data-status-url="{% url 'transfer_status_api' transfer.id %}" data-transfer-status="{{ transfer.status }}" data-search-url="{% url 'search_transfer_item' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-select-url="{% url 'select_transfer_candidate' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-skip-url="{% url 'skip_transfer_item' transfer.id '00000000-0000-0000-0000-000000000000' %}" data-candidate-url="{% url 'open_transfer_candidate' transfer.id '00000000-0000-0000-0000-000000000000' 'CANDIDATE_ID' %}" data-target-open-url="{% url 'open_transfer_target' transfer.id %}" data-skip-all-url="{% url 'skip_all_transfer_items' transfer.id %}">
+  {% if transfer.status == 'queued' or transfer.status == 'running' %}
+    <form method="post" action="{% url 'cancel_library_transfer' transfer.id %}" class="transfer-cancel-form" id="transfer-cancel-form">
+      {% csrf_token %}
+      <button class="transfer-cancel-button" type="submit">Отменить перенос</button>
+    </form>
+  {% endif %}
   <div class="transfer-progress-heading">
     <div><span class="section-kicker">ОБЩИЙ РЕЗУЛЬТАТ</span><h2 id="transfer-stage-heading">{% if transfer.status == 'queued' %}Перенос ожидает свободного обработчика{% elif transfer.status == 'running' %}{{ transfer.progress }}% — выполнение задачи{% elif transfer.status == 'failed' %}Не удалось завершить перенос{% elif pending_count %}Нужно разобрать оставшиеся треки{% else %}Все композиции обработаны{% endif %}</h2></div>
     <span class="transfer-progress-percent" id="transfer-progress-percent">{{ progress_percent }}%</span>

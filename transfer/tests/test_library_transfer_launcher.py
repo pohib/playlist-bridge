@@ -117,6 +117,70 @@ class LibraryTransferLauncherTests(TestCase):
 
 
     @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
+    def test_archived_confirmed_publish_does_not_block_a_new_transfer(self, enqueue):
+        previous = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="remote-playlist",
+            status=LibraryTransfer.Status.COMPLETED,
+            stage="completed",
+            archived_at=timezone.now(),
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=previous,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={"target_playlist_id": "remote-playlist"},
+        )
+
+        response = self.client.post(
+            reverse("library_transfer_from_library"),
+            {"playlist_id": str(self.playlist.pk), "target_provider": "spotify"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            LibraryTransfer.objects.filter(source_playlist=self.playlist).count(),
+            2,
+        )
+        enqueue.assert_called_once()
+
+    def test_cancel_running_transfer_invalidates_worker_lease(self):
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="publishing",
+            dispatch_token=uuid.uuid4(),
+        )
+        operation = LibraryTransferOperation.objects.create(
+            transfer=transfer,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.IN_PROGRESS,
+        )
+        old_token = transfer.dispatch_token
+
+        response = self.client.post(
+            reverse("cancel_library_transfer", kwargs={"transfer_id": transfer.pk}),
+        )
+
+        transfer.refresh_from_db()
+        operation.refresh_from_db()
+        self.assertRedirects(
+            response,
+            reverse("transfer_review", kwargs={"transfer_id": transfer.pk}),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(transfer.status, LibraryTransfer.Status.FAILED)
+        self.assertNotEqual(transfer.dispatch_token, old_token)
+        self.assertEqual(operation.status, LibraryTransferOperation.Status.UNCERTAIN)
+
+    @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)
     def test_repeated_submission_reuses_existing_active_transfer(self, enqueue):
         first = self.client.post(
             reverse("library_transfer_from_library"),
