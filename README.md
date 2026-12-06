@@ -273,7 +273,7 @@ API использует браузерную сессию и CSRF-защиту.
 - Ограничение частоты неудачных попыток входа и журналирование security events без записи паролей, токенов и cookies.
 - Разделение staff permissions и superuser-only security data.
 - Nginx блокирует доступ к служебным файлам и каталогам репозитория.
-- DAST-отчёты OWASP ZAP и изолированных LAB проверок экспортируются в SARIF 2.1.0 и публикуются в GitHub Security → Code scanning отдельными категориями `owasp-zap-authenticated` и `broken-lab-dast`. В LAB alerts включаются подтверждённый endpoint, CWE/CVE, evidence и рекомендации; LAB-02 остаётся предметом whitebox/secret scanning, а не искусственной HTTP-проверки.
+- DAST-отчёты OWASP ZAP и изолированных LAB проверок экспортируются в SARIF 2.1.0 и публикуются в GitHub Security → Code scanning отдельными категориями `owasp-zap-authenticated` и `broken-lab-dast`. LAB alerts строятся только из структурированного live-HTTP evidence: endpoint, метод, роль, статус и фрагмент фактического ответа; SARIF converter повторно проверяет proof, ожидаемый маршрут и полноту набора LAB. PASS-строка или имя класса/функции не создаёт finding. LAB-02 остаётся предметом whitebox/secret scanning, а offline LAB-07 не выдаётся за live web exploit.
 
 Для постоянного публичного хоста используйте HTTPS, корректные DJANGO_ALLOWED_HOSTS и DJANGO_CSRF_TRUSTED_ORIGINS, SESSION_COOKIE_SECURE=true, CSRF_COOKIE_SECURE=true, SECURE_SSL_REDIRECT=true, доверенный reverse proxy и отдельное хранилище секретов. Не публикуйте DEBUG-окружение.
 
