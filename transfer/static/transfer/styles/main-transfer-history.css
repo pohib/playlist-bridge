@@ -1,0 +1,482 @@
+/* Incremental transfer matching states. */
+.review-state.state-matching { color:#a9c8ff; background:rgba(95,145,235,.12); }
+.review-state.state-found { color:#b8a4ff; background:rgba(143,112,235,.13); }
+
+
+/* Review and transfer history: spacious, readable rows instead of nested cards. */
+.transfer-review-list-panel {
+  gap: 20px;
+}
+.transfer-review-list-panel > .panel-title-row {
+  align-items: center;
+  margin-bottom: 0;
+}
+.transfer-review-list-panel .review-list {
+  gap: 0;
+  min-width: 0;
+}
+.transfer-review-list-panel .review-item,
+.transfer-review-list-panel .transfer-review-item {
+  min-width: 0;
+  padding: 20px 2px;
+  border: 0;
+  border-top: 1px solid rgba(174,194,226,.11);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.transfer-review-list-panel .review-item:last-child {
+  border-bottom: 1px solid rgba(174,194,226,.11);
+}
+.transfer-review-list-panel .review-item.is-current,
+.transfer-review-list-panel .transfer-review-item.is-current {
+  padding-inline: 14px;
+  border-left: 2px solid rgba(242,202,120,.72);
+  background: linear-gradient(90deg,rgba(242,202,120,.075),rgba(242,202,120,.018) 72%,transparent);
+}
+.transfer-review-list-panel .review-track {
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.transfer-review-list-panel .review-track > div {
+  gap: 6px;
+}
+.transfer-review-list-panel .review-track strong,
+.transfer-review-list-panel .review-track small,
+.transfer-review-list-panel .candidate-row strong,
+.transfer-review-list-panel .candidate-row small {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.transfer-review-list-panel .review-track strong {
+  color: #f0f5fc;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.transfer-review-list-panel .review-track small {
+  color: #9aa9bd;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.transfer-review-list-panel .track-position {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(174,194,226,.13);
+  border-radius: 10px;
+  background: rgba(174,194,226,.045);
+  color: #9eacc0;
+  font-size: 10px;
+}
+.transfer-review-list-panel .review-state {
+  flex: 0 0 auto;
+  max-width: min(230px, 42%);
+  padding: 7px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 9px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+}
+.transfer-review-list-panel .transfer-item-action {
+  gap: 13px;
+  margin: 16px 0 0 46px;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid rgba(174,194,226,.1);
+  border-radius: 0;
+  background: transparent;
+}
+.transfer-review-list-panel .transfer-item-action > p {
+  color: #aab7c9;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.transfer-review-list-panel .review-search-form {
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 10px;
+  margin: 0;
+}
+.transfer-review-list-panel .review-search-form input {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-color: rgba(174,194,226,.18);
+  border-radius: 11px;
+  background: rgba(5,11,20,.62);
+  font-size: 12px;
+}
+.transfer-review-list-panel .review-search-form button,
+.transfer-review-list-panel .candidate-row .secondary-button {
+  min-height: 42px;
+  padding-inline: 15px;
+  border-radius: 10px;
+  white-space: normal;
+}
+.transfer-review-list-panel .candidate-list {
+  gap: 0;
+  margin: 0;
+  padding: 13px 0 0;
+  border: 0;
+  border-top: 1px solid rgba(174,194,226,.1);
+  border-radius: 0;
+  background: transparent;
+}
+.transfer-review-list-panel .candidate-list > .section-kicker {
+  margin-bottom: 5px;
+}
+.transfer-review-list-panel .candidate-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto 28px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 13px 0;
+  border-top: 1px solid rgba(174,194,226,.075);
+  background: transparent;
+}
+.transfer-review-list-panel .candidate-row > div {
+  gap: 5px;
+}
+.transfer-review-list-panel .candidate-row strong {
+  color: #edf4fc;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.transfer-review-list-panel .candidate-row small {
+  color: #91a1b7;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.transfer-review-list-panel .candidate-open {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(139,189,255,.18);
+  border-radius: 9px;
+  background: rgba(75,141,255,.07);
+}
+.transfer-review-list-panel .candidate-open::after {
+  content: "Открыть";
+  font-size: 13px;
+}
+.transfer-review-list-panel .transfer-item-waiting,
+.transfer-review-list-panel .transfer-item-result {
+  margin: 12px 0 0 46px;
+  padding: 0;
+  color: #8999af;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.transfer-review-list-panel .skip-form {
+  margin: 0;
+}
+.transfer-review-list-panel .text-skip {
+  padding: 7px 0;
+  font-size: 10px;
+}
+.transfer-review-list-panel .review-complete {
+  gap: 7px;
+  padding: 25px 18px;
+  border-radius: 16px;
+  background: linear-gradient(120deg,rgba(30,215,96,.075),rgba(30,215,96,.025));
+}
+.transfer-review-list-panel .review-complete p {
+  max-width: 620px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+#transfer-history {
+  gap: 0;
+}
+#transfer-history .review-history-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+  padding: 18px 4px;
+  border-top: 1px solid rgba(174,194,226,.1);
+  transition: background .18s ease, padding .18s ease;
+}
+#transfer-history .review-history-row:last-child {
+  border-bottom: 1px solid rgba(174,194,226,.1);
+}
+#transfer-history .review-history-row:hover {
+  padding-inline: 11px;
+  background: linear-gradient(90deg,rgba(30,215,96,.055),transparent 82%);
+}
+#transfer-history .review-history-icon {
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(138,240,169,.15);
+  border-radius: 13px;
+  background: rgba(30,215,96,.07);
+  font-size: 15px;
+}
+#transfer-history .review-history-row > span:nth-child(2) {
+  gap: 7px;
+}
+#transfer-history .review-history-row strong {
+  color: #eff5fc;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#transfer-history .review-history-row small {
+  color: #91a0b5;
+  font-size: 10px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+#transfer-history .review-history-row > b {
+  align-self: center;
+  padding: 9px 12px;
+  border: 1px solid rgba(138,240,169,.18);
+  border-radius: 999px;
+  background: rgba(30,215,96,.055);
+  color: #91efad;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.transfer-review-heading > div {
+  min-width: 0;
+}
+.transfer-review-heading p {
+  max-width: 760px;
+  overflow-wrap: anywhere;
+}
+.transfer-live-connection {
+  width: fit-content;
+  max-width: 100%;
+  line-height: 1.55;
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  #transfer-history .review-history-row {
+    grid-template-columns: 38px minmax(0,1fr);
+    gap: 12px;
+  }
+  #transfer-history .review-history-row > b {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .transfer-review-list-panel .review-state {
+    max-width: 45%;
+  }
+}
+@media (max-width: 560px) {
+  .transfer-review-list-panel .review-item,
+  .transfer-review-list-panel .transfer-review-item {
+    padding-block: 17px;
+  }
+  .transfer-review-list-panel .review-track {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .transfer-review-list-panel .review-track > div {
+    flex: 1 1 calc(100% - 60px);
+  }
+  .transfer-review-list-panel .review-state {
+    max-width: none;
+    margin: 0 0 0 46px;
+  }
+  .transfer-review-list-panel .transfer-item-action,
+  .transfer-review-list-panel .transfer-item-waiting,
+  .transfer-review-list-panel .transfer-item-result {
+    margin-left: 0;
+  }
+  .transfer-review-list-panel .review-search-form {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .transfer-review-list-panel .review-search-form button {
+    width: 100%;
+  }
+  .transfer-review-list-panel .candidate-row {
+    grid-template-columns: minmax(0,1fr);
+    align-items: stretch;
+    gap: 9px;
+  }
+  .transfer-review-list-panel .candidate-row .secondary-button {
+    width: 100%;
+  }
+  .transfer-review-list-panel .candidate-open {
+    display: none;
+  }
+  #transfer-history .review-history-row {
+    grid-template-columns: 34px minmax(0,1fr);
+    gap: 10px;
+    padding: 15px 0;
+  }
+  #transfer-history .review-history-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+  #transfer-history .review-history-row > b {
+    grid-column: 2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #transfer-history .review-history-row { transition: none; }
+}
+
+
+/* Transfer surfaces: keep history and matching rows integrated, not boxed. */
+#transfer-history .review-history-row {
+  border-inline: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: none;
+}
+#transfer-history .review-history-row:hover {
+  padding-inline: 4px;
+  border-color: rgba(138,240,169,.24);
+  background: linear-gradient(90deg, rgba(30,215,96,.045), transparent 86%);
+  box-shadow: none;
+}
+#transfer-history .review-history-row:focus-visible {
+  border-radius: 10px;
+}
+#transfer-history .review-history-row > span:nth-child(2) {
+  min-width: 0;
+}
+#transfer-history .review-history-row small {
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.transfer-review-list-panel .candidate-row {
+  border: 0;
+  border-top: 1px solid rgba(174,194,226,.075);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.transfer-review-list-panel .candidate-row:hover {
+  border-color: rgba(174,194,226,.14);
+  background: linear-gradient(90deg, rgba(75,125,184,.07), transparent 82%);
+  box-shadow: none;
+  transform: none;
+}
+.transfer-review-list-panel .review-track small,
+.transfer-review-list-panel .candidate-row small,
+.transfer-review-list-panel .transfer-item-action > p,
+.transfer-review-list-panel .transfer-item-waiting,
+.transfer-review-list-panel .transfer-item-result {
+  overflow-wrap: anywhere;
+}
+.transfer-review-list-panel .review-state {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  #transfer-history .review-history-row:hover {
+    padding-inline: 0;
+  }
+}
+
+
+/* Keep the review header stable when the target link appears after polling. */
+.transfer-review-heading {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: end;
+  gap: 24px;
+  width: 100%;
+}
+.transfer-review-heading > div { width: 100%; min-width: 0; }
+.transfer-review-heading h1,
+.transfer-review-heading p { max-width: 100%; }
+.transfer-review-heading .transfer-target-link {
+  justify-self: end;
+  align-self: end;
+  width: max-content !important;
+  min-width: 190px;
+  max-width: 100%;
+  margin-top: 0;
+  white-space: nowrap;
+}
+.transfer-bulk-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(138,240,169,.16);
+  border-radius: 14px;
+  background: linear-gradient(110deg,rgba(30,215,96,.055),rgba(8,15,27,.24));
+}
+.transfer-bulk-actions[hidden] { display: none; }
+.transfer-bulk-actions p { margin: 0; color: #aab8ca; font-size: 12px; }
+.transfer-bulk-actions strong { color: #8af0a9; }
+.transfer-skip-all-button { min-height: 40px; border-color: rgba(242,202,120,.25); }
+.transfer-review-list-panel .candidate-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 58px;
+  padding: 0 9px;
+  color: #a9c8ee;
+  font-size: 10px;
+  text-decoration: none;
+}
+.transfer-review-list-panel .candidate-open::after { content: "Открыть"; }
+@media (max-width: 760px) {
+  .transfer-review-heading { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .transfer-review-heading .transfer-target-link {
+    justify-self: stretch;
+    width: 100% !important;
+    white-space: normal;
+  }
+}
+
+
+.review-history-entry {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+.review-history-entry .review-history-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.transfer-history-archive {
+  min-height: 38px;
+  align-self: center;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 130, 150, .2);
+  border-radius: 10px;
+  background: transparent;
+  color: #c99aa5;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: .18s ease;
+}
+.transfer-history-archive:hover {
+  border-color: rgba(255, 130, 150, .48);
+  background: rgba(255, 130, 150, .08);
+  color: #ffd2da;
+}
+@media (max-width: 620px) {
+  .review-history-entry { align-items: stretch; flex-direction: column; }
+  .transfer-history-archive { align-self: flex-end; }
+}

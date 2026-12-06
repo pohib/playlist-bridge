@@ -305,6 +305,7 @@ class LandingAndAdminConsoleTests(TestCase):
             "transfer/styles/main-player-responsive.css",
             "transfer/styles/main-integrations.css",
             "transfer/styles/main-transfers.css",
+            "transfer/styles/main-transfer-history.css",
             "transfer/styles/admin-console.css",
             "transfer/styles/admin-console-tables.css",
             "transfer/styles/admin-console-transfers.css",
