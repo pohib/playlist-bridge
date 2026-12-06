@@ -1015,3 +1015,9 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ### Журнал Whitebox-проверок
 
 - [Журнал анализа административной панели и API переноса](whitebox-review-log.md) — границы ролей, fingerprint-владение заданиями, найденная несогласованность доступа и план HTTP-проверок.
+
+
+## Дополнительные материалы по полноте проверки
+
+- [Матрица покрытия SAST/DAST и анализ пропусков](scanner-coverage-matrix.md) — границы Bandit, Semgrep, CodeQL, ZAP, причины пропуска SSRF и план отдельного vulnerable DAST.
+- [Whitebox-журнал](whitebox-review-log.md) — статические наблюдения и проверки, требующие runtime-подтверждения.
