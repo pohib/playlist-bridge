@@ -12,9 +12,15 @@ from transfer.vulnerable_views import (
     insecure_playlist_search_sql,
     secure_playlist_search_reference,
     insecure_requests_redirect_probe,
+    insecure_open_redirect,
 )
 
 urlpatterns = [
+    path(
+        "_lab/redirect/",
+        insecure_open_redirect,
+        name="lab_insecure_open_redirect",
+    ),
     *application_urlpatterns,
     path(
         "_lab/upload/mime/",
