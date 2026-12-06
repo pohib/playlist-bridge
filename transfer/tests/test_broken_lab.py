@@ -105,6 +105,10 @@ class BrokenLabCveTests(TestCase):
         self.client.force_login(user)
 
     def test_nltk_cve_unsafe_model_deserialization_executes_benign_marker(self):
+        import nltk
+
+        self.assertEqual(nltk.__version__, "3.9.4")
+
         class MarkerPayload:
             def __reduce__(self):
                 return (

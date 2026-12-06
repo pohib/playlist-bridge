@@ -181,14 +181,31 @@ CVE-сценарии демонстрируют известные дефект�
 
    Ожидается `3.9.4`.
 
-2. На странице приложения откройте DevTools → Console.
-3. Создайте тестовый pickle с безвредным маркером и отправьте его на лабораторный endpoint. Запрос выполняет только `printf` внутри контейнера:
+2. В корне проекта на хостовой машине запустите генератор. Он создаст локальный файл `lab-model.pkl`; в файл помещён только вызов `printf` с фиксированным маркером:
 
-   ```javascript
-   const payload = "gASV..."; // Используйте файл lab-model.pkl, сформированный тестовым генератором из transfer/tests/test_broken_lab.py
+   ```powershell
+   python tools/generate_nltk_cve_payload.py
    ```
 
-4. Для воспроизводимого варианта используйте автоматический тест:
+3. На странице приложения откройте DevTools → Console и выполните код. В открывшемся диалоге выберите созданный `lab-model.pkl`:
+
+   ```javascript
+   const picker = document.createElement("input");
+   picker.type = "file";
+   picker.accept = ".pkl";
+   picker.onchange = async () => {
+     const form = new FormData();
+     form.append("model", picker.files[0]);
+     const response = await fetch("/_lab/cve/nltk-model/", {
+       method: "POST",
+       body: form
+     });
+     console.log(response.status, await response.json());
+   };
+   picker.click();
+   ```
+
+4. Ожидаемый ответ — JSON с `proof: "NLTK-CVE-78683-OK"`. Для повторяемой автоматической проверки также выполните тест:
 
    ```powershell
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests.test_nltk_cve_unsafe_model_deserialization_executes_benign_marker
