@@ -245,6 +245,16 @@ class LibraryTransferCreationServiceTests(TestCase):
                 "intended_track_ids": ["spotify:track:" + "A" * 22],
                 "provider_result": "B" * 22,
                 "target_playlist_id": "B" * 22,
+                "matching_snapshot": {
+                    str(self.first.pk): {
+                        "matched": {
+                            "id": "A" * 22,
+                            "uri": "spotify:track:" + "A" * 22,
+                            "url": "https://open.spotify.com/track/" + "A" * 22,
+                        },
+                        "candidates": [],
+                    }
+                },
                 "stage": "provider_confirmed",
             },
         )
@@ -261,6 +271,9 @@ class LibraryTransferCreationServiceTests(TestCase):
 
         self.assertEqual(persisted.status, LibraryTransfer.Status.COMPLETED)
         self.assertEqual(persisted.provider_playlist_id, "B" * 22)
+        restored_item = persisted.items.get(source_track=self.first)
+        self.assertEqual(restored_item.status, LibraryTransferItem.Status.MATCHED)
+        self.assertEqual(restored_item.target_external_id, "A" * 22)
         operation.refresh_from_db()
         self.assertEqual(operation.status, LibraryTransferOperation.Status.SUCCEEDED)
         client.create_playlist.assert_not_called()
