@@ -22,6 +22,7 @@ def test_broken_lab_transcript_creates_only_confirmed_findings(tmp_path):
     assert {item["ruleId"] for item in run["results"]} == {
         "BROKEN-LAB-01",
         "BROKEN-LAB-04",
+        "BROKEN-LAB-06",
     }
     first = run["results"][0]
     assert first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
@@ -30,6 +31,8 @@ def test_broken_lab_transcript_creates_only_confirmed_findings(tmp_path):
     assert first["properties"]["endpoint"] == (
         "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/"
     )
+    nltk_result = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-06")
+    assert nltk_result["properties"]["cve"] == "CVE-2026-78683"
     lab_rule = run["tool"]["driver"]["rules"][0]
     assert "CWE-215" in lab_rule["properties"]["tags"]
     assert lab_rule["properties"]["security-severity"] == "8.0"
