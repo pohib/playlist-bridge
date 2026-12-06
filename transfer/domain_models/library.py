@@ -123,7 +123,7 @@ class LibraryTransfer(models.Model):
         ordering = ("-created_at",)
 
     def __str__(self):
-        return f"{self.source_playlist.title} → {self.target_provider}"
+        return f"{self.source_playlist.title} — {self.target_provider}"
 
 
 class ImmutableEventQuerySet(models.QuerySet):
