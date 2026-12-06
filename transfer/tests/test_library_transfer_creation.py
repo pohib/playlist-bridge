@@ -305,7 +305,10 @@ class LibraryTransferCreationServiceTests(TestCase):
 
         client.create_playlist.assert_not_called()
         client.add_items.assert_not_called()
-        self.assertEqual(review.items.count(), 0)
+        self.assertEqual(
+            list(review.items.values_list("status", flat=True)),
+            [LibraryTransferItem.Status.FOUND],
+        )
 
     def test_soundcloud_transfer_without_matches_does_not_create_remote_playlist(self):
         client = Mock()
