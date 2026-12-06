@@ -1,4 +1,5 @@
 from django.test import SimpleTestCase
+
 from scripts.security.export_django_routes import build_route_inventory
 
 
