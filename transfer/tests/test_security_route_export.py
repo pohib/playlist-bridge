@@ -2,7 +2,6 @@ from django.test import SimpleTestCase
 
 from scripts.security.export_django_routes import build_route_inventory
 
-
 EXPECTED_LAB_ROUTES = {
     "lab_insecure_admin_console": "/_lab/admin/",
     "lab_insecure_open_redirect": "/_lab/redirect/",
