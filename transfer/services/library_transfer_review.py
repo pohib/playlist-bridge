@@ -302,3 +302,63 @@ def skip_transfer_item(*, profile, transfer_id, item_id):
 
     logger.info("Manual track skipped transfer_id=%s item_id=%s", review.pk, item.pk)
     return review, item
+
+
+@transaction.atomic
+def skip_all_pending_transfer_items(*, profile, transfer_id):
+    """Skip every pending item in a review in one locked transaction."""
+    try:
+        review = LibraryTransfer.objects.select_for_update().get(
+            pk=transfer_id,
+            profile=profile,
+        )
+    except LibraryTransfer.DoesNotExist as exc:
+        raise TransferError("Перенос не найден.") from exc
+
+    if review.status != LibraryTransfer.Status.REVIEW:
+        raise TransferError(
+            "Все композиции можно пропустить только после завершения автоматического поиска."
+        )
+
+    items = list(
+        LibraryTransferItem.objects.select_for_update()
+        .filter(transfer=review, status=LibraryTransferItem.Status.PENDING)
+        .select_related("source_track")
+        .order_by("position")
+    )
+    if not items:
+        raise TransferError("Нет композиций, ожидающих ручного сопоставления.")
+
+    previous_status = review.status
+    now = timezone.now()
+    for item in items:
+        item.status = LibraryTransferItem.Status.SKIPPED
+        item.updated_at = now
+    LibraryTransferItem.objects.bulk_update(items, ["status", "updated_at"])
+
+    review.skipped += len(items)
+    review.status = LibraryTransfer.Status.COMPLETED
+    review.stage = "completed"
+    review.stage_detail = "Все оставшиеся композиции пропущены"
+    review.progress = 100
+    review.completed_at = now
+    review.save(update_fields=[
+        "skipped", "status", "stage", "stage_detail", "progress", "completed_at",
+    ])
+    for item in items:
+        record_library_transfer_event(
+            transfer=review,
+            event_type=LibraryTransferEvent.Type.TRACK_SKIPPED,
+            from_status=previous_status,
+            to_status=review.status,
+            stage=review.stage,
+        )
+    record_library_transfer_event(
+        transfer=review,
+        event_type=LibraryTransferEvent.Type.COMPLETED,
+        from_status=previous_status,
+        to_status=review.status,
+        stage="completed",
+    )
+    logger.info("All pending transfer items skipped transfer_id=%s count=%s", review.pk, len(items))
+    return review, items
