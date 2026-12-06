@@ -40,7 +40,7 @@ transfer/
   tests/                 тесты приложения
 nginx/                   локальный reverse proxy
 scripts/                 PowerShell запуск, остановка, backup/restore
-deploy/                   Пример Caddy TLS reverse proxy
+deploy/                   Пример конфигурации host Nginx для TLS reverse proxy
 compose*.yaml            Docker Compose конфигурации
 ~~~
 
@@ -132,14 +132,14 @@ docker compose -f compose.yaml -f compose.dev.yaml down
 
 Не используйте down -v, если не хотите удалить dev-базу и Redis volume.
 
-### 3. Production без Cloudflare Tunnel (Linux + собственный домен + Caddy)
+### 3. Production без Cloudflare Tunnel (Linux + собственный домен + Nginx)
 
-Для постоянного публичного запуска используйте Linux-сервер с публичным IP, DNS-доменом и TLS reverse proxy. В этом сценарии Cloudflare Tunnel и `cloudflared` не нужны: Caddy работает непосредственно на сервере, получает сертификат Let's Encrypt и проксирует HTTPS в локальный Nginx контейнер.
+Для постоянного публичного запуска используйте Linux-сервер с публичным IP, DNS-доменом и Nginx на хосте. TLS завершается на host Nginx; контейнерный Nginx остаётся внутренним reverse proxy перед Django. Caddy и Cloudflare Tunnel для этого сценария не требуются.
 
-**Схема:** Интернет → Caddy (80/443, TLS) → Nginx в Docker (127.0.0.1:8000) → Django/Gunicorn → PostgreSQL/Redis.
+**Схема:** Интернет → host Nginx (80/443, TLS) → container Nginx (127.0.0.1:8000) → Django/Gunicorn → PostgreSQL/Redis.
 
-1. Подготовьте Ubuntu Server (рекомендуется актуальный LTS), установите Docker Engine + Compose plugin и Caddy из официального репозитория Caddy. Настройте DNS A-запись домена на публичный IPv4 сервера; если публикуете AAAA, он тоже должен вести на этот сервер.
-2. Откройте входящие TCP 80 и 443 в firewall/security group. Не открывайте наружу 8000, 5432 или 6379. Compose публикует Nginx только на `127.0.0.1:8000`; PostgreSQL и Redis наружу не публикуются.
+1. Подготовьте Ubuntu Server (рекомендуется актуальный LTS), установите Docker Engine + Compose plugin, Nginx и Certbot с плагином Nginx. Настройте DNS A-запись домена на публичный IPv4 сервера; если публикуете AAAA, он тоже должен вести на этот сервер.
+2. Откройте входящие TCP 80 и 443 в firewall/security group. Не открывайте наружу 8000, 5432 или 6379. Compose публикует контейнерный Nginx только на `127.0.0.1:8000`; PostgreSQL и Redis наружу не публикуются.
 3. Разместите проект на сервере и подготовьте окружение:
 
 ~~~bash
@@ -182,33 +182,38 @@ docker compose logs --tail=100 web proxy worker celery-beat
 docker compose exec web python manage.py createsuperuser
 ~~~
 
-Команда запуска web выполняет `collectstatic` и миграции перед стартом Gunicorn. Не запускайте параллельно отдельную миграцию в то же время, когда стартует web. После запуска проверьте локальный health endpoint:
+Команда запуска web выполняет `collectstatic` и миграции перед стартом Gunicorn. Не запускайте параллельно отдельную миграцию в то же время, когда стартует web. До настройки TLS проверьте локальный health endpoint:
 
 ~~~bash
 curl -fsS http://127.0.0.1:8000/healthz/
 ~~~
 
-6. Настройте Caddy. Скопируйте пример из репозитория в системный конфиг, замените домен и проверьте его:
+6. Настройте host Nginx. Установите пример из репозитория, замените домен, включите сайт и проверьте конфигурацию:
 
 ~~~bash
-sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
-sudo sed -i 's/example.com/music.example.com/g' /etc/caddy/Caddyfile
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl enable --now caddy
-sudo systemctl reload caddy
+sudo cp deploy/nginx-site.conf /etc/nginx/sites-available/playlist-bridge
+sudo sed -i 's/music.example.com/music.example.com/g' /etc/nginx/sites-available/playlist-bridge
+sudo ln -s /etc/nginx/sites-available/playlist-bridge /etc/nginx/sites-enabled/playlist-bridge
+sudo nginx -t
+sudo systemctl reload nginx
 ~~~
 
-Caddy должен иметь возможность слушать порты 80/443 и обращаться к `127.0.0.1:8000`. При корректных DNS и открытых портах Caddy автоматически получит и будет продлевать TLS-сертификат. Проверьте:
+В примере host Nginx проксирует запросы на `127.0.0.1:8000`, передаёт исходный Host, адрес клиента и `X-Forwarded-Proto`. Затем получите сертификат и настройте HTTP → HTTPS redirect через Certbot:
 
 ~~~bash
+sudo certbot --nginx --redirect -d music.example.com
+sudo nginx -t
+sudo systemctl reload nginx
 curl -fsS https://music.example.com/healthz/
 ~~~
+
+Не публикуйте порт 8000 напрямую в Интернет. Он предназначен только для связи host Nginx с контейнерным Nginx. Не включайте proxy protocol: текущая конфигурация использует стандартные HTTP forwarding headers.
 
 7. Зарегистрируйте точные HTTPS callback URI в Spotify/SoundCloud Developer Dashboard:
    - `https://music.example.com/spotify/callback/`
    - `https://music.example.com/soundcloud/callback/`
 
-   Перезапустите web/worker после изменения переменных окружения: `docker compose up -d --force-recreate web worker`. Nginx использует динамическое разрешение Docker DNS, поэтому после пересоздания web обычно не требует ручной перенастройки.
+   Перезапустите web/worker после изменения переменных окружения: `docker compose up -d --force-recreate web worker`. Контейнерный Nginx использует динамическое разрешение Docker DNS, поэтому после пересоздания web обычно не требует ручной перенастройки.
 
 **Обновление приложения:**
 
@@ -216,16 +221,16 @@ curl -fsS https://music.example.com/healthz/
 git pull --ff-only origin main
 docker compose up -d --build
 docker compose ps
-docker compose logs --tail=100 web worker celery-beat
+docker compose logs --tail=100 web proxy worker celery-beat
 ~~~
 
-**Эксплуатация:** регулярно выполняйте backup PostgreSQL и `media/`, храните копии вне сервера, сохраняйте `TOKEN_ENCRYPTION_KEY` отдельно и проверяйте восстановление. Не используйте `docker compose down -v` для обычного обновления — команда удалит persistent volumes. Настройте системный мониторинг диска, RAM, контейнеров, логов и срока действия домена. Ограничьте SSH доступ, обновляйте ОС/Docker и используйте отдельного непривилегированного системного пользователя.
+**Эксплуатация:** регулярно выполняйте backup PostgreSQL и `media/`, храните копии вне сервера, сохраняйте `TOKEN_ENCRYPTION_KEY` отдельно и проверяйте восстановление. Не используйте `docker compose down -v` для обычного обновления — команда удалит persistent volumes. Настройте системный мониторинг диска, RAM, контейнеров, логов и срока действия домена. Ограничьте SSH доступ, обновляйте ОС/Docker/Nginx и используйте отдельного непривилегированного системного пользователя.
 
-**Важно:** текущий Compose рассчитан на один сервер и один экземпляр web/worker. Это production-oriented single-host deployment, но не отказоустойчивый кластер: нет managed database, внешнего object storage, multi-host failover или встроенного централизованного мониторинга. Перед реальным публичным запуском проведите security review, проверьте восстановление backup на отдельной среде и настройте внешние уведомления об ошибках.
+**Важно:** текущий Compose рассчитан на один сервер и один экземпляр web/worker. Это production-oriented single-host deployment, но не отказоустойчивый кластер: нет managed database, внешнего object storage, multi-host failover или встроенного автоматического переключения на резервный узел.
 
 ### 4. Временный Cloudflare Tunnel (только для разработки и тестов)
 
-Эти скрипты оставлены для прежнего локального сценария. Для постоянного production-домена используйте шаг 3 с Caddy; Quick Tunnel не нужен.
+Эти скрипты оставлены для прежнего локального сценария. Для постоянного production-домена используйте шаг 3 с host Nginx; Quick Tunnel не нужен.
 
 ~~~powershell
 winget install --id Cloudflare.cloudflared -e

@@ -3,6 +3,20 @@ from django.test import SimpleTestCase
 from scripts.security.export_django_routes import build_route_inventory
 
 
+EXPECTED_LAB_ROUTES = {
+    "lab_insecure_admin_console": "/_lab/admin/",
+    "lab_insecure_open_redirect": "/_lab/redirect/",
+    "lab_insecure_mime_upload": "/_lab/upload/mime/",
+    "lab_insecure_csrf_state_change": "/_lab/csrf/change-state/",
+    "lab_insecure_playlist_export": "/_lab/idor/playlists/<uuid:playlist_id>/",
+    "lab_secure_playlist_search_reference": "/_lab/reference/sqli/playlists/",
+    "lab_insecure_playlist_search_sql": "/_lab/sqli/playlists/",
+    "lab_insecure_expression_evaluator": "/_lab/rce/evaluate/",
+    "lab_insecure_nltk_model_import": "/_lab/cve/nltk-model/",
+    "lab_insecure_requests_redirect_probe": "/_lab/cve/requests-redirect/",
+}
+
+
 class RuntimeRouteInventoryTests(SimpleTestCase):
     def setUp(self):
         self.inventory = build_route_inventory("config.vulnerable_urls")
@@ -16,6 +30,23 @@ class RuntimeRouteInventoryTests(SimpleTestCase):
             self.routes["lab_insecure_admin_console"]["route"],
             "/_lab/admin/",
         )
+
+    def test_inventory_contains_the_complete_exact_lab_route_set(self):
+        actual_lab_routes = {
+            name: route["route"]
+            for name, route in self.routes.items()
+            if name and name.startswith("lab_")
+        }
+        self.assertEqual(actual_lab_routes, EXPECTED_LAB_ROUTES)
+
+    def test_lab_route_callbacks_resolve_to_the_vulnerable_view_module(self):
+        for name in EXPECTED_LAB_ROUTES:
+            with self.subTest(route=name):
+                self.assertTrue(
+                    self.routes[name]["callback"].startswith(
+                        "transfer.vulnerable_views."
+                    )
+                )
 
     def test_function_view_methods_are_not_guessed(self):
         route = self.routes["lab_insecure_admin_console"]
