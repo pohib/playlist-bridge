@@ -2,43 +2,97 @@ from __future__ import annotations
 
 import json
 
-from scripts.security.dast_to_sarif import LAB_RULES, _source_line, build_sarif
+import pytest
+
+from scripts.security.dast_to_sarif import build_sarif
 
 
-def test_broken_lab_transcript_creates_only_confirmed_findings(tmp_path):
-    report = tmp_path / "broken-lab-dast.txt"
-    report.write_text(
-        "Broken LAB DAST report\n"
-        "Target: http://127.0.0.1:8001\n"
-        "PASS LAB-01 Django DEBUG 404 disclosure (HTTP 404)\n"
-        "PASS LAB-04 IDOR marker (HTTP 200)\n"
-        "PASS LAB-06 NLTK pickle marker (HTTP 200)\n",
-        encoding="utf-8",
-    )
+def _lab_finding(lab_id, endpoint, body, status=200):
+    return {
+        "lab_id": lab_id,
+        "confirmed": True,
+        "verification": "live-http",
+        "endpoint": endpoint,
+        "request": {
+            "method": "GET",
+            "description": "authenticated controlled probe",
+            "role": "lab_dast_reader",
+        },
+        "response": {"status": status, "body_excerpt": body},
+        "proof": "The live HTTP response contains the expected exploitation evidence.",
+    }
+
+
+def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
+    report = tmp_path / "broken-lab-dast.json"
+    report.write_text(json.dumps({
+        "schema_version": 1,
+        "target": "http://127.0.0.1:8001",
+        "findings": [
+            _lab_finding(
+                "01",
+                "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/",
+                "Django tried these URL patterns config.vulnerable_urls",
+                status=404,
+            ),
+            _lab_finding(
+                "04",
+                "http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/",
+                "LAB DAST owner private track",
+            ),
+            _lab_finding(
+                "06",
+                "http://127.0.0.1:8001/_lab/cve/nltk-model/",
+                "NLTK-CVE-78683-OK",
+            ),
+        ],
+    }), encoding="utf-8")
 
     sarif = build_sarif([], report)
     run = sarif["runs"][0]
-
     assert sarif["version"] == "2.1.0"
     assert {item["ruleId"] for item in run["results"]} == {
-        "BROKEN-LAB-01",
-        "BROKEN-LAB-04",
-        "BROKEN-LAB-06",
+        "BROKEN-LAB-01", "BROKEN-LAB-04", "BROKEN-LAB-06",
     }
-    first = run["results"][0]
+    first = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-01")
     assert first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
-        "config/settings_vulnerable.py"
+        "docs/security/dast-findings.md"
     )
     assert "partialFingerprints" not in first
-    assert first["properties"]["endpoint"] == (
-        "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/"
-    )
+    assert first["properties"]["verification"] == "live-http"
+    assert first["properties"]["http_status"] == 404
+    assert "Django tried these URL patterns" in first["message"]["text"]
     nltk_result = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-06")
     assert nltk_result["properties"]["cve"] == "CVE-2026-78683"
-    lab_rule = run["tool"]["driver"]["rules"][0]
-    assert "CWE-215" in lab_rule["properties"]["tags"]
-    assert lab_rule["properties"]["security-severity"] == "8.0"
-    assert lab_rule["shortDescription"]["text"].startswith("LAB-01")
+    assert "CWE-215" in next(
+        rule for rule in run["tool"]["driver"]["rules"] if rule["id"] == "BROKEN-LAB-01"
+    )["properties"]["tags"]
+
+
+def test_broken_lab_sarif_rejects_text_only_pass_markers(tmp_path):
+    report = tmp_path / "broken-lab-dast.txt"
+    report.write_text(
+        "Broken LAB DAST report\\nPASS LAB-01 DEBUG disclosure (HTTP 404)\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises((json.JSONDecodeError, ValueError)):
+        build_sarif([], report)
+
+
+def test_broken_lab_sarif_rejects_missing_runtime_proof(tmp_path):
+    report = tmp_path / "broken-lab-dast.json"
+    report.write_text(json.dumps({
+        "schema_version": 1,
+        "target": "http://127.0.0.1:8001",
+        "findings": [_lab_finding(
+            "04",
+            "http://127.0.0.1:8001/_lab/idor/playlists/1/",
+            "Access denied",
+            status=403,
+        )],
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="unexpected HTTP status"):
+        build_sarif([], report)
 
 
 def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
@@ -87,12 +141,6 @@ def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
     )
     assert result["properties"]["endpoint"] == "http://127.0.0.1:8000/"
     assert "Set X-Content-Type-Options" in result["properties"]["solution"]
-
-
-def test_all_lab_sarif_anchors_resolve_to_real_source_lines():
-    for spec in LAB_RULES.values():
-        line_number = _source_line(spec["source"], spec["source_needle"])
-        assert line_number > 0
 
 
 def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_path):
