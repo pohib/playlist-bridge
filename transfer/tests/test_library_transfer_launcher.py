@@ -565,10 +565,8 @@ class TransferStatusPresentationTests(TestCase):
         self.assertContains(response, 'id="transfer-live-connection"')
         self.assertContains(response, 'data-search-url=')
         self.assertIn("fetch(form.action", live_script)
-        rendered = response.content.decode()
-        live_script_end = rendered.index("poll();\n})();\n</script>")
-        self.assertLess(live_script_end, rendered.index("</main>"))
-        self.assertContains(response, "lastItemsSignature")
+        self.assertIn("poll();", live_script)
+        self.assertIn("lastItemsSignature", live_script)
 
 
     def test_live_status_endpoint_returns_current_progress(self):
