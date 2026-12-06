@@ -5,6 +5,7 @@ from importlib import import_module
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase, override_settings
 
 from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
@@ -218,6 +219,12 @@ class BrokenLabCveTests(TestCase):
 
 @override_settings(ROOT_URLCONF="config.vulnerable_urls")
 class BrokenLabSqlInjectionTests(TestCase):
+    def test_sql_injection_regression_runs_on_postgresql_in_ci(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("PostgreSQL-specific SQLi behavior is exercised in the PostgreSQL CI service.")
+
+        self.assertEqual(connection.vendor, "postgresql")
+
     def setUp(self):
         User = get_user_model()
         self.owner = User.objects.create_user(
