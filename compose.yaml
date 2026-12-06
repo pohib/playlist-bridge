@@ -1,7 +1,7 @@
 services:
   web:
     build: .
-    env_file: .env
+    env_file: ${APP_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgres://vktospotify:${POSTGRES_PASSWORD}@db:5432/vktospotify
       DATABASE_SSL_REQUIRE: "false"
@@ -45,7 +45,7 @@ services:
     cap_drop: [ALL]
   worker:
     build: .
-    env_file: .env
+    env_file: ${APP_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgres://vktospotify:${POSTGRES_PASSWORD}@db:5432/vktospotify
       DATABASE_SSL_REQUIRE: "false"
@@ -65,7 +65,7 @@ services:
     cap_drop: [ALL]
   celery-beat:
     build: .
-    env_file: .env
+    env_file: ${APP_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgres://vktospotify:${POSTGRES_PASSWORD}@db:5432/vktospotify
       DATABASE_SSL_REQUIRE: "false"
