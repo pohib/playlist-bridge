@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 SARIF_VERSION = "2.1.0"
-LAB_RULES: dict[str, dict[str, Any]] = {
+LAB_METADATA: dict[str, dict[str, Any]] = {
     "01": {
         "title": "Django DEBUG error page disclosure",
         "cwe": "CWE-215",
@@ -49,14 +49,6 @@ LAB_RULES: dict[str, dict[str, Any]] = {
         "severity": "critical",
         "description": "The synthetic pickle marker was processed by the vulnerable NLTK model-loading path.",
         "remediation": "Upgrade NLTK to a maintained patched release (at least 3.10.3 for the documented advisory set), reject untrusted pickle artifacts, verify provenance and integrity, and isolate model-loading workers.",
-    },
-    "07": {
-        "title": "Proxy-Authorization forwarding exposure",
-        "cwe": "CWE-200",
-        "cve": "CVE-2023-32681",
-        "severity": "medium",
-        "description": "The offline redirect-preparation probe confirmed that Proxy-Authorization would be forwarded; no network request or credential exfiltration was performed.",
-        "remediation": "Upgrade Requests to at least 2.31.0 (prefer a maintained pinned release), keep proxy credentials out of URL userinfo, and prevent proxy authorization from crossing trust boundaries or reaching origin servers.",
     },
     "08": {
         "title": "SQL injection in playlist search",
