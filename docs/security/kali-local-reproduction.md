@@ -42,7 +42,7 @@ dd3b0209195948bd764d076561f7d9763c849f0e
 
 ## 4. Подготовить изолированное окружение
 
-Создай локальный `.env` (не коммить его) и задай уникальные значения:
+Создай отдельный локальный `.env.broken-lab` (не изменяй существующий `.env` и не коммить лабораторный файл) и задай уникальные значения:
 
 ```dotenv
 DJANGO_SECRET_KEY=replace-with-a-long-random-local-only-secret
@@ -146,10 +146,10 @@ bash scripts/security/broken_lab_dast_check.sh \
 Ожидаемые артефакты:
 
 - `broken-lab-dast.txt` — последовательность PASS/INFO;
-- `broken-lab-dast.json` — структурированные HTTP-доказательства для подтверждённых LAB;
+- `broken-lab-dast.json` — структурированные live-HTTP доказательства для девяти подтверждённых LAB и отдельный массив `component_probes` для офлайн-проверки LAB-07;
 - `start-utc.txt` — время начала прогона.
 
-В текущем варианте LAB-07 записывается только в текстовый transcript и намеренно отсутствует в списке live-HTTP SARIF findings.
+LAB-07 записывается в `component_probes` с `verification=offline-component`, версией Requests, фактом подготовки заголовка и явными полями `network_request_sent=false` и `destination_received_header=null`. Конвертер проверяет эти ограничения, но не создаёт для LAB-07 SARIF alert. Это предотвращает смешивание офлайн-подтверждения компонента с доказательством сетевой утечки.
 
 ## 8. Сохранить целостность доказательств
 
