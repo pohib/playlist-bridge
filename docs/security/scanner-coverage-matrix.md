@@ -7,8 +7,9 @@
 Ключевое различие текущего workflow:
 
 - **SAST/SCA job** проверяет исходный код ветки, включая лабораторные handlers, зависимости и Git history.
-- **DAST job** поднимает обычный `compose.yaml` и сканирует защищённую конфигурацию приложения. Он не использует `compose.vulnerable.yaml`, поэтому намеренно уязвимые `/_lab/*` маршруты не входят в этот DAST scope.
-- **LAB regression tests** проверяют отдельные уязвимые handlers тест-клиентом, но не заменяют сетевое сканирование работающего vulnerable overlay.
+- **Protected DAST job** поднимает обычный `compose.yaml` и запускает аутентифицированные OWASP ZAP full/API scans на защищённой конфигурации.
+- **`broken-lab-dast` job** запускается только для `broken`, поднимает `compose.vulnerable.yaml` на loopback `127.0.0.1:8001`, создаёт синтетические аккаунты/объекты и выполняет HTTP-проверки маркерного поведения LAB-03…LAB-11. Отчёт сохраняется отдельным artifact.
+- **LAB regression tests** дополнительно проверяют handlers тест-клиентом; они не заменяют ручную разведку и эксплуатационные проверки из Kali Linux.
 - **OpenAPI DAST** сканирует `/api/v1/openapi.json`; лабораторные маршруты не являются частью штатной OpenAPI схемы.
 
 Следовательно, отсутствие находки в ZAP на текущем production-like stack не доказывает отсутствие уязвимости в isolated vulnerable routes.
@@ -25,6 +26,7 @@
 | Trivy FS | репозиторий и manifests | известные CVE, misconfiguration/secrets по включённым scanners | runtime-only behavior и недоступные внешние сервисы |
 | Gitleaks | Git history | похожие на секреты строки | фиктивные токены не обязательно являются секретами; semantic secrets могут не распознаться |
 | OWASP ZAP full scan | защищённый Compose URL scope | HTTP misconfig, XSS, SQLi, redirects, SSRF rules при достижимом параметре и наблюдаемом sink | не знает скрытые маршруты, не создаёт корректные бизнес-объекты, не моделирует произвольные taint paths |
+| `broken-lab-dast` HTTP checks | vulnerable overlay на loopback, синтетические аккаунты, явные контрольные LAB-маршруты после seed | подтверждает маркерное поведение LAB-03…LAB-11 по реальному HTTP, включая безопасный RCE/pickle marker и offline Requests probe | это regression smoke suite, не ZAP spider/fuzzer и не полноценная Kali-разведка; LAB-01/02 и полный CVE network flow не входят |
 | OWASP ZAP API scan | OpenAPI | проверки описанных API endpoints | неописанные URL и HTML-only/admin/lab endpoints |
 
 ## 3. Почему SSRF не появился в отчётах
@@ -87,10 +89,10 @@
 
 Для DAST необходимо разделять два профиля:
 
-- **Protected DAST:** обычный Compose deployment, ожидаемая безопасная конфигурация, blocking policy.
-- **Broken DAST:** только loopback isolated vulnerable overlay, синтетические учётные записи и отдельный отчёт. Ожидаемые LAB alerts должны быть перечислены в отдельной baseline policy; новые/неожиданные alerts должны оставаться видимыми. Не смешивать результаты с protected DAST и не публиковать vulnerable стенд.
+- **Protected DAST:** обычный Compose deployment, ожидаемая безопасная конфигурация, blocking policy и аутентифицированные ZAP full/API scans.
+- **Broken LAB HTTP checks:** уже реализован отдельный `broken-lab-dast` job. Он запускает только loopback overlay, seed script создаёт два пользователя, staff-учётную запись и приватные плейлисты/треки; helper проверяет ожидаемые маркеры LAB-03…LAB-11 и публикует отдельный отчёт. Он намеренно подтверждает известные дефекты, поэтому его pass означает воспроизводимость учебных сценариев, а не безопасность vulnerable overlay.
 
-До включения Broken DAST требуется подготовить seed script для объектов, которые нужны сканерам: два пользователя, приватные playlists/tracks, upload test object и admin-role fixtures. Для каждого скрытого LAB URL задавать явный scan seed; не полагаться только на spider discovery. Для POST endpoints задавать безопасные тестовые параметры и ограниченные marker payloads.
+Оставшиеся ограничения: `broken-lab-dast` пока не является полноценным ZAP scan vulnerable overlay, не заменяет Kali reconnaissance, не проверяет LAB-01/02 и не доказывает сетевую эксплуатацию CVE-2023-32681 (Requests probe остаётся offline). Следующий этап покрытия — добавить route-seeded ZAP spider/active scan с отдельной auth context и baseline, не смешивая его отчёты с protected DAST. Не публиковать vulnerable стенд.
 
 ## 6. Формат вывода сканера
 
