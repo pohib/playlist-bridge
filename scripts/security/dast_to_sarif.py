@@ -118,6 +118,10 @@ LAB_RULES: dict[str, dict[str, Any]] = {
     },
 }
 
+def _security_score(severity: str) -> str | None:
+    # Normalized GitHub severity bands, not CVSS scores.
+    return {"critical": "9.5", "high": "8.0", "medium": "5.5", "low": "2.5"}.get(severity.lower())
+
 def _level(severity: str) -> str:
     return {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}.get(severity.lower(), "warning")
 
@@ -198,7 +202,7 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
                 "fullDescription": {"text": description},
                 "help": {"text": solution},
                 "defaultConfiguration": {"level": _level(severity)},
-                "properties": {"tags": ["security", "DAST"] + ([cwe] if cwe else []), "severity": severity},
+                "properties": {"tags": ["security", "DAST"] + ([cwe] if cwe else []), "severity": severity, "precision": "medium", **({"security-severity": _security_score(severity)} if _security_score(severity) else {})},
             }
             instances = alert.get("instances") or [{}]
             for instance in instances:
@@ -241,7 +245,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             "fullDescription": {"text": description},
             "help": {"text": spec["remediation"]},
             "defaultConfiguration": {"level": _level(spec["severity"])},
-            "properties": {"tags": ["security", "DAST", spec["cwe"], f"LAB-{lab_id}"], "severity": spec["severity"]},
+            "properties": {"tags": ["security", "DAST", spec["cwe"], f"LAB-{lab_id}"], "severity": spec["severity"], "precision": "very-high", "security-severity": _security_score(spec["severity"])},
         }
         results.append(_result(
             rule_id, title, description, spec["severity"], source_path, spec["cwe"], evidence,
