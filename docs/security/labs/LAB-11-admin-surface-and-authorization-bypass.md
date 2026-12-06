@@ -2,6 +2,9 @@
 
 ## 1. Паспорт сценария
 
+**Общая подготовка Kali, синтетические роли и cookie sessions:** [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1–4.
+
+
 | Поле | Значение |
 |---|---|
 | ID | LAB-11 |
@@ -340,3 +343,14 @@ Nmap -n отключает DNS, -Pn пропускает host discovery, -sT в�
     curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/
 
 -b прикрепляет cookie jar обычного пользователя; -i показывает headers/body; -sS скрывает progress и сохраняет ошибки. Первый URL — намеренно уязвимый лабораторный обработчик, второй — реальная защищённая панель. Сравни тело, is_staff и доступные поля; ответ 200 на LAB route не доказывает обход /control/. Повтори проверку на независимых сессиях anonymous, reader, staff и superuser. Проверку пароля выполняй только для одноразового аккаунта с ограниченным числом попыток; не использовать spraying или реальные credentials.
+
+
+### A.2 Точный запрос и ожидаемая граница ролей
+
+```bash
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/
+curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
+```
+
+Первая команда должна вернуть HTTP 200 и JSON с `is_staff: false`, именем reader и списком staff usernames: это подтверждает missing staff authorization на lab endpoint. Вторая команда должна вернуть HTTP 302 на login, потому что обычный пользователь не проходит `staff_member_required` на защищённой панели. Третья проверяет staff-субъект из bootstrap; ожидай доступ к защищённой панели, но не приравнивай staff к superuser. `-b` выбирает отдельную cookie session. Для анонимного контроля выполни первый запрос без `-b`: ожидается redirect на login. Ни один из этих запросов сам по себе не подтверждает слабую парольную политику или обход login throttle.

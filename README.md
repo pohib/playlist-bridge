@@ -26,6 +26,8 @@ YouTube Music и Apple Music пока не являются полноценны
 
 Полный пофайловый справочник см. в [FILES.md](FILES.md).
 
+Практические руководства по проверке безопасности изолированной ветки `broken`: [Kali Quickstart и LAB-01…LAB-11](docs/security/labs/KALI-QUICKSTART.md). Эти инструкции предназначены только для локального/host-only стенда; не запускайте vulnerable overlay в публичной сети.
+
 ## Архитектура
 
 ~~~text

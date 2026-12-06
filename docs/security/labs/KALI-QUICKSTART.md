@@ -1,0 +1,123 @@
+# Kali Quickstart для LAB-01…LAB-11
+
+Общий этап подготовки. Он не заменяет профильный гайд: после настройки стенда вернись к конкретной LAB.
+
+## 1. Границы и схема
+
+- Цель — только собственный Playlist Bridge на ветке `broken`, запущенный через `compose.yaml` + `compose.vulnerable.yaml`.
+- Порт vulnerable overlay — TCP 8001; базовый защищённый Compose использует 8000.
+- По умолчанию порт 8001 привязан к `127.0.0.1`. Если Kali находится в отдельной VM, используй только host-only интерфейс хоста. Не включай Bridged и не публикуй порт в WAN/Интернет.
+- Не запускай Quick Tunnel, Cloudflare Tunnel или другой публичный туннель.
+- В командах ниже `127.0.0.1` — адрес, который видит Kali. Для отдельной VM замени его на заранее проверенный host-only IPv4 хоста.
+
+## 2. Запуск Compose на хосте (PowerShell)
+
+В корне checkout ветки `broken` проверь, что есть локальный `.env`. Если файла ещё нет, создай его из шаблона; задай уникальные значения `DJANGO_SECRET_KEY` и `POSTGRES_PASSWORD`. Не перезаписывай существующий .env.
+
+```powershell
+git branch --show-current
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+Для запуска на том же компьютере оставь `LAB_BIND_ADDRESS=127.0.0.1`. Для Kali VM укажи host-only IPv4 хоста вместо loopback и разреши входящий TCP 8001 только на host-only интерфейсе в локальном firewall.
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml config --quiet
+docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+curl.exe -i http://127.0.0.1:8001/healthz/
+```
+
+`-f` объединяет файлы в указанном порядке; второй файл накладывает лабораторные настройки. `config --quiet` проверяет итоговую Compose-конфигурацию; `up -d --build` собирает образы и запускает сервисы в фоне; `ps` показывает их состояние. Health endpoint должен вернуть HTTP 200. Если порт не слушает или сервис unhealthy, остановись и проверь `docker compose -f compose.yaml -f compose.vulnerable.yaml logs --tail=100 web proxy`.
+
+## 3. Синтетические аккаунты и данные
+
+Bootstrap создаёт/обновляет только фиксированные лабораторные аккаунты и два synthetic playlists. Он нужен для LAB-04 и LAB-08 и предоставляет тестовые роли для аутентифицированных LAB. При каждом запуске скрипт сбрасывает пароль этих специальных аккаунтов; не используй их для других целей.
+
+Сгенерируй временный пароль в текущем окне PowerShell:
+
+```powershell
+$env:DAST_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(24))"
+Write-Host "Временный пароль (скопируй в Kali): $env:DAST_PASSWORD"
+```
+
+Затем выполни bootstrap:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T -e "DAST_PASSWORD=$env:DAST_PASSWORD" web python scripts/security/broken_lab_dast_bootstrap.py
+```
+
+| Username | Роль | Synthetic data |
+|---|---|---|
+| `lab_dast_owner` | Обычный пользователь | Плейлист `30000000-0000-4000-8000-000000000001` |
+| `lab_dast_reader` | Обычный пользователь | Плейлист `40000000-0000-4000-8000-000000000002` |
+| `lab_dast_staff` | Staff, не superuser | Субъект для сравнения привилегий |
+
+У всех трёх аккаунтов общий временный пароль `DAST_PASSWORD). Bootstrap создаёт профили и синтетические плейлисты/треки. Фиксированные UUID действительны только для этой тестовой базы; не используй их в production или другой базе.
+
+## 4. Отдельные cookie-сессии в Kali
+
+Открой терминал Kali. Для отдельной VM замени loopback на host-only IPv4 хоста. Введи временный пароль, созданный на хосте. Сессии разных ролей должны храниться в разных cookie jars.
+
+```bash
+read -rsp 'Временный DAST_PASSWORD: ' LAB_PASSWORD
+printf '\n'
+curl -sS -c owner.cookies http://127.0.0.1:8001/accounts/login/ >/dev/null
+curl -sS -i -b owner.cookies -c owner.cookies \
+  --data-urlencode 'username=lab_dast_owner' \
+  --data-urlencode "password=$LAB_PASSWORD" \
+  http://127.0.0.1:8001/accounts/login/
+curl -sS -c reader.cookies http://127.0.0.1:8001/accounts/login/ >/dev/null
+curl -sS -i -b reader.cookies -c reader.cookies \
+  --data-urlencode 'username=lab_dast_reader' \
+  --data-urlencode "password=$LAB_PASSWORD" \
+  http://127.0.0.1:8001/accounts/login/
+curl -sS -c staff.cookies http://127.0.0.1:8001/accounts/login/ >/dev/null
+curl -sS -i -b staff.cookies -c staff.cookies \
+  --data-urlencode 'username=lab_dast_staff' \
+  --data-urlencode "password=$LAB_PASSWORD" \
+  http://127.0.0.1:8001/accounts/login/
+unset LAB_PASSWORD
+```
+
+`-c FILE` сохраняет cookies в jar, `-b FILE` отправляет cookies, `--data-urlencode` кодирует поля формы. Первый GET получает начальную cookie; POST отправляет форму входа. В vulnerable overlay CSRF middleware отключён, поэтому login POST в этом изолированном сценарии не требует CSRF-токена. Каждый POST должен вернуть redirect (HTTP 302). Если статус другой — не продолжай тест с этой сессией: проверь пароль и ответ login. Не добавляй `-L`, пока не проверил Location.
+
+Cookie jars содержат действующие session IDs. Не коммить их, не прикладывай к отчёту и удали после завершения:
+
+```bash
+rm -f owner.cookies reader.cookies staff.cookies
+```
+
+## 5. Общие флаги CLI
+
+| Флаг | Значение |
+|---|---|
+| `nmap -n` | Не выполнять DNS resolution |
+| `-Pn` | Пропустить host discovery и проверять указанный порт |
+| `-sT` | TCP connect scan |
+| `-sV` | Определить сервис/версию по ответам |
+| `-p 8001` | Проверять только порт vulnerable overlay |
+| `whatweb -a 1` | Низкоинтенсивный fingerprint HTTP-технологий |
+| `curl -sS` | Скрыть progress meter, но показывать ошибки |
+| `curl -i` | Вывести status line и response headers вместе с телом |
+| `curl -b FILE` | Отправить cookies из cookie jar |
+| `curl -c FILE` | Сохранить полученные cookies |
+| `curl --get` | Поместить `--data-urlencode` поля в query string |
+| `curl --data-urlencode` | URL-кодировать значение параметра/поля |
+| `curl -F` | Отправить multipart/form-data |
+| `curl -D -` | Напечатать response headers в stdout |
+| `curl -o /dev/null` | Отбросить response body |
+| `curl -L` | Следовать redirect; в LAB-10 намеренно не использовать |
+
+Профильный LAB объясняет точные поля формы, роль, baseline, ожидаемый ответ, контрольный сценарий и retest. Не считай HTTP 200 доказательством без проверки тела ответа и фактического изменения/раскрытия синтетических данных.
+
+## 6. Остановка и очистка
+
+На хосте останови этот Compose project:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml down
+```
+
+Не добавляй `-v`, если хочешь сохранить volumes. Для полного удаления лабораторной БД и Redis data можно отдельно выполнить `down -v`, предварительно убедившись, что в volumes нет нужных данных. Удали cookie jars в Kali. Не оставляй vulnerable overlay запущенным.

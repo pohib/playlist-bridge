@@ -172,3 +172,12 @@ Nmap -n отключает DNS, -Pn пропускает host discovery, -sT д�
     curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
 
 -b прикрепляет cookie jar тестового пользователя; -X POST задаёт метод; -i показывает заголовки и тело; -sS скрывает progress meter и сохраняет ошибки. Текущий endpoint подготавливает redirected request в памяти и не открывает сетевое соединение. Поэтому proxy_authorization_forwarded подтверждает только наличие заголовка в объекте запроса. Для утверждения о сетевой утечке нужен отдельный loopback receiver, реально получивший запрос с фиктивными credentials; до этого сохраняй статус offline-component.
+
+
+### A.2 Точный offline probe и граница доказательства
+
+```bash
+curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
+```
+
+`-X POST` обязателен: обработчик ограничен `require_POST`; `-b reader.cookies` выполняет login prerequisite; `-i` показывает заголовки и JSON; `-sS` убирает progress, сохраняя ошибки. Ожидается HTTP 200, версия Requests 2.30.0, destination `https://lab-destination.invalid/collect` и `proxy_authorization_forwarded: true`. `captured_header` содержит только синтетические dummy credentials из исходника. Endpoint вызывает `Session.resolve_redirects(..., yield_requests=True)` и не открывает socket: это доказательство заголовка в PreparedRequest, а не получения заголовка удалённым сервером и не эксплуатация через пользовательский workflow Playlist Bridge.

@@ -9,6 +9,9 @@
 
 ## 2. Подготовка
 
+**Общая подготовка Kali, запуск уязвимого overlay, synthetic accounts и cookie sessions:** [KALI-QUICKSTART.md](KALI-QUICKSTART.md). Выполни разделы 1–4 перед аутентифицированными проверками; для анонимных LAB cookie jar не требуется.
+
+
 Локальный vulnerable Compose overlay, тестовая учётная запись, отдельное хранилище стенда. Проверить отсутствие tunnel/public ingress. Зафиксировать лимит размера, ветку и commit SHA.
 
 ## 3. Blackbox — разведка upload workflow из Kali

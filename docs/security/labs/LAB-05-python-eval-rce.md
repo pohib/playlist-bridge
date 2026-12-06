@@ -133,3 +133,12 @@ Nmap -n отключает DNS, -Pn пропускает host discovery, -sT и�
     curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=1+1' http://127.0.0.1:8001/_lab/rce/evaluate/
 
 -b передаёт cookie jar тестовой сессии; -X POST задаёт метод; --data-urlencode кодирует значение формы; -sS скрывает progress и оставляет ошибки; -i показывает заголовки. Этот арифметический ввод — baseline для проверки маршрута и авторизации, а не доказательство выполнения команды ОС. Для проверки исполнения используй только фиксированный безопасный marker, описанный в основном сценарии LAB, и не расширяй воздействие на файлы, сеть, секреты или хост. После исправления произвольное выражение должно быть отклонено безопасным обработчиком, а штатный функционал — сохранён.
+
+
+### A.2 Точный benign marker запрос
+
+```bash
+curl -sS -i -b reader.cookies --data-urlencode "expression=__import__('subprocess').run(['printf','LAB-RCE-MANUAL-MARKER'],capture_output=True,text=True).stdout" http://127.0.0.1:8001/_lab/rce/evaluate/
+```
+
+Так как передан `--data-urlencode`, curl автоматически использует POST. `-b reader.cookies` прикрепляет аутентифицированную сессию; `expression` — точное имя поля обработчика; `subprocess.run` запускает только `printf` с фиксированной строкой; `capture_output=True` возвращает stdout, `text=True` декодирует его как текст. Ожидается HTTP 200 и JSON `result` со значением `LAB-RCE-MANUAL-MARKER`. Это подтверждает выполнение кода в web-процессе, но не проверяет чтение файлов/секретов, сеть или escape из контейнера. Negative control: `expression=1+1` возвращает `2`, но сам по себе не доказывает RCE.
