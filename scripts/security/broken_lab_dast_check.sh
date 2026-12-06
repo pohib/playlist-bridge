@@ -48,6 +48,39 @@ pathlib.Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) 
 PY
 }
 
+record_offline_component_probe() {
+  local response_file="$1"
+  python3 - "$JSON_REPORT" "$response_file" <<'PY'
+import json
+import pathlib
+import sys
+
+report_path, response_path = map(pathlib.Path, sys.argv[1:])
+report = json.loads(report_path.read_text(encoding="utf-8"))
+response = json.loads(response_path.read_text(encoding="utf-8"))
+if response.get("proxy_authorization_forwarded") is not True:
+    raise SystemExit("LAB-07 offline probe did not observe the expected prepared header")
+if response.get("redirect_destination") != "https://lab-destination.invalid/collect":
+    raise SystemExit("LAB-07 redirect destination is not the fixed .invalid sink")
+report["component_probes"].append({
+    "lab_id": "07",
+    "confirmed": True,
+    "verification": "offline-component",
+    "component": "Python Requests",
+    "component_version": str(response.get("requests_version", "")),
+    "redirect_destination": response["redirect_destination"],
+    "proxy_authorization_prepared": True,
+    "network_request_sent": False,
+    "destination_received_header": None,
+    "proof_boundary": (
+        "Proxy-Authorization was present on a locally prepared HTTPS redirect request; "
+        "no socket/network request was sent and no destination receipt was observed."
+    ),
+})
+report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+PY
+}
+
 login() {
   local username="$1" jar="$2" status
   curl --silent --show-error --cookie-jar "$jar" "$BASE_URL/accounts/login/" --output /dev/null
@@ -161,39 +194,6 @@ printf 'PASS LAB-07 offline Proxy-Authorization marker (HTTP %s)\n' "$status" >>
 printf 'INFO LAB-07 offline component probe only; no network request sent\n' >> "$REPORT"
 record_offline_component_probe "$TMP_DIR/requests.json"
 
-
-record_offline_component_probe() {
-  local response_file="$1"
-  python3 - "$JSON_REPORT" "$response_file" <<'PY'
-import json
-import pathlib
-import sys
-
-report_path, response_path = map(pathlib.Path, sys.argv[1:])
-report = json.loads(report_path.read_text(encoding="utf-8"))
-response = json.loads(response_path.read_text(encoding="utf-8"))
-if response.get("proxy_authorization_forwarded") is not True:
-    raise SystemExit("LAB-07 offline probe did not observe the expected prepared header")
-if response.get("redirect_destination") != "https://lab-destination.invalid/collect":
-    raise SystemExit("LAB-07 redirect destination is not the fixed .invalid sink")
-report["component_probes"].append({
-    "lab_id": "07",
-    "confirmed": True,
-    "verification": "offline-component",
-    "component": "Python Requests",
-    "component_version": str(response.get("requests_version", "")),
-    "redirect_destination": response["redirect_destination"],
-    "proxy_authorization_prepared": True,
-    "network_request_sent": False,
-    "destination_received_header": None,
-    "proof_boundary": (
-        "Proxy-Authorization was present on a locally prepared HTTPS redirect request; "
-        "no socket/network request was sent and no destination receipt was observed."
-    ),
-})
-report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-PY
-}
 
 # Upload: accept a harmless MZ-prefixed marker only; the application must not execute it.
 printf 'MZLAB-DAST-NOT-AN-EXECUTABLE' > "$TMP_DIR/proof.bin"
