@@ -26,7 +26,7 @@ class LibraryTransferLiveUiContractTests(SimpleTestCase):
     def test_live_review_script_is_loaded_as_csp_compatible_external_asset(self):
         self.assertIn("transfer/js/transfer-review-live.js",self.template);self.assertNotIn("<script>\\n",self.template)
         self.assertIn("const poll = async () =>",self.script);self.assertIn("poll();",self.script);self.assertIn("})();",self.script)
-    def test_running_placeholder_is_removed_when_items_are_rendered(self):
+    def test_running_placeholder_is_removed_after_processing_finishes(self):
         self.assertIn('listPanel?.querySelector(".transfer-running-empty")?.remove()',self.script)
         self.assertIn('if (!["queued", "running"].includes(data.status))',self.script)
         self.assertIn('"review-state state-pending", "Нужно сопоставить"',self.script)

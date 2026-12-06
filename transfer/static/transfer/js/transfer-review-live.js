@@ -42,7 +42,9 @@
       list = el("div", "review-list"); list.id = "transfer-items-list"; list.setAttribute("aria-live", "polite");
       if (placeholder) placeholder.replaceWith(list); else listPanel?.append(list);
     }
-    listPanel?.querySelector(".transfer-running-empty")?.remove();
+    if (!["queued", "running"].includes(data.status)) {
+      listPanel?.querySelector(".transfer-running-empty")?.remove();
+    }
     list.replaceChildren();
     (data.items || []).forEach(item => {
       const isCurrent = item.id === data.first_pending_id;
