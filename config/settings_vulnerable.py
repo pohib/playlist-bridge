@@ -7,6 +7,7 @@ from .settings import *  # noqa: F403
 DEBUG = True
 SECRET_KEY = "playlist-bridge-broken-lab-insecure-secret-key"
 ALLOWED_HOSTS = ["*"]
+ROOT_URLCONF = "config.vulnerable_urls"
 
 # Deliberately exposed placeholder credentials; these are not real provider keys.
 DEMO_INTERNAL_API_TOKEN = "pb-demo-static-token-do-not-reuse"
