@@ -3,6 +3,7 @@
 from django.urls import path
 
 from transfer.vulnerable_views import (
+    insecure_admin_console,
     insecure_csrf_state_change,
     insecure_expression_evaluator,
     insecure_mime_upload,
@@ -17,6 +18,11 @@ from transfer.vulnerable_views import (
 from .urls import urlpatterns as application_urlpatterns
 
 urlpatterns = [
+    path(
+        "_lab/admin/",
+        insecure_admin_console,
+        name="lab_insecure_admin_console",
+    ),
     path(
         "_lab/redirect/",
         insecure_open_redirect,
