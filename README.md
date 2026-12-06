@@ -273,6 +273,7 @@ API использует браузерную сессию и CSRF-защиту.
 - Ограничение частоты неудачных попыток входа и журналирование security events без записи паролей, токенов и cookies.
 - Разделение staff permissions и superuser-only security data.
 - Nginx блокирует доступ к служебным файлам и каталогам репозитория.
+- DAST-отчёты OWASP ZAP и изолированных LAB проверок экспортируются в SARIF 2.1.0 и публикуются в GitHub Security → Code scanning отдельными категориями `owasp-zap-authenticated` и `broken-lab-dast`. В LAB alerts включаются подтверждённый endpoint, CWE/CVE, evidence и рекомендации; LAB-02 остаётся предметом whitebox/secret scanning, а не искусственной HTTP-проверки.
 
 Для постоянного публичного хоста используйте HTTPS, корректные DJANGO_ALLOWED_HOSTS и DJANGO_CSRF_TRUSTED_ORIGINS, SESSION_COOKIE_SECURE=true, CSRF_COOKIE_SECURE=true, SECURE_SSL_REDIRECT=true, доверенный reverse proxy и отдельное хранилище секретов. Не публикуйте DEBUG-окружение.
 
@@ -335,7 +336,7 @@ pytest -q --cov=transfer --cov-report=term-missing
 
 Дополнительные инструкции, структура тестов, fuzzing и требования к покрытию описаны в TESTING.md.
 
-CI workflow включает тесты, Ruff/Django checks, SAST/SCA/secrets, container scan и DAST; CodeQL запускается отдельным workflow. Результаты CI и CodeQL нужно проверять для конкретного commit в GitHub Actions — README намеренно не фиксирует меняющиеся номера тестов, coverage и статус проверок.
+CI workflow включает тесты, Ruff/Django checks, SAST/SCA/secrets, container scan и DAST. После успешного полного DAST прогона SARIF попадает в GitHub Security → Code scanning; для просмотра результатов выберите соответствующую ветку и категорию анализа. Полные ZAP/LAB evidence-файлы дополнительно сохраняются как workflow artifacts. Результаты CI нужно проверять для конкретного commit в GitHub Actions — README намеренно не фиксирует меняющиеся номера тестов, coverage и статус проверок.
 
 ## Известные ограничения
 
