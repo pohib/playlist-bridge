@@ -79,7 +79,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | Методика | Blackbox-разведка → проверка гипотезы → Whitebox → исправление → retest |
 | Точка входа | POST /_lab/csrf/change-state/; параметр value |
 | CWE / CVE | CWE-352 / CVE отсутствует |
-| CVSS | [CVSS 3.1/4.0, vector, score и обоснование; либо «не оценивалось»] |
+| CVSS | Не оценивалось для демонстрационного session marker: фактический бизнес-ущерб зависит от конкретного state-changing действия; для реального endpoint рассчитать CVSS 3.1/4.0 отдельно |
 | Актив / CIA | [сессионное состояние; фактическое влияние на целостность] |
 | Предусловия / роль | [аутентификация, наличие сессии, browser/cookie attributes, привилегии] |
 | Инструменты и версии | [DevTools, Burp, curl, браузер и версии] |
@@ -92,6 +92,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | Доказательства | [request/response, browser trace, cookie attributes без значений, timestamp, SHA-256] |
 | Статус | [token check bypass подтверждён? cross-site exploit подтверждён отдельно?] |
 | Whitebox-причина | [MIDDLEWARE, csrf_exempt, view, ручные проверки] |
+| Влияние CIA | C: не подтверждено; I: изменяется только тестовое значение сессии; A: не подтверждено. Для бизнес-операции оценить отдельно |
 | Границы | [same-origin acceptance не равна подтверждённой CSRF-эксплуатации] |
 | Риск | [вероятность, влияние, используемая шкала и обоснование] |
 | Исправление | Включить CsrfViewMiddleware, убрать необоснованный csrf_exempt, корректно передавать токен |
