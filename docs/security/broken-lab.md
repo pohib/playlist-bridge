@@ -37,10 +37,30 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml down
 | LAB-07 | Передача Proxy-Authorization в запрос к HTTPS-адресату после redirect-пересборки | CWE-200 | CVE-2023-32681 |
 | LAB-08 | SQL-инъекция в поиске плейлистов с обходом фильтра профиля | CWE-89 | — |
 | LAB-09 | Обход проверки загрузки через двойное расширение и подмену MIME | CWE-434 | — |
+| LAB-10 | Open Redirect через пользовательский параметр next | CWE-601 | — |
 
 CVE-сценарии демонстрируют известные дефекты сторонних библиотек на зафиксированных уязвимых версиях. LAB-05 — отдельная намеренно добавленная ошибка приложения, а не CVE сторонней библиотеки.
 
-## 3. Общая методика фиксации результата
+## 3. Отдельные руководства LAB
+
+Каждый сценарий имеет самостоятельный документ с Blackbox-разведкой, проверкой гипотезы, Whitebox-анализом, исправлением, retest и полным паспортом тест-кейса для ВКР:
+
+| LAB | Руководство |
+|---|---|
+| LAB-01 | [Django DEBUG](labs/LAB-01-django-debug-information-disclosure.md) |
+| LAB-02 | [Статические секреты](labs/LAB-02-static-secrets-and-weak-secret-key.md) |
+| LAB-03 | [CSRF](labs/LAB-03-csrf-middleware-disabled.md) |
+| LAB-04 | [IDOR](labs/LAB-04-idor-playlist-read.md) |
+| LAB-05 | [Python eval / RCE](labs/LAB-05-python-eval-rce.md) |
+| LAB-06 | [NLTK unsafe pickle](labs/LAB-06-nltk-unsafe-pickle.md) |
+| LAB-07 | [Requests Proxy-Authorization](labs/LAB-07-requests-proxy-authorization.md) |
+| LAB-08 | [SQL injection](labs/LAB-08-sqli-playlist-search.md) |
+| LAB-09 | [Upload validation](labs/LAB-09-double-extension-upload.md) |
+| LAB-10 | [Open Redirect](labs/LAB-10-open-redirect.md) |
+
+В конце каждой LAB находится отдельный паспорт тест-кейса: ID, название, объект и версия, методика, точка входа, CWE/CVE, CVSS с обоснованием, активы, CIA, предусловия, привилегии, инструменты и версии, разведка, гипотеза, точные шаги, ожидаемый и фактический результаты, доказательства, статус, Whitebox-причина, границы вывода, риск, исправление, retest, регрессия и формулировка для ВКР. Поля, требующие фактического запуска, оставляются для заполнения, а не выдумываются.
+
+## 4. Общая методика фиксации результата
 
 Для каждого сценария:
 
