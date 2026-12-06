@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django.conf import settings  # noqa: I001
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
