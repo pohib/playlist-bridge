@@ -8,6 +8,7 @@ from transfer.vulnerable_views import (
     insecure_expression_evaluator,
     insecure_nltk_model_import,
     insecure_playlist_export,
+    insecure_mime_upload,
     insecure_playlist_search_sql,
     secure_playlist_search_reference,
     insecure_requests_redirect_probe,
@@ -15,6 +16,11 @@ from transfer.vulnerable_views import (
 
 urlpatterns = [
     *application_urlpatterns,
+    path(
+        "_lab/upload/mime/",
+        insecure_mime_upload,
+        name="lab_insecure_mime_upload",
+    ),
     path(
         "_lab/csrf/change-state/",
         insecure_csrf_state_change,
