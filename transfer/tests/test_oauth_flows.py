@@ -68,6 +68,33 @@ class OAuthFlowTests(TestCase):
         self.assertIn("obtained_at", store.call_args.args[2])
         self.assertIn("успешно подключён", self.client.session["oauth_success"])
 
+    def test_spotify_callback_state_is_single_use_and_replay_is_rejected(self):
+        session = self.client.session
+        session["spotify_oauth_state"] = "single-use-state"
+        session.save()
+        provider = Mock()
+        provider.exchange_code.return_value = {"access_token": "access-token"}
+        provider.current_user.return_value = {"id": "spotify-user"}
+
+        with (
+            patch("transfer.oauth_views.spotify_client", return_value=provider),
+            patch("transfer.oauth_views.rotate_session_binding"),
+            patch("transfer.oauth_views.store_credential"),
+        ):
+            first = self.client.get(
+                reverse("spotify_callback"),
+                {"state": "single-use-state", "code": "authorization-code"},
+            )
+            second = self.client.get(
+                reverse("spotify_callback"),
+                {"state": "single-use-state", "code": "authorization-code"},
+            )
+
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(second.status_code, 302)
+        self.assertEqual(provider.exchange_code.call_count, 1)
+        self.assertIn("недействителен", self.client.session["oauth_error"])
+
     def test_soundcloud_login_stores_state_and_pkce_verifier(self):
         provider = Mock()
         provider.authorization_url.return_value = "https://secure.soundcloud.com/authorize?state=test"
