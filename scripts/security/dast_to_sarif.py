@@ -149,13 +149,12 @@ def _result(rule_id: str, title: str, description: str, severity: str, artifact_
     return result
 
 def _source_line(path: str, needle: str) -> int:
-    try:
-        for line_number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
-            if needle in line:
-                return line_number
-    except OSError:
-        pass
-    return 1
+    source_path = Path(path)
+    lines = source_path.read_text(encoding="utf-8").splitlines()
+    for line_number, line in enumerate(lines, 1):
+        if needle in line:
+            return line_number
+    raise ValueError(f"Could not locate SARIF source anchor {needle!r} in {path}")
 
 def _zap_risk(alert: dict[str, Any]) -> str:
     raw = str(alert.get("riskcode", "")).strip()
@@ -211,7 +210,7 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
                 ))
     return results, rules
 
-def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, str]]]:
+def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
     if not path.is_file():
         raise FileNotFoundError(f"LAB DAST transcript not found: {path}")
     text = path.read_text(encoding="utf-8", errors="replace")
