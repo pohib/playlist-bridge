@@ -99,11 +99,13 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
             "transfer/styles/main-site.css",
             "transfer/styles/main-library.css",
             "transfer/styles/main-library-collections.css",
+            "transfer/styles/main-theme-ambient.css",
             "transfer/styles/main-theme.css",
             "transfer/styles/main-player.css",
             "transfer/styles/main-player-queue.css",
             "transfer/styles/main-player-responsive.css",
             "transfer/styles/main-integrations.css",
+            "transfer/styles/main-player-equalizer.css",
             "transfer/styles/main-yandex.css",
             "transfer/styles/main-transfers.css",
         )
