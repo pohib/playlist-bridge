@@ -3026,10 +3026,10 @@ def console_update_group(request, group_id):
 @require_POST
 @transaction.atomic
 def console_delete_group(request, group_id):
-    group = get_object_or_404(
-        Group.objects.select_for_update().annotate(members_count=Count("user", distinct=True)),
-        pk=group_id,
-    )
+    # PostgreSQL rejects SELECT FOR UPDATE on an aggregate/GROUP BY query.
+    # Lock the base row first, then calculate the M2M member count separately.
+    group = get_object_or_404(Group.objects.select_for_update(), pk=group_id)
+    group.members_count = group.user_set.count()
     if not _is_safe_group(group):
         raise PermissionDenied("Роль содержит расширенные права. Удаление через эту панель запрещено.")
     if group.members_count:
