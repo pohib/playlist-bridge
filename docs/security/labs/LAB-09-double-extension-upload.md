@@ -17,7 +17,7 @@
 
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab09
-    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab09/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab09/recon
     whatweb -a 1 "$BASE/" | tee evidence/lab09/whatweb.txt
 
 Открыть интерфейс в браузере Kali через Burp Proxy. Найти функцию добавления аудио обычным пользовательским путём, перехватить штатную загрузку и зафиксировать endpoint, method, multipart field name, Content-Type, filename, размер, response status и storage metadata. Не подставлять заранее путь из этого документа.
