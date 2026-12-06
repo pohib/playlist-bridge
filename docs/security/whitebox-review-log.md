@@ -131,6 +131,41 @@
 - Не обнаружено оснований добавлять новую LAB только по этому статическому просмотру. LAB оформляется лишь при воспроизводимом дефекте с доказательствами.
 - Нельзя переносить отрицательные результаты статического анализа в отчётной документации как доказательство отсутствия уязвимости.
 
-## 8. Рекомендуемый следующий шаг
+## 8. API библиотеки и объектная авторизация — статический анализ
+
+Проверены `library_page_views.py`, `library_playlist_management_views.py`, `library_track_management_views.py`, `library_search_views.py`, `library_profile_management_views.py`, `library_transfer_create_views.py`, `library_transfer_review_views.py`, `player_eq_views.py`, `services/library_request_context.py`, `services/library_playlist_management.py`, `services/library_track_management.py` и `services/library_transfer_review_queries.py`.
+
+### Наблюдения по границам объектов
+
+- Профиль библиотеки вычисляется для текущего субъекта: HMAC fingerprint анонимной session либо fingerprint аккаунта. Поддержка анонимного workspace является частью модели приложения; отсутствие `login_required` на отдельных library routes само по себе не означает обход авторизации.
+- Чтение списка/деталей плейлистов фильтруется по текущему `LibraryProfile`. Изменение/удаление плейлистов и треков сначала получает объект с фильтром по этому профилю; операции с треком дополнительно связывают его с выбранным плейлистом.
+- Объединение плейлистов сверяет, что все переданные ID принадлежат текущему профилю, и отказывает при неполном наборе. Перемещение трека ищет его внутри переданного playlist.
+- Создание переноса выбирает исходный плейлист по текущему профилю. Страница review, status API, открытие target/candidate URL, поиск, выбор/пропуск трека и отмена получают transfer через profile-scoped lookup; candidate дополнительно выбирается внутри transfer item.
+- EQ presets ограничены `request.user` на чтении и удалении. Создание валидирует структуру и диапазоны значений, включая запрет bool/NaN/Infinity, и ограничивает количество пресетов.
+- Внешние source/candidate URLs проходят через `safe_provider_source_url` / `safe_candidate_url`; при проверке необходимо сохранить provider-specific allowlist и не трактовать редирект браузера как SSRF.
+- Все просмотренные state-changing library routes используют POST либо DELETE; при штатном middleware Django CSRF должен применяться к cookie-authenticated unsafe methods. Фактические заголовки и CSRF-ответы ещё требуют HTTP-проверки.
+
+### Результат и ограничения
+
+По просмотренным call paths не найдено доказанного IDOR, достаточного для новой LAB. Это вывод статического анализа, а не утверждение, что вся библиотека проверена Blackbox. Необходимо проверить два независимых анонимных cookie jar, две учётные записи, перекрёстные playlist/track/transfer UUID, а также anonymous-to-account workspace transition. Отдельно проверить, что ошибки/поля `transfer.error` и candidate metadata не раскрывают внутренние stack traces, токены или чувствительные provider responses.
+
+### Runtime-матрица
+
+| ID | Проверка | Ожидаемый результат |
+|---|---|---|
+| WB-LIB-01 | Пользователь A запрашивает playlist UUID пользователя B | 404; данные B не раскрываются |
+| WB-LIB-02 | A изменяет/удаляет playlist B | 404; состояние B не меняется |
+| WB-LIB-03 | A передаёт playlist A и track UUID из playlist B | 404/контролируемый отказ; трек B не меняется |
+| WB-LIB-04 | A объединяет playlist IDs, смешав свои и чужие | Отказ без создания частичной коллекции |
+| WB-LIB-05 | A читает status/review transfer B | 404; треки, candidates, target URL не раскрываются |
+| WB-LIB-06 | A вызывает select/skip/cancel/search на transfer B | 404/контролируемый отказ; внешняя операция не запускается |
+| WB-LIB-07 | A открывает candidate URL, подменив item/candidate ID | Только candidate из принадлежащего A transfer; внешний host проходит allowlist |
+| WB-LIB-08 | Две анонимные сессии обращаются к UUID друг друга | 404; anonymous workspace изолированы |
+| WB-LIB-09 | Анонимная сессия регистрируется/входит, затем проверяется перенесённый workspace | Переносится только собственная анонимная область; старая сессия не сохраняет доступ |
+| WB-LIB-10 | Запросы POST/DELETE без CSRF token | 403; БД и внешние provider calls не изменяются |
+| WB-LIB-11 | Status API возвращает error/candidates | Нет stack trace, OAuth tokens, proxy credentials и внутренних exception details |
+| WB-LIB-12 | EQ preset UUID другого пользователя | 404; список и удаление ограничены владельцем |
+
+## 9. Рекомендуемый следующий шаг
 
 После запуска локального уязвимого стенда выполнить матрицу WB-ADM и WB-API с отдельными cookie jars и реальными HTTP-ответами. Сохранить request/response, роль субъекта, fingerprint только в виде безопасного псевдонима, время и SHA-256 артефактов. После этого перейти к Whitebox-трассировке OAuth/session lifecycle и объектных прав на API библиотеки.
