@@ -13,18 +13,32 @@
 
 ## 3. Blackbox — полноценная разведка из Kali Linux
 
-Перед началом задать базовый адрес стенда и создать каталог доказательств:
+### Ручная базовая разведка — все результаты в терминале
 
-    export BASE=http://127.0.0.1:8001
-    mkdir -p evidence/lab08
+Никаких вспомогательных recon-скриптов, переменных `BASE`, каталогов `evidence` и перенаправления вывода в TXT для этой LAB не требуется. Выполняйте команды по очереди и изучайте ответы непосредственно в терминале. Если Kali работает в отдельной VM, замените `127.0.0.1` на подтверждённый host-only IPv4 хоста; не меняйте сетевой режим на Bridged.
+
+```bash
+nmap -n -Pn -sT -sV -p 8001 127.0.0.1
+whatweb -a 1 http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/robots.txt
+curl -sS -i http://127.0.0.1:8001/sitemap.xml
+```
+
+1. Сначала убедитесь, что отвечает именно локальный стенд и что порт соответствует ожидаемому сервису.
+2. Откройте корневую страницу в браузере Kali через Burp Proxy. Просмотрите HTTP history, переходы, формы, API-вызовы и статические ресурсы.
+3. Повторите обычный пользовательский workflow и найдите запрос, относящийся к гипотезе этой LAB. Зафиксируйте в заметках источник обнаружения, метод, путь, параметры, роль и штатный ответ.
+4. В Burp Repeater изменяйте по одному параметру за раз. Сравнивайте ответ с исходным baseline; не делайте вывод об уязвимости по одному статусу HTTP.
+5. Если применяется ZAP, ограничьте Context только локальным стендом; начните с Spider и Passive Scan. Active Scan используйте только для явно разрешённых маршрутов лаборатории.
+6. Вывод команд остаётся на экране. Для доказательств достаточно сохранить обезличенный request/response из Burp/ZAP вручную по правилам лабораторного протокола; не нужно автоматически создавать каталоги и текстовые дампы.
+
+Перед началом задать базовый адрес стенда и создать каталог доказательств:
 
 ### 3.1 Подтвердить scope и доступность стенда
 
 В Kali должен быть известен только базовый адрес локального стенда, опубликованный Docker Compose. Путь SQLi заранее не подставлять в браузер или сканер. Убедиться, что целевой адрес loopback и стенд запущен с vulnerable overlay на машине-хосте:
 
-    mkdir -p evidence
-    curl -sS -D evidence/00-root.headers -o evidence/00-root.html http://127.0.0.1:8001/
-    bash scripts/security/kali_recon.sh "$BASE" evidence/lab08/recon
+    curl -sS -i  http://127.0.0.1:8001/
 
 Если Kali работает в отдельной VM, использовать только адрес host-only интерфейса хоста, предварительно сверив его с docker compose ps; не сканировать публичный адрес и не включать bridged/WAN интерфейс в scope. В дальнейшем обозначать базовый адрес как BASE.
 
@@ -36,9 +50,9 @@
 4. Для каждого запроса зафиксировать метод, путь, query/body parameters, Content-Type, cookies, CSRF, статус и форму ответа. Экспортировать sanitized HTTP history в evidence/03-burp-history.xml; удалить cookie и CSRF значения из копии для отчёта.
 5. Сохранить HTML и JavaScript, проверить ссылки и формы:
 
-    curl -sS "$BASE/" -o evidence/04-index.html
-    grep -Eo '(href|action)="[^"]+"' evidence/04-index.html | sort -u > evidence/05-links.txt
-    grep -Eo 'src="[^"]+\.js[^"]*"' evidence/04-index.html | sort -u > evidence/06-js-assets.txt
+    curl -sS "http://127.0.0.1:8001/" 
+    grep -Eo '(href|action)="[^"]+"' evidence/04-index.html | sort -u
+    grep -Eo 'src="[^"]+\.js[^"]*"' evidence/04-index.html | sort -u
 
 6. Проверить /robots.txt и /sitemap.xml, если они доступны. Это дополнительные источники, а не исчерпывающая карта маршрутов.
 7. Запустить ZAP Spider против локального приложения и сохранить обнаруженные URL. Не считать, что spider автоматически находит аутентифицированные POST/динамические функции. В ZAP GUI задать context только для BASE, выполнить spider сначала без входа, затем импортировать отдельную тестовую сессию/контекст аутентификации и повторить обход под тестовой учётной записью. Экспортировать Sites tree и alerts.
@@ -49,8 +63,8 @@
 Только после пассивного обхода выполнить низкоскоростное обнаружение контентных путей на loopback-стенде. Использовать Kali SecLists, ограничить скорость и потоки; не запускать рекурсивный агрессивный перебор:
 
     ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
-      -u "$BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5 \
-      -of json -o evidence/07-content-discovery.json
+      -u "http://127.0.0.1:8001/FUZZ" -mc all -fc 404 -rate 5 -t 5 \
+      -of json 
 
 Отдельно просмотреть только результаты со статусами, отличными от типового 404, и вручную проверить их через Burp Repeater. Не считать существование скрытого пути уязвимостью. Не использовать найденные пути из исходного кода как единственный источник обнаружения. Если SecLists отсутствует, установить пакет в Kali или зафиксировать использованный локальный словарь и его SHA-256.
 
@@ -69,11 +83,11 @@
 
     curl -i -b evidence/u1.cookies --get \
       --data-urlencode "title=LAB08-ATTACKER-ONLY" \
-      "$BASE/_lab/sqli/playlists/" | tee evidence/08-sqli-baseline.txt
+      "http://127.0.0.1:8001/_lab/sqli/playlists/"
 
     curl -i -b evidence/u1.cookies --get \
       --data-urlencode "title=' OR 1=1 -- " \
-      "$BASE/_lab/sqli/playlists/" | tee evidence/09-sqli-probe.txt
+      "http://127.0.0.1:8001/_lab/sqli/playlists/"
 
 Второй запрос — ограниченная проверка логики чтения в специально созданной лаборатории. Не использовать destructive payload, stacked queries, UPDATE/DELETE, чтение системных таблиц или извлечение секретов. Если подтверждение через UI/HTTP уже достаточно, не запускать автоматический sqlmap; если он нужен для сопоставления, использовать только точный обнаруженный запрос с сохранённой тестовой сессией и безопасными read-only checks, без dump и tamper scripts.
 
@@ -108,10 +122,10 @@
 3. Сравнить vulnerable и ORM reference ответы.
 4. Зафиксировать версии Kali-инструментов и PostgreSQL. Версию PostgreSQL получить на машине-хосте из контейнера либо через разрешённую диагностическую страницу; не раскрывать DB credentials:
 
-    nmap --version | head -n 2 | tee evidence/lab08/tool-versions.txt
-    curl --version | head -n 1 >> evidence/lab08/tool-versions.txt
-    burpsuite --version 2>&1 | head -n 2 >> evidence/lab08/tool-versions.txt
-    sha256sum evidence/lab08/* > evidence/lab08/SHA256SUMS.txt
+    nmap --version | head -n 2
+    curl --version | head -n 1 >
+    burpsuite --version 2>&1 | head -n 2 >
+    sha256sum evidence/lab08/*
 
 5. Сохранить только обезличенные HTTP-запросы/ответы, synthetic IDs и результат. Удалить cookies, CSRF, пароли и любые реальные данные из копий для отчёта.
 6. Регрессионный pytest запускать в CI на PostgreSQL 17; локальная проверка SQLi не должна переключать БД на SQLite. Результат CI фиксировать по конкретному commit SHA и URL workflow run.
@@ -121,7 +135,6 @@
 Сохранить два аккаунта, seed data, baseline response, encoded payload, response с чужой записью, reference response, SQL call chain, diff исправления и ретест.
 
 > На Blackbox-этапе параметр [имя] был проверен на изменение логики запроса. Под payload [значение] endpoint вернул [фактический результат], включая [чужую запись/отсутствие эффекта]. Whitebox-анализ показал [конкатенация SQL/параметризация]. После исправления [результат].
-
 
 ## полный паспорт тест-кейса
 
