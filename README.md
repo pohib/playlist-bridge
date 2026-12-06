@@ -266,7 +266,7 @@ API использует браузерную сессию и CSRF-защиту.
 
 ## Безопасность
 
-План покрытия и следующие этапы security testing: [дорожная карта LAB](docs/security/ROADMAP.md). Практический порядок ручной разведки из Kali без вспомогательного recon-wrapper: [рабочая тетрадь Blackbox](docs/security/blackbox-recon-workbook.md); пошаговые сценарии и безопасные PoC: [руководства LAB](docs/security/labs/).
+План покрытия и следующие этапы security testing: [дорожная карта LAB](docs/security/ROADMAP.md). Связь 11 LAB с подразделами методики и экспериментальной апробацией: [матрица покрытия методики](docs/security/METHODOLOGY-COVERAGE-MATRIX.md). Практический порядок ручной разведки из Kali без вспомогательного recon-wrapper: [рабочая тетрадь Blackbox](docs/security/blackbox-recon-workbook.md); пошаговые сценарии и безопасные PoC: [руководства LAB](docs/security/labs/).
 
 - OAuth state/PKCE и серверное хранение зашифрованных пользовательских credentials.
 - CSRF-защита форм и session-bound API; ownership checks для пользовательских объектов.
