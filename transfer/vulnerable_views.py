@@ -4,9 +4,8 @@ from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
-from django.core.files.storage import default_storage
-
 from django.contrib.auth.decorators import login_required
+from django.core.files.storage import default_storage
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
