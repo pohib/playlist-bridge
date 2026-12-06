@@ -130,6 +130,8 @@ def _result(rule_id: str, title: str, description: str, severity: str, artifact_
             cwe: str | None = None, evidence: str | None = None,
             properties: dict[str, Any] | None = None, start_line: int = 1) -> dict[str, Any]:
     message = description
+    if evidence:
+        message += f"\n\nEvidence: {evidence[:2000]}"
     result: dict[str, Any] = {
         "ruleId": rule_id,
         "level": _level(severity),
@@ -213,10 +215,11 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
                 detail_text = "; ".join(part for part in details if part)
                 if detail_text and detail_text not in evidence_parts:
                     evidence_parts.append(detail_text)
-            endpoint_summary = "\\n".join(f"- {uri}" for uri in endpoints[:20])
+            endpoint_summary = "\n".join(f"- {uri}" for uri in endpoints[:20])
             result_description = description
             if endpoint_summary:
-                result_description += f"\\n\\nAffected endpoints ({len(endpoints)}):\\n{endpoint_summary}"
+                result_description += f"\n\nAffected endpoints ({len(endpoints)}):\n{endpoint_summary}"
+            result_description += f"\n\nRemediation: {solution}"
             results.append(_result(
                 rule_id, title, result_description, severity, "docs/security/dast-findings.md", cwe,
                 " | ".join(evidence_parts[:20]),
@@ -250,7 +253,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         source_path = spec["source"]
         source_line = _source_line(source_path, spec["source_needle"])
         title = f"LAB-{lab_id}: {spec['title']}"
-        description = spec["description"]
+        description = f'{spec["description"]}\n\nRemediation: {spec["remediation"]}'
         rules[rule_id] = {
             "name": title,
             "shortDescription": {"text": title},
@@ -299,10 +302,10 @@ def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, An
             )
             if len(endpoints) > 20:
                 old_properties["endpoints_truncated"] = True
-            base_message = existing["message"]["text"].split("\\n\\nAffected endpoints", 1)[0]
-            endpoint_summary = "\\n".join(f"- {uri}" for uri in endpoints[:20])
+            base_message = existing["message"]["text"].split("\n\nAffected endpoints", 1)[0]
+            endpoint_summary = "\n".join(f"- {uri}" for uri in endpoints[:20])
             existing["message"]["text"] = (
-                f"{base_message}\\n\\nAffected endpoints ({len(endpoints)}):\\n{endpoint_summary}"
+                f"{base_message}\n\nAffected endpoints ({len(endpoints)}):\n{endpoint_summary}"
             )
             old_evidence = old_properties.get("evidence", "")
             new_evidence = new_properties.get("evidence", "")
