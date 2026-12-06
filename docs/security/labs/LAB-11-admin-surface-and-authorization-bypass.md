@@ -64,10 +64,8 @@
     mkdir -p evidence/lab11
     export BASE="http://127.0.0.1:8001"
     date -u +"%Y-%m-%dT%H:%M:%SZ" | tee evidence/lab11/00-start-utc.txt
-    ip route get 127.0.0.1 | tee evidence/lab11/01-route.txt
     curl -sS -D evidence/lab11/02-root.headers -o evidence/lab11/02-root.html "$BASE/"
-    nmap -n -Pn -sT -sV -p 8000 --reason 127.0.0.1 -oN evidence/lab11/03-nmap.txt
-    whatweb -a 1 "$BASE/" | tee evidence/lab11/04-whatweb.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab11/recon
 
 Перед началом сверить фактический адрес с docker compose ps на машине-хосте и убедиться, что vulnerable web-порт привязан только к loopback/host-only интерфейсу. Если цель не совпадает с изолированным стендом — остановиться.
 
