@@ -10,10 +10,8 @@
 
     mkdir -p evidence/session
     date -u +"%Y-%m-%dT%H:%M:%SZ" | tee evidence/session/start-utc.txt
-    ip route get 127.0.0.1
-    nmap -n -Pn -sT -sV -p 8000 --reason 127.0.0.1 -oN evidence/session/nmap.txt
-    curl -sS -D evidence/session/root.headers -o evidence/session/root.html http://127.0.0.1:8001/
-    whatweb -a 1 http://127.0.0.1:8001/ | tee evidence/session/whatweb.txt
+    export BASE=http://127.0.0.1:8001
+    bash scripts/security/kali_recon.sh "$BASE" evidence/session
 
 Если Kali — отдельная VM, заменить 127.0.0.1 на подтверждённый host-only IP. Не сканировать публичный адрес, WAN, Cloudflare Tunnel или внешние сервисы. Если host-only адрес/маршрут не подтверждён — остановиться.
 
