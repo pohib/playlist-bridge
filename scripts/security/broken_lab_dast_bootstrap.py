@@ -10,9 +10,9 @@ import django
 
 django.setup()
 
-from django.conf import settings
-from django.contrib.auth import get_user_model
-from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
+from django.conf import settings  # noqa: E402
+from django.contrib.auth import get_user_model  # noqa: E402
+from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack  # noqa: E402
 
 password = os.environ["DAST_PASSWORD"]
 User = get_user_model()
@@ -32,7 +32,7 @@ for username, is_staff in (
     users[username] = user
 
 profiles = {}
-for index, username in enumerate(("lab_dast_owner", "lab_dast_reader"), start=1):
+for username in ("lab_dast_owner", "lab_dast_reader"):
     user = users[username]
     subject = f"broken-lab-dast:{user.pk}"
     fingerprint = hmac.new(
