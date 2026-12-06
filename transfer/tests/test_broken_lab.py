@@ -338,3 +338,8 @@ class BrokenLabOpenRedirectTests(TestCase):
         response = self.client.get("/_lab/redirect/")
 
         self.assertEqual(response.status_code, 400)
+
+    def test_endpoint_rejects_non_get_methods(self):
+        response = self.client.post("/_lab/redirect/", {"next": "/library/"})
+
+        self.assertEqual(response.status_code, 405)
