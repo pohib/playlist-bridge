@@ -46,3 +46,38 @@
 Сохранить фактическую версию, offline request/response, dummy header, результаты поиска call paths, advisory, diff dependency constraints и вывод ретеста.
 
 > В Blackbox был исследован [реальный HTTP flow/лабораторный endpoint]. Whitebox-анализ установил [фактический call path]. Offline probe показал [результат], при этом сетевой запрос не выполнялся. Применимость CVE к бизнес-функции оценена как [подтверждена/не подтверждена].
+
+
+## Полный паспорт тест-кейса для ВКР
+
+| Поле | Заполняемые сведения |
+|---|---|
+| ID / название | LAB-07 — Утечка Proxy-Authorization при redirect в Requests |
+| Объект / версия | Playlist Bridge, broken; Requests [версия]; commit [SHA] |
+| Методика | Blackbox → Whitebox → dependency fix → retest |
+| Точка входа / метод | POST /_lab/cve/requests-redirect/; offline probe |
+| CWE / CVE | CWE-200 / CVE-2023-32681 |
+| CVSS | [официальный advisory score и применимость к реальному call path] |
+| Актив / CIA | Proxy credentials и HTTP-запросы; фактическое влияние на конфиденциальность |
+| Предусловия / роль | [доступ к функции, конфигурация proxy, контролируемый redirect path] |
+| Инструменты и версии | [Python, Requests, Burp, Docker и версии] |
+| Разведка | [исходящие HTTP flows, redirect behavior, пользовательские URL] |
+| Гипотеза | [redirect rebuild сохраняет proxy auth в условиях CVE] |
+| Шаги | [вызов offline probe с dummy credentials; сетевые запросы не выполнять] |
+| Контрольный сценарий | [проверка без proxy credentials / фиксированная версия] |
+| Ожидаемый результат | [dummy Proxy-Authorization header обнаруживается offline] |
+| Фактический результат | [Requests version, сформированный header, фактический call path] |
+| Доказательства | [JSON response, dependency lock, search results call path, timestamp] |
+| Статус | [offline behavior confirmed / real app reachability confirmed / not confirmed] |
+| Whitebox-причина | [Requests redirect rebuild и передача proxy credentials] |
+| Влияние CIA | [утечка только при соответствующей достижимости и конфигурации] |
+| Границы | [сеть не использовалась; dummy credentials; не заявлять реальную эксфильтрацию без отдельного доказательства] |
+| Риск | [affected version + реальная достижимость + advisory conditions] |
+| Исправление | Requests patched version; безопасная настройка proxy credentials и redirect policy |
+| Retest | [offline probe на исправленной версии и проверка штатных HTTP flows] |
+| Регрессия | [исходящие запросы к доверенным провайдерам продолжают работать] |
+| Итог | [dependency-level / app-level подтверждение] |
+
+**Формулировка для ВКР:** «В LAB-07 исследовано поведение Requests [версия] при обработке redirect и proxy credentials. Offline-проверка сформировала [результат] с фиктивными учётными данными. Whitebox-анализ [подтвердил/не подтвердил] достижимость соответствующего механизма из бизнес-функции приложения. Результат сопоставлен с CVE-2023-32681. Сетевой запрос не выполнялся. После обновления [версия] результат retest [факт]».
+
+**Приложения:** E-01 offline request/response; E-02 версия Requests; E-03 call-path analysis; E-04 advisory; E-05 diff и retest. Не включать реальные proxy credentials.
