@@ -327,6 +327,9 @@ class LandingAndAdminConsoleTests(TestCase):
             "transfer/styles/main-library-track-base.css",
             "transfer/styles/main-library-primitives.css",
             "transfer/styles/main-shell-overrides.css",
+            "transfer/styles/main-library-import.css",
+            "transfer/styles/main-landing.css",
+            "transfer/styles/main-transfer-review-base.css",
             "transfer/styles/main-library-controls.css",
             "transfer/styles/main-library-merge.css",
             "transfer/styles/main-library-cards.css",
@@ -352,4 +355,8 @@ class LandingAndAdminConsoleTests(TestCase):
         self.assertEqual(positions, sorted(positions))
         for stylesheet_path in stylesheet_paths:
             self.assertTrue(finders.find(stylesheet_path), stylesheet_path)
+            self.assertRegex(
+                response.content.decode(),
+                rf"{stylesheet_path.replace('/', r'\\/')}[^\"]*\\?v=[0-9-]+",
+            )
 
