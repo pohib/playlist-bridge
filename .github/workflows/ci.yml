@@ -291,7 +291,8 @@ jobs:
           docker compose -f compose.yaml -f compose.vulnerable.yaml build web
           # Resolve the system app UID/GID from the freshly built image rather
           # than assuming UID 1000 on the host.
-          docker compose -f compose.yaml -f compose.vulnerable.yaml run --rm --no-deps --user root web \
+          docker compose -f compose.yaml -f compose.vulnerable.yaml run --rm --no-deps --user root \
+            --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER web \
             sh -lc 'chown -R app:app /app/reports /app/media && stat -c "%U:%G %a %n" /app/reports /app/media'
           if ! docker compose -f compose.yaml -f compose.vulnerable.yaml up -d web proxy db redis; then
             docker compose -f compose.yaml -f compose.vulnerable.yaml ps
