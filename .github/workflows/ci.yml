@@ -303,7 +303,7 @@ jobs:
       - name: Seed synthetic users and objects
         run: |
           docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T \
-            -e DAST_PASSWORD="$DAST_PASSWORD" web \
+            -e PYTHONPATH=/app -e DAST_PASSWORD="$DAST_PASSWORD" web \
             python scripts/security/broken_lab_dast_bootstrap.py
       - name: Verify vulnerable LAB behavior over HTTP
         run: |
