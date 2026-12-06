@@ -1,5 +1,7 @@
 from pathlib import Path
+
 from django.test import SimpleTestCase
+
 
 class LibraryTransferLiveUiContractTests(SimpleTestCase):
     @classmethod
