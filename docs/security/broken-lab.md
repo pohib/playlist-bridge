@@ -1069,6 +1069,7 @@ dependency pin в репозитории. Для ZAP runtime-находок то
 свойствах результата, а location указывает на каталог
 [`dast-findings.md`](dast-findings.md): GitHub Code Scanning принимает в качестве
 location файловые URI репозитория, а не произвольные HTTP URL. Полные исходные
-отчёты остаются workflow artifacts. SARIF upload не запускается для
-`pull_request`, поскольку результаты содержат абсолютные runtime URL и
-требуют прав `security-events: write` на репозитории.
+отчёты остаются workflow artifacts. SARIF upload намеренно запускается только для push/workflow_dispatch, а не для
+`pull_request`: так результаты проверок веток не смешиваются с постоянным
+набором Code Scanning alerts. Для публикации job получает минимальные права
+`contents: read` и `security-events: write`.
