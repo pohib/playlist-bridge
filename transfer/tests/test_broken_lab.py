@@ -2,11 +2,19 @@ import pickle
 import subprocess
 from importlib import import_module
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 
 from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
+
+
+VULNERABLE_MIDDLEWARE = tuple(
+    item
+    for item in settings.MIDDLEWARE
+    if item != "django.middleware.csrf.CsrfViewMiddleware"
+)
 
 
 class BrokenLabConfigurationTests(TestCase):
@@ -76,7 +84,10 @@ class BrokenLabIdorTests(TestCase):
         self.assertEqual(payload["tracks"][0]["artist"], "Private artist")
 
 
-@override_settings(ROOT_URLCONF="config.vulnerable_urls")
+@override_settings(
+    ROOT_URLCONF="config.vulnerable_urls",
+    MIDDLEWARE=VULNERABLE_MIDDLEWARE,
+)
 class BrokenLabCsrfTests(TestCase):
     def test_post_without_csrf_token_changes_session_state(self):
         from django.test import Client
@@ -101,7 +112,6 @@ class BrokenLabCsrfTests(TestCase):
         )
 
     def test_restoring_csrf_middleware_rejects_missing_token_and_accepts_valid_token(self):
-        from django.conf import settings
         from django.test import Client
         from django.test import override_settings as local_override_settings
 
@@ -134,6 +144,7 @@ class BrokenLabCsrfTests(TestCase):
             self.assertEqual(accepted.json()["value"], "valid-token-request")
 
 
+@override_settings(ROOT_URLCONF="config.vulnerable_urls")
 class BrokenLabRceTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(
