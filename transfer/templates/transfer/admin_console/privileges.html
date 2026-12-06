@@ -28,6 +28,6 @@
 {% else %}<span class="muted">Самоуправление запрещено</span>{% endif %}
 </td></tr>{% empty %}<tr><td colspan="6" class="admin-empty">Сотрудников и суперпользователей пока нет.</td></tr>{% endfor %}
 </tbody></table></section>
-{% if page.has_other_pages %}<nav class="admin-pagination">{% if page.has_previous %}<a href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page.previous_page_number }}">← Назад</a>{% endif %}<span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page.next_page_number }}">Далее →</a>{% endif %}</nav>{% endif %}
+{% if page.has_other_pages %}<nav class="admin-pagination">{% if page.has_previous %}<a href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page.previous_page_number }}"> Назад</a>{% endif %}<span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page.next_page_number }}">Далее </a>{% endif %}</nav>{% endif %}
 <p class="muted">Назначение полного доступа автоматически включает доступ сотрудника. При отзыве полного доступа статус сотрудника сохраняется. Нельзя отозвать права последнего активного главного администратора.</p>
 {% endblock %}
