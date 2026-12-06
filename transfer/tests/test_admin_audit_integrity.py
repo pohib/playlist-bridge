@@ -39,19 +39,23 @@ class AdminAuditIntegrityTests(TestCase):
 
     def test_raw_sql_update_is_blocked_by_database_guard(self):
         table = connection.ops.quote_name(AdminAuditEvent._meta.db_table)
-        with self.assertRaises(DatabaseError), connection.cursor() as cursor:
-            cursor.execute(
-                f"UPDATE {table} SET action = %s WHERE id = %s",
-                ["security.tampered", self.event.pk.hex],
-            )
+        with self.assertRaises(DatabaseError):
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        f"UPDATE {table} SET action = %s WHERE id = %s",
+                        ["security.tampered", self.event.pk.hex],
+                    )
         self.event.refresh_from_db()
         self.assertEqual(self.event.action, "security.test")
 
     def test_raw_sql_delete_is_blocked_by_database_guard(self):
         table = connection.ops.quote_name(AdminAuditEvent._meta.db_table)
-        with self.assertRaises(DatabaseError), connection.cursor() as cursor:
-            cursor.execute(
-                f"DELETE FROM {table} WHERE id = %s",
-                [self.event.pk.hex],
-            )
+        with self.assertRaises(DatabaseError):
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        f"DELETE FROM {table} WHERE id = %s",
+                        [self.event.pk.hex],
+                    )
         self.assertTrue(AdminAuditEvent.objects.filter(pk=self.event.pk).exists())
