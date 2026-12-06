@@ -162,3 +162,4 @@ def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_p
     assert "http://127.0.0.1:8000/api/c" in finding["message"]["text"]
     assert "\nAffected endpoints (3):\n" in finding["message"]["text"]
     assert "Remediation: Set the correct content type." in finding["message"]["text"]
+    assert "Evidence: Method: GET" in finding["message"]["text"]
