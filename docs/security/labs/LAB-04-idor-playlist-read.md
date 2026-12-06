@@ -15,7 +15,7 @@
 
 ### 3.1 Обнаружение API через интерфейс
 
-    export BASE=http://127.0.0.1:8000
+    export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab04
     nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab04/nmap.txt
 
