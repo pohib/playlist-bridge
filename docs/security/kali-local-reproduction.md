@@ -45,6 +45,7 @@ dd3b0209195948bd764d076561f7d9763c849f0e
 Создай отдельный локальный `.env.broken-lab` (не изменяй существующий `.env` и не коммить лабораторный файл). В начале файла обязательно задай `APP_ENV_FILE=.env.broken-lab`, чтобы Compose передал именно лабораторный файл внутрь контейнеров; один только параметр CLI `--env-file` не заменяет явно прописанный в Compose `env_file`. Затем задай уникальные значения:
 
 ```dotenv
+APP_ENV_FILE=.env.broken-lab
 DJANGO_SECRET_KEY=replace-with-a-long-random-local-only-secret
 DJANGO_DEBUG=false
 DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost,192.168.56.1
