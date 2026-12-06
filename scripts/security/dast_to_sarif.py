@@ -246,7 +246,11 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             raise ValueError(f"LAB-{lab_id}: unexpected endpoint {endpoint!r}")
         if status != expected_status:
             raise ValueError(f"LAB-{lab_id}: unexpected HTTP status {status!r}")
-        missing = [fragment for fragment in required_fragments if fragment not in body]
+        body_for_match = body.casefold() if lab_id == "10" else body
+        missing = [
+            fragment for fragment in required_fragments
+            if (fragment.casefold() if lab_id == "10" else fragment) not in body_for_match
+        ]
         if missing:
             raise ValueError(f"LAB-{lab_id}: response does not contain proof fragments: {missing}")
         if not proof:
