@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import uuid
 from datetime import timedelta
 from unittest.mock import patch
@@ -56,6 +57,24 @@ class LibraryTransferLiveStatusApiTests(TestCase):
                 position=position,
                 status=status,
             )
+
+    def test_transfer_review_live_updates_use_csp_compatible_external_script(self):
+        template_path = (
+            Path(__file__).resolve().parents[1]
+            / "templates/transfer/transfer_review.html"
+        )
+        script_path = (
+            Path(__file__).resolve().parents[1]
+            / "static/transfer/js/transfer-review-live.js"
+        )
+        template = template_path.read_text(encoding="utf-8")
+        script = script_path.read_text(encoding="utf-8")
+
+        self.assertIn("transfer/js/transfer-review-live.js", template)
+        self.assertNotIn("<script>\n", template)
+        self.assertIn("const poll = async () =>", script)
+        self.assertIn('cache: "no-store"', script)
+        self.assertIn("forceFullSnapshot", script)
 
     def test_running_status_api_exposes_incremental_rows_and_separate_counts(self):
         request = RequestFactory().get("/api/transfers/status/")
