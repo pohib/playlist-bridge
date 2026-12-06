@@ -12,8 +12,8 @@
     date -u +"%Y-%m-%dT%H:%M:%SZ" | tee evidence/session/start-utc.txt
     ip route get 127.0.0.1
     nmap -n -Pn -sT -sV -p 8000 --reason 127.0.0.1 -oN evidence/session/nmap.txt
-    curl -sS -D evidence/session/root.headers -o evidence/session/root.html http://127.0.0.1:8000/
-    whatweb -a 1 http://127.0.0.1:8000/ | tee evidence/session/whatweb.txt
+    curl -sS -D evidence/session/root.headers -o evidence/session/root.html http://127.0.0.1:8001/
+    whatweb -a 1 http://127.0.0.1:8001/ | tee evidence/session/whatweb.txt
 
 Если Kali — отдельная VM, заменить 127.0.0.1 на подтверждённый host-only IP. Не сканировать публичный адрес, WAN, Cloudflare Tunnel или внешние сервисы. Если host-only адрес/маршрут не подтверждён — остановиться.
 
@@ -77,7 +77,7 @@
 |---|---|
 | Объект | Playlist Bridge |
 | Ветка / commit | [ветка и SHA фактически развернутой сборки] |
-| URL стенда | [локальный URL, например http://127.0.0.1:8000] |
+| URL стенда | [локальный URL, например http://127.0.0.1:8001] |
 | Дата / время / часовой пояс | [значение] |
 | Окружение | [ОС, Docker, браузер, версия приложения] |
 | Режим | [protected / broken] |
