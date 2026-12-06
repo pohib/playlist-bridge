@@ -270,7 +270,11 @@ jobs:
           python -m py_compile scripts/security/broken_lab_dast_bootstrap.py tools/generate_nltk_cve_payload.py
       - name: Prepare isolated vulnerable DAST environment
         run: |
-          mkdir -p "$RUNNER_TEMP/broken-lab-reports"
+          mkdir -p "$RUNNER_TEMP/broken-lab-reports" media reports
+          # The application image runs as UID/GID 1000. Bind-mounted host
+          # directories must be writable by that unprivileged container user.
+          sudo chown -R 1000:1000 media reports
+          chmod 0750 media reports
           DAST_PASSWORD="$(openssl rand -hex 32)"
           echo "::add-mask::$DAST_PASSWORD"
           echo "DAST_PASSWORD=$DAST_PASSWORD" >> "$GITHUB_ENV"
@@ -300,6 +304,7 @@ jobs:
           done
           docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
           exit 1
+          docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; paths = [Path('/app/reports'), Path('/app/media')]; [(p / '.ci-write-check').write_text('ok') for p in paths]; [(p / '.ci-write-check').unlink() for p in paths]"
       - name: Seed synthetic users and objects
         run: |
           docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T \
