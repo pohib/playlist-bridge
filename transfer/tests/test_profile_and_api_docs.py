@@ -92,8 +92,20 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        with open(finders.find("transfer/styles/main.css"), encoding="utf-8") as stylesheet:
-            cls.stylesheet = stylesheet.read()
+        stylesheet_paths = (
+            "transfer/styles/main.css",
+            "transfer/styles/main-dashboard.css",
+            "transfer/styles/main-library.css",
+            "transfer/styles/main-theme.css",
+            "transfer/styles/main-player.css",
+            "transfer/styles/main-integrations.css",
+            "transfer/styles/main-transfers.css",
+        )
+        stylesheets = []
+        for stylesheet_path in stylesheet_paths:
+            with open(finders.find(stylesheet_path), encoding="utf-8") as stylesheet:
+                stylesheets.append(stylesheet.read())
+        cls.stylesheet = "\n".join(stylesheets)
         with open(finders.find("transfer/js/app.js"), encoding="utf-8") as player_script:
             cls.player_script = player_script.read()
         with open(settings.BASE_DIR / "transfer/templates/transfer/partials/global_player.html", encoding="utf-8") as player_template:
