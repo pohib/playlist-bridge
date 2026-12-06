@@ -1,6 +1,7 @@
+from unittest.mock import patch
+
 from django.test import Client, TestCase
 from django.urls import reverse
-from unittest.mock import patch
 
 from transfer.models import TransferJob
 
