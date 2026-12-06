@@ -1,0 +1,9 @@
+/* Shared library empty states and native form control foundations */
+.empty-state { display:flex; align-items:center; flex-direction:column; gap:8px; padding:35px 16px; text-align:center; }
+.empty-state>span { display:grid; place-items:center; width:54px; height:54px; border:1px solid rgba(110,232,153,.2); border-radius:17px; background:rgba(30,215,96,.08); color:#8cebab; font-size:25px; }
+.empty-state strong { color:#edf4fb; font-size:14px; font-weight:850; }
+.empty-state p { margin:0; color:#8795aa; font-size:11px; }
+select,textarea,input[type="file"] { border:1px solid rgba(174,194,226,.2); border-radius:14px; background:rgba(5,10,18,.7); color:#edf3fc; font:inherit; }
+select { min-height:46px; padding:0 42px 0 14px; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398aac4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; }
+select:focus,textarea:focus { outline:0; border-color:rgba(109,232,153,.65); box-shadow:0 0 0 4px rgba(30,215,96,.09); }
+button,.secondary-button,.primary-button { border-radius:13px; }
