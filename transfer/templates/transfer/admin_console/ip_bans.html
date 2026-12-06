@@ -49,6 +49,6 @@
     {% empty %}<tr><td colspan="6" class="admin-empty">По выбранным условиям блокировок нет.</td></tr>{% endfor %}
     </tbody>
   </table>
-  {% if page.paginator.num_pages > 1 %}<div class="admin-pagination">{% if page.has_previous %}<a href="?q={{ query|urlencode }}&status={{ status }}&page={{ page.previous_page_number }}">← Назад</a>{% endif %}<span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?q={{ query|urlencode }}&status={{ status }}&page={{ page.next_page_number }}">Далее →</a>{% endif %}</div>{% endif %}
+  {% if page.paginator.num_pages > 1 %}<div class="admin-pagination">{% if page.has_previous %}<a href="?q={{ query|urlencode }}&status={{ status }}&page={{ page.previous_page_number }}"> Назад</a>{% endif %}<span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?q={{ query|urlencode }}&status={{ status }}&page={{ page.next_page_number }}">Далее </a>{% endif %}</div>{% endif %}
 </section>
 {% endblock %}
