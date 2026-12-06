@@ -1,7 +1,9 @@
 import json
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
 
 from transfer.services.library_source_search_service import (
     DEFAULT_FREE_PROVIDERS,
@@ -55,11 +57,6 @@ class LibrarySourceSearchRequestTests(SimpleTestCase):
         self.assertEqual(result["query"], "Artist Track")
         self.assertEqual(result["results"][0]["provider"], "deezer")
         search.assert_called_once_with("Artist Track", ["deezer"])
-
-
-from django.contrib.auth import get_user_model
-from django.test import TestCase
-from django.urls import reverse
 
 
 class LibrarySearchHttpCallPathTests(TestCase):
