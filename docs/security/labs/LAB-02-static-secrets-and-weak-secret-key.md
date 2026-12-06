@@ -15,7 +15,7 @@
 
 ### 3.1 Fingerprint и сбор поверхности
 
-    export BASE=http://127.0.0.1:8000
+    export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab02
     nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab02/nmap.txt
     whatweb -a 1 "$BASE/" | tee evidence/lab02/whatweb.txt
