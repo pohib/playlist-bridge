@@ -172,3 +172,28 @@ def insecure_playlist_search_sql(request):
             for row in rows
         ],
     })
+
+
+@login_required
+@never_cache
+@require_GET
+def secure_playlist_search_reference(request):
+    """Safe ORM reference endpoint for comparison with the SQLi lab."""
+    title = request.GET.get("title", "")
+    if not title or len(title) > 120:
+        return JsonResponse({"error": "title is required (max 120 chars)"}, status=400)
+
+    profile = getattr(request.user, "library_profile", None)
+    if profile is None:
+        return JsonResponse({"error": "library profile not found"}, status=404)
+
+    playlists = LibraryPlaylist.objects.filter(profile=profile, title=title).order_by("title")
+    rows = list(playlists.values("id", "title", "provider"))
+    return JsonResponse({
+        "search": title,
+        "result_count": len(rows),
+        "playlists": [
+            {**row, "id": str(row["id"])}
+            for row in rows
+        ],
+    })

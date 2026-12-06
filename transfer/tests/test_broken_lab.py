@@ -226,3 +226,14 @@ class BrokenLabSqlInjectionTests(TestCase):
         self.assertIn(str(self.own_playlist.pk), returned_ids)
         self.assertIn(str(self.private_playlist.pk), returned_ids)
         self.assertGreaterEqual(payload["result_count"], 2)
+
+    def test_parameterized_orm_reference_does_not_disclose_foreign_playlist(self):
+        response = self.client.get(
+            "/_lab/reference/sqli/playlists/",
+            {"title": "' OR 1=1 -- "},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["result_count"], 0)
+        self.assertEqual(payload["playlists"], [])
