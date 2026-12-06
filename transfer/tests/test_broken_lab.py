@@ -400,7 +400,10 @@ class BrokenLabAdminBypassTests(TestCase):
 
         response = self.client.get("/control/")
 
-        self.assertEqual(response.status_code, 403)
+        # The protected control panel uses staff_member_required and redirects
+        # authenticated non-staff users to login rather than returning HTTP 403.
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response["Location"])
 
     def test_admin_lab_endpoint_requires_authentication(self):
         response = self.client.get("/_lab/admin/")
