@@ -36,7 +36,7 @@ LAB_RULES: dict[str, dict[str, str]] = {
         "title": "Insecure direct object reference",
         "cwe": "CWE-639",
         "severity": "high",
-        "route": "/_lab/idor/playlists/{owner_playlist}/",
+        "route": "/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/",
         "description": "A reader account accessed a synthetic private playlist owned by another account.",
         "remediation": "Scope every object lookup to the authenticated user or an explicit authorization policy; test cross-user read and write attempts.",
     },
@@ -146,7 +146,11 @@ def _zap_risk(alert: dict[str, Any]) -> str:
     return "medium"
 
 def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, str]]]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"Warning: could not read ZAP JSON report {path}: {exc}")
+        return [], {}
     results: list[dict[str, Any]] = []
     rules: dict[str, dict[str, str]] = {}
     for site in payload.get("site", []):
@@ -202,9 +206,9 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         description = spec["description"]
         rules[rule_id] = {
             "name": title,
-            "shortDescription": title,
-            "fullDescription": description,
-            "help": spec["remediation"],
+            "shortDescription": {"text": title},
+            "fullDescription": {"text": description},
+            "help": {"text": spec["remediation"]},
             "defaultConfiguration": {"level": _level(spec["severity"])},
             "properties": {"tags": ["security", "DAST", spec["cwe"], f"LAB-{lab_id}"], "severity": spec["severity"]},
         }
