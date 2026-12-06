@@ -271,12 +271,7 @@ jobs:
       - name: Prepare isolated vulnerable DAST environment
         run: |
           mkdir -p "$RUNNER_TEMP/broken-lab-reports" media reports
-          # Do not assume a numeric UID for the system account created in
-          # the image. Let the image resolve its own app user/group and fix
-          # ownership of bind mounts before starting the unprivileged service.
           chmod 0750 media reports
-          docker compose -f compose.yaml -f compose.vulnerable.yaml run --rm --no-deps --user root web \
-            sh -lc 'chown -R app:app /app/reports /app/media && stat -c "%U:%G %a %n" /app/reports /app/media'
           DAST_PASSWORD="$(openssl rand -hex 32)"
           echo "::add-mask::$DAST_PASSWORD"
           echo "DAST_PASSWORD=$DAST_PASSWORD" >> "$GITHUB_ENV"
@@ -293,7 +288,12 @@ jobs:
           EOF
       - name: Start isolated vulnerable overlay
         run: |
-          if ! docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build web proxy db redis; then
+          docker compose -f compose.yaml -f compose.vulnerable.yaml build web
+          # Resolve the system app UID/GID from the freshly built image rather
+          # than assuming UID 1000 on the host.
+          docker compose -f compose.yaml -f compose.vulnerable.yaml run --rm --no-deps --user root web \
+            sh -lc 'chown -R app:app /app/reports /app/media && stat -c "%U:%G %a %n" /app/reports /app/media'
+          if ! docker compose -f compose.yaml -f compose.vulnerable.yaml up -d web proxy db redis; then
             docker compose -f compose.yaml -f compose.vulnerable.yaml ps
             docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
             exit 1
