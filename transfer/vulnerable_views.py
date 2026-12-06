@@ -86,7 +86,7 @@ def insecure_expression_evaluator(request):
 
     try:
         result = eval(expression, {"__builtins__": __builtins__}, {})
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — keep expression errors inside the isolated lab response.
         return JsonResponse({"error": type(exc).__name__}, status=400)
 
     return JsonResponse({"result": str(result)[:4096]})
@@ -109,7 +109,7 @@ def insecure_nltk_model_import(request):
         from nltk.picklesec import pickle_load
 
         result = pickle_load(BytesIO(uploaded.read()))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — malformed pickle errors must not expose a traceback.
         return JsonResponse({"error": type(exc).__name__}, status=400)
 
     if isinstance(result, bytes):
@@ -149,7 +149,7 @@ def insecure_requests_redirect_probe(request):
         import requests
 
         leaked_header = _requests_https_redirect_probe()
-    except Exception as exc:
+    except (requests.RequestException, ValueError, TypeError) as exc:
         return JsonResponse({"error": type(exc).__name__}, status=503)
 
     return JsonResponse({
