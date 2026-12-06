@@ -314,6 +314,7 @@ class LandingAndAdminConsoleTests(TestCase):
             "transfer/styles/main-player-equalizer.css",
             "transfer/styles/main-yandex.css",
             "transfer/styles/main-transfers.css",
+            "transfer/styles/main-transfer-review.css",
             "transfer/styles/main-transfer-history.css",
             "transfer/styles/admin-console.css",
             "transfer/styles/admin-console-tables.css",
