@@ -22,11 +22,9 @@
 
 В Kali должен быть известен только базовый адрес локального стенда, опубликованный Docker Compose. Путь SQLi заранее не подставлять в браузер или сканер. Убедиться, что целевой адрес loopback и стенд запущен с vulnerable overlay на машине-хосте:
 
-    ip route get 127.0.0.1
     mkdir -p evidence
     curl -sS -D evidence/00-root.headers -o evidence/00-root.html http://127.0.0.1:8001/
-    nmap -n -Pn -sT -sV -p 8000 --reason 127.0.0.1 -oN evidence/01-port-scan.txt
-    whatweb -a 1 http://127.0.0.1:8001/ | tee evidence/02-whatweb.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab08/recon
 
 Если Kali работает в отдельной VM, использовать только адрес host-only интерфейса хоста, предварительно сверив его с docker compose ps; не сканировать публичный адрес и не включать bridged/WAN интерфейс в scope. В дальнейшем обозначать базовый адрес как BASE.
 
