@@ -26,14 +26,29 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 ## 3. Blackbox — разведка из Kali Linux до проверки DEBUG
 
+### Ручная базовая разведка — все результаты в терминале
+
+Никаких вспомогательных recon-скриптов, переменных `BASE`, каталогов `evidence` и перенаправления вывода в TXT для этой LAB не требуется. Выполняйте команды по очереди и изучайте ответы непосредственно в терминале. Если Kali работает в отдельной VM, замените `127.0.0.1` на подтверждённый host-only IPv4 хоста; не меняйте сетевой режим на Bridged.
+
+```bash
+nmap -n -Pn -sT -sV -p 8001 127.0.0.1
+whatweb -a 1 http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/robots.txt
+curl -sS -i http://127.0.0.1:8001/sitemap.xml
+```
+
+1. Сначала убедитесь, что отвечает именно локальный стенд и что порт соответствует ожидаемому сервису.
+2. Откройте корневую страницу в браузере Kali через Burp Proxy. Просмотрите HTTP history, переходы, формы, API-вызовы и статические ресурсы.
+3. Повторите обычный пользовательский workflow и найдите запрос, относящийся к гипотезе этой LAB. Зафиксируйте в заметках источник обнаружения, метод, путь, параметры, роль и штатный ответ.
+4. В Burp Repeater изменяйте по одному параметру за раз. Сравнивайте ответ с исходным baseline; не делайте вывод об уязвимости по одному статусу HTTP.
+5. Если применяется ZAP, ограничьте Context только локальным стендом; начните с Spider и Passive Scan. Active Scan используйте только для явно разрешённых маршрутов лаборатории.
+6. Вывод команд остаётся на экране. Для доказательств достаточно сохранить обезличенный request/response из Burp/ZAP вручную по правилам лабораторного протокола; не нужно автоматически создавать каталоги и текстовые дампы.
+
 ### 3.1 Первичный fingerprint
 
-    export BASE=http://127.0.0.1:8001
-    mkdir -p evidence/lab01
-    date -u +"%Y-%m-%dT%H:%M:%SZ" | tee evidence/lab01/start-utc.txt
-    bash scripts/security/kali_recon.sh "$BASE" evidence/lab01/recon
-    whatweb -a 1 "$BASE/" | tee evidence/lab01/whatweb.txt
-    curl -sS -D evidence/lab01/root.headers -o evidence/lab01/root.html "$BASE/"
+    whatweb -a 1 "http://127.0.0.1:8001/"
+    curl -sS -i  "http://127.0.0.1:8001/"
 
 Если Kali — отдельная VM, заменить loopback на подтверждённый host-only адрес. Не проверять публичный домен или WAN.
 
@@ -49,9 +64,9 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 1. Сформировать уникальный случайный несуществующий путь и запросить его из Kali:
 
-    printf 'missing-%s\n' "$(date +%s)" > evidence/lab01/missing-path.txt
+    printf 'missing-%s\n' "$(date +%s)"
     PATH_MISSING="/__recon_missing_$(date +%s)_not_found__"
-    curl -sS -i "$BASE$PATH_MISSING" | tee evidence/lab01/404-probe.txt
+    curl -sS -i "http://127.0.0.1:8001$PATH_MISSING"
 
 2. Повторить проверку с некорректным, но безопасным query parameter только на уже обнаруженном GET-маршруте. Не вызывать POST/изменяющие операции ради ошибки.
 3. Сравнить ответ с baseline 404: status, заголовки, размер, HTML title, наличие traceback, абсолютных путей, Django settings и имён модулей.
@@ -111,7 +126,6 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ## 9. Приложения и воспроизводимость
 
 Приложить обезличенные request/response, скриншот страницы ошибки, вывод команды эффективной конфигурации, commit SHA до/после и результаты ретеста. Все временные метки привести к одной временной зоне.
-
 
 ## полный паспорт тест-кейса
 
