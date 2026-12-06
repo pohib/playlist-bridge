@@ -12,7 +12,7 @@
 
 ## 2. Подготовка и границы
 
-- Работать на `http://127.0.0.1:8000`, без Cloudflare Tunnel, Quick Tunnel или публичного ingress.
+- Работать на `http://127.0.0.1:8001`, без Cloudflare Tunnel, Quick Tunnel или публичного ingress.
 - Использовать отдельную тестовую БД и тестовые аккаунты.
 - Зафиксировать дату, commit SHA ветки `broken`, digest/ID образа и конфигурацию Compose.
 - Не отправлять в отчёт cookies, пароли, OAuth-токены, SECRET_KEY или реальные переменные окружения.
@@ -28,7 +28,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 ### 3.1 Первичный fingerprint
 
-    export BASE=http://127.0.0.1:8000
+    export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab01
     date -u +"%Y-%m-%dT%H:%M:%SZ" | tee evidence/lab01/start-utc.txt
     nmap -n -Pn -sT -sV -p 8000 --reason 127.0.0.1 -oN evidence/lab01/nmap.txt
