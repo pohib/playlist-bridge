@@ -59,9 +59,19 @@ jobs:
       - name: Verify Requests proxy authorization behavior on loopback
         if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken'
         run: |
-          python scripts/security/lab07_proxy_auth_harness.py --expect leak
+          python scripts/security/lab07_proxy_auth_harness.py --expect leak | tee lab07-requests-2.30.0.json
           python -m pip install --target "$RUNNER_TEMP/requests-fixed" "requests==2.31.0"
-          PYTHONPATH="$RUNNER_TEMP/requests-fixed" python scripts/security/lab07_proxy_auth_harness.py --expect blocked
+          PYTHONPATH="$RUNNER_TEMP/requests-fixed" python scripts/security/lab07_proxy_auth_harness.py --expect blocked | tee lab07-requests-2.31.0.json
+      - name: Upload LAB-07 loopback receiver evidence
+        if: always() && (github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lab07-loopback-network-evidence
+          path: |
+            lab07-requests-2.30.0.json
+            lab07-requests-2.31.0.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Lint
         run: ruff check .
       - name: CSS lint
