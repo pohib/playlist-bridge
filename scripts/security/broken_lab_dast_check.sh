@@ -46,6 +46,15 @@ login lab_dast_owner "$OWNER_JAR"
 login lab_dast_reader "$READER_JAR"
 printf 'PASS authenticated synthetic accounts\n' >> "$REPORT"
 
+# DEBUG information disclosure: an unhandled, harmless missing-path request must
+# return Django's detailed debug 404 page in the vulnerable overlay.
+status="$(curl --silent --show-error --output "$TMP_DIR/debug-404.html" --write-out '%{http_code}' \
+  "$BASE_URL/__broken_lab_dast_missing_route__/")"
+[[ "$status" == "404" ]]
+grep -q 'Django tried these URL patterns' "$TMP_DIR/debug-404.html"
+grep -q 'config.vulnerable_urls' "$TMP_DIR/debug-404.html"
+printf 'PASS LAB-01 Django DEBUG 404 disclosure (HTTP %s)\n' "$status" >> "$REPORT"
+
 # IDOR: the reader session must be able to read the owner's synthetic playlist
 # in this intentionally vulnerable overlay.
 status="$(curl --silent --show-error --output "$TMP_DIR/idor.json" --write-out '%{http_code}' \
