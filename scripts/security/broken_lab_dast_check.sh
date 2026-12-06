@@ -41,7 +41,7 @@ payload["findings"].append({
     "verification": "live-http",
     "endpoint": endpoint,
     "request": {"method": method, "description": request, "role": role},
-    "response": {"status": int(status), "body_excerpt": response[:4000]},
+    "response": {"status": int(status), "body_excerpt": response[:12000]},
     "proof": proof,
 })
 pathlib.Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
