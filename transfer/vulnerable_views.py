@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
-from django.http import JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -159,6 +159,17 @@ def insecure_requests_redirect_probe(request):
         "captured_header": leaked_header,
     })
 
+
+
+@never_cache
+@require_GET
+def insecure_open_redirect(request):
+    """Redirect to an arbitrary user-controlled URL (intentional open-redirect lab)."""
+    target = request.GET.get("next", "")
+    if not target:
+        return JsonResponse({"error": "next parameter is required"}, status=400)
+    # Intentionally unsafe: no host/scheme allowlist is applied in this lab.
+    return HttpResponseRedirect(target)
 
 
 @login_required
