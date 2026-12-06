@@ -15,7 +15,7 @@
 
 ### 3.1 Обнаружение формы и запроса
 
-    export BASE=http://127.0.0.1:8000
+    export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab09
     nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab09/nmap.txt
     whatweb -a 1 "$BASE/" | tee evidence/lab09/whatweb.txt
