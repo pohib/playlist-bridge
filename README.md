@@ -192,7 +192,7 @@ curl -fsS http://127.0.0.1:8000/healthz/
 
 ~~~bash
 sudo cp deploy/nginx-site.conf /etc/nginx/sites-available/playlist-bridge
-sudo sed -i 's/music.example.com/music.example.com/g' /etc/nginx/sites-available/playlist-bridge
+sudo nano /etc/nginx/sites-available/playlist-bridge  # замените server_name на свой домен
 sudo ln -s /etc/nginx/sites-available/playlist-bridge /etc/nginx/sites-enabled/playlist-bridge
 sudo nginx -t
 sudo systemctl reload nginx

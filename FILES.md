@@ -108,7 +108,7 @@
 |---|---|---|
 | Django config | `config/settings.py`, `urls.py`, `wsgi.py`, `asgi.py`, `storage.py`, `celery.py` | Настройки, маршрутизация, entrypoints, статика и Celery. |
 | Контейнеры | `Dockerfile`, `compose.yaml`, `compose.dev.yaml`, `requirements.txt`, `requirements-dev.txt` | Сборка и запуск приложения, БД, Redis, Nginx и worker. |
-| Reverse proxy и TLS | `nginx/default.conf`, `nginx/errors/404.html`, `deploy/Caddyfile` | Внутренний reverse proxy, ошибка 404 и внешний HTTPS edge proxy. |
+| Reverse proxy и TLS | `nginx/default.conf`, `nginx/errors/404.html`, `deploy/nginx-site.conf` | Контейнерный reverse proxy, ошибка 404 и пример host Nginx для TLS edge proxy. |
 | Операционные скрипты | `scripts/start-tunnel.ps1`, `start-tunnel-prod.ps1`, `stop-tunnel.ps1`, `backup.ps1`, `restore.ps1` | Локальный запуск, временный tunnel, резервное копирование и восстановление. |
 | Документация | `README.md`, `TESTING.md`, `FILES.md` | Запуск разработки/production, тестирование и карта исходников. |
 
@@ -183,7 +183,7 @@
 
 | Файл | Назначение |
 |---|---|
-| `Caddyfile` | Пример конфигурации Caddy для постоянного домена, автоматического HTTPS и передачи доверенных forwarded headers без Cloudflare Tunnel. |
+| `nginx-site.conf` | Пример host Nginx, который передаёт HTTPS-запросы контейнерному Nginx на `127.0.0.1:8000`; TLS-сертификат выпускается Certbot. |
 
 ### nginx
 
