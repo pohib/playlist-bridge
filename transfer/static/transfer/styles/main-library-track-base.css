@@ -1,0 +1,20 @@
+/* Base track table geometry and typography */
+.track-table { display:grid; }
+.track-table-row { display:grid; grid-template-columns:34px 48px minmax(0,1fr) 48px 34px; align-items:center; gap:12px; min-width:0; padding:11px 8px; border-bottom:1px solid rgba(174,194,226,.09); border-radius:12px; transition:background .18s ease; }
+.track-table-row:hover { background:rgba(133,164,211,.055); }
+.track-cover { display:block; width:46px; height:46px; object-fit:cover; border:1px solid rgba(255,255,255,.12); border-radius:12px; background:#18243a; }
+.track-cover-placeholder { display:grid; place-items:center; color:#8debad; background:linear-gradient(145deg,#203c50,#202443); font-size:19px; }
+.track-main { display:flex; min-width:0; flex-direction:column; gap:5px; }
+.track-main strong { overflow:hidden; color:#edf3fb; font-size:12px; font-weight:850; text-overflow:ellipsis; white-space:nowrap; }
+.track-main small { overflow:hidden; color:#8998ae; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.track-duration { color:#91a0b5; font-size:10px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+.track-position { color:#71829b; font-size:10px; font-variant-numeric:tabular-nums; }
+.icon-delete { display:grid; place-items:center; width:32px; height:32px; border:1px solid rgba(174,194,226,.12); border-radius:11px; background:rgba(255,255,255,.025); color:#8b9ab0; font-size:18px; cursor:pointer; transition:.18s ease; }
+.icon-delete:hover { border-color:rgba(255,110,110,.3); background:rgba(255,80,80,.08); color:#ffaaaa; }
+@media (max-width:480px) {
+  .track-table-row { grid-template-columns:22px 42px minmax(0,1fr) 38px 30px; gap:8px; padding-inline:3px; }
+  .track-cover { width:40px; height:40px; border-radius:10px; }
+  .track-main strong { font-size:11px; }
+  .track-main small { font-size:9px; }
+  .track-duration { font-size:9px; }
+}
