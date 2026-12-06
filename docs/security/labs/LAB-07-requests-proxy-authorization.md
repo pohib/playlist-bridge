@@ -1,6 +1,6 @@
 # LAB-07 — Requests CVE-2023-32681: обработка Proxy-Authorization (CWE-200)
 
-**Точка входа:** `POST /_lab/cve/requests-redirect/`  
+**Контрольный маршрут (ориентир для Whitebox после discovery):** `POST /_lab/cve/requests-redirect/`. В Blackbox сначала выявить исходящие HTTP-интеграции и redirect workflow; путь не является начальной точкой разведки.
 **Ограничение:** offline probe; сетевой запрос не отправляется
 
 ## 1. Цель

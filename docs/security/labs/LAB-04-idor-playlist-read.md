@@ -1,6 +1,6 @@
 # LAB-04 — IDOR: чтение чужого плейлиста (CWE-639)
 
-**Точка входа:** `GET /_lab/idor/playlists/<UUID>/`  
+**Контрольный маршрут (ориентир для Whitebox после discovery):** `GET /_lab/idor/playlists/<UUID>/`. В Blackbox сначала обнаружить реальные object-read операции и формат идентификаторов через интерфейс/HTTP history; не начинать с этого пути.
 **Порядок:** Blackbox → Whitebox → remediation → retest
 
 ## 1. Цель

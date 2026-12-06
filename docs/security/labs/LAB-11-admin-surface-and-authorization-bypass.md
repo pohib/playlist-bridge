@@ -7,7 +7,7 @@
 | ID | LAB-11 |
 | Название | Admin surface reconnaissance, missing authorization и weak admin credentials |
 | Объект | Изолированный Playlist Bridge, ветка `broken` |
-| Затрагиваемая поверхность | `/control/*`, `/accounts/login/`, `/_lab/admin/` |
+| Категории поверхности | Административная навигация, login flow и скрытые лабораторные обработчики; точные URL фиксируются только после Kali discovery, список из Whitebox не использовать как стартовый wordlist |
 | CWE | CWE-862 — Missing Authorization; CWE-863 — Incorrect Authorization; CWE-521 — Weak Password Requirements (только если слабый пароль допускается политикой); CWE-307 — Improper Restriction of Excessive Authentication Attempts (проверяется отдельно, не считается подтверждённым заранее) |
 | OWASP WSTG | WSTG v4.2: WSTG-CONF-05 (admin interfaces), WSTG-ATHZ-02 (authorization schema), WSTG-ATHN-03 (lockout mechanism). |
 | MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |

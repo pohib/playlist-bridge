@@ -1,6 +1,6 @@
 # LAB-03 — Отсутствие CSRF-защиты изменяющего endpoint (CWE-352)
 
-**Точка входа:** `POST /_lab/csrf/change-state/`  
+**Контрольный маршрут (ориентир для Whitebox после discovery):** `POST /_lab/csrf/change-state/`. В Blackbox сначала обнаружить изменяющую операцию через интерфейс и HTTP history; не использовать этот путь как начальную точку разведки.
 **Порядок:** Blackbox → Whitebox → remediation → retest
 
 ## 1. Цель
