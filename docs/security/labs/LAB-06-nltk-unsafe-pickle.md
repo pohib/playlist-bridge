@@ -1,11 +1,11 @@
 # LAB-06 — Небезопасная десериализация NLTK (CWE-502 / CVE-2026-78683)
 
 **Контрольный маршрут (ориентир для Whitebox после discovery):** `POST /_lab/cve/nltk-model/`. В Blackbox сначала обнаружить фактический upload workflow; путь не является начальной точкой разведки.
-**Ограничение:** прямое воспроизведение pickle sink, не полный жизненный цикл TransitionParser
+**Граница PoC:** используется фактический `TransitionParser.parse()` из NLTK; пустой список dependency graphs исключает inference и оставляет только уязвимую десериализацию модели
 
 ## 1. Цель
 
-Исследовать, может ли загружаемый модельный файл достигать небезопасного pickle deserialization sink. Blackbox доказывает поведение endpoint, Whitebox — точный вызов и версию зависимости. Сценарий использует только локальный marker artifact из репозитория.
+Проверить, достигает ли контролируемый модельный файл уязвимого вызова `TransitionParser.parse()` в NLTK 3.9.4. Метод загружает модель через `pickle_load()` с `restricted=False`. Для PoC передаётся пустой список dependency graphs: это заставляет метод выполнить десериализацию, но не запускает inference и не требует обученной модели. Маркерный файл создаётся в temp-каталоге процесса и удаляется обработчиком после проверки.
 
 ## 2. Подготовка
 
@@ -32,23 +32,23 @@
     sha256sum lab-model.pkl | tee evidence/lab06/payload.sha256
     file lab-model.pkl
 
-4. Перед отправкой вручную просмотреть исходник генератора и убедиться, что payload выполняет только фиксированный безопасный marker без сети и доступа к секретам.
+4. Перед отправкой вручную просмотреть исходник генератора: payload выполняет только фиксированную команду `printf`, создающую файл `/tmp/nltk-cve-78683-lab-proof.txt` в temp-каталоге процесса. Обработчик удаляет этот файл после чтения. Payload не читает другие файлы, секреты и не открывает сеть.
 
 ### 3.3 Безопасное подтверждение CVE
 
-Отправить файл через обнаруженную multipart форму/Burp Repeater с корректным именем поля и тестовой сессией. Положительное доказательство — ответ содержит только ожидаемый marker. Сохранить обезличенные request/response, точную версию NLTK из окружения и SHA-256 payload. Не использовать сторонние pickle и не расширять PoC.
+Отправить файл через обнаруженную multipart форму/Burp Repeater с корректным именем поля и тестовой сессией. Положительное доказательство — ответ содержит `deserialization_path=TransitionParser.parse` и ожидаемый marker; это подтверждает достижение upstream vulnerable method. Сохранить обезличенные request/response, точную версию NLTK и SHA-256 payload. Не использовать сторонние pickle и не расширять PoC.
 
 ## 4. Blackbox-гипотеза
 
-Если контролируемый маркер появляется как результат обработки файла, endpoint выполняет небезопасное действие при разборе сериализованного содержимого. Сам факт приёма файла или HTTP 200 не доказывает выполнение при десериализации.
+Если маркер появляется после вызова `TransitionParser.parse()` с загруженным файлом, подтверждено выполнение pickle gadget во время десериализации. Сам факт приёма файла или HTTP 200 не доказывает эксплуатацию.
 
 ## 5. Whitebox — первопричина
 
 1. Проверить `requirements-vulnerable.txt` и фактическую версию NLTK в контейнере.
 2. Проследить `/_lab/cve/nltk-model/` до `insecure_nltk_model_import`.
-3. Подтвердить передачу пользовательских байтов в `nltk.picklesec.pickle_load`.
+3. Подтвердить путь `insecure_nltk_model_import` → `TransitionParser.parse([], model_path)` → `pickle_load(f)` с параметром `restricted=False` по исходнику NLTK 3.9.4.
 4. Сопоставить вызов с официальным advisory NLTK [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2) / CVE-2026-78683.
-5. Указать ограничение: данный endpoint напрямую вызывает sink и не подтверждает достижимость всего пути `TransitionParser.parse()` в штатном приложении.
+5. Зафиксировать границу: LAB вызывает upstream `TransitionParser.parse()` напрямую из изолированного endpoint; это подтверждает уязвимый метод библиотеки, но не означает, что штатные бизнес-функции Playlist Bridge используют NLTK.
 
 Команда версии:
 
@@ -59,20 +59,20 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 ## 6. Оценка риска
 
 - **CWE-502:** Deserialization of Untrusted Data.
-- **CVE-2026-78683:** affected NLTK `<=3.9.4`, fixed в `3.10.0`. Официальный advisory: [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2).
+- **CVE-2026-78683:** affected NLTK `<=3.9.4`, fixed в `3.10.0`. Upstream CVSS 3.1: 9.6 (`CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H`); CVSS 4.0: 9.4 (`CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H`). Это upstream оценки, а не автоматически app-level score. Официальный advisory: [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2).
 - Подтверждено только поведение конкретного sink и маркерного артефакта.
 - Условия: endpoint достижим, файл контролируется атакующим, уязвимая реализация присутствует.
 - Не утверждать, что штатная бизнес-функция Playlist Bridge использует NLTK, если это не доказано.
 
 ## 7. Исправление и ретест
 
-Обновить NLTK до исправленной версии согласно advisory, удалить небезопасную десериализацию недоверенных данных, использовать безопасный формат и контроль происхождения артефактов. Пересобрать образ, проверить фактическую версию, повторить маркерный тест — выполнение не должно происходить. Проверить легитимный импорт доверенной модели.
+Обновить NLTK до `3.10.0` или более новой исправленной версии согласно advisory, исключить десериализацию недоверенных моделей и контролировать происхождение артефактов. Пересобрать образ, проверить фактическую версию и повторить тот же payload: patched `RestrictedUnpickler` должен отклонить запрещённый global до создания marker-файла. Отдельно проверить легитимный импорт доверенной модели.
 
 ## 8. Материалы для отчётной документации
 
 Приложить HTTP multipart request/response, SHA-256 артефакта, исходник генератора, фактическую версию NLTK, фрагмент call chain, advisory и вывод теста.
 
-> Blackbox-этап показал [фактический ответ]. Whitebox-анализ подтвердил [версия и sink]. Маркерный файл [SHA-256] вызвал [результат]. При интерпретации учитывается, что тест изолирует sink и не моделирует полный путь TransitionParser.
+> Blackbox-этап показал [фактический ответ]. Whitebox-анализ подтвердил путь `TransitionParser.parse()` → `pickle_load()` в NLTK [версия]. Маркерный файл [SHA-256] вызвал [результат]. Тест подтверждает upstream vulnerable method на изолированном endpoint; использование NLTK в иных бизнес-функциях оценивается отдельно.
 
 
 ## полный паспорт тест-кейса
@@ -86,21 +86,21 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 | CWE / CVE | CWE-502 / CVE-2026-78683 |
 | OWASP WSTG | OWASP WSTG latest (2026): WSTG-INJT-22 — Insecure Deserialization; зафиксировать редакцию руководства при оформлении результата. |
 | MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
-| CVSS | Upstream CVSS 4.0: 9.4 (Critical), `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H`; app-level оценка зависит от достижимости и доверия к model file |
+| CVSS | Upstream CVSS 3.1: 9.6 и CVSS 4.0: 9.4; app-level score пересчитать с учётом обязательной аутентификации endpoint и фактического пути загрузки |
 | Актив / CIA | Процесс web-контейнера, модельный артефакт и доступные процессу ресурсы |
 | Предусловия / роль | [аутентификация, доступ к upload endpoint, лимит файла, версия NLTK] |
 | Инструменты и версии | [Burp/curl/Python/Docker, генератор payload, версии] |
 | Разведка | [upload surface, формат, ограничения, baseline легитимной модели] |
-| Гипотеза | [недоверенный pickle достигает небезопасного deserialization sink] |
-| Шаги | [генерация локального benign marker artifact, multipart upload, фиксация ответа] |
+| Гипотеза | [загруженный файл достигает `TransitionParser.parse()` и вызывает небезопасную десериализацию] |
+| Шаги | [генерация marker pickle, multipart upload, вызов `TransitionParser.parse()` с пустым dependency-graph list, фиксация ответа] |
 | Контрольный сценарий | [легитимный доверенный артефакт или безопасный отказ] |
 | Ожидаемый результат | [маркерный результат на зафиксированной уязвимой версии] |
 | Фактический результат | [версия, HTTP status, proof; без дополнительных payload effects] |
 | Доказательства | [payload SHA-256, request/response, pip show, timestamp] |
-| Статус | [подтверждено / dependency-only demonstration / не подтверждено] |
-| Whitebox-причина | [функция и pickle_load call; связь с upstream TransitionParser обозначить отдельно] |
+| Статус | [CVE method reproduced / not reproduced / patched version blocks marker] |
+| Whitebox-причина | [endpoint → `TransitionParser.parse()` → `pickle_load(f, restricted=False)`] |
 | Влияние CIA | [выполнение в контексте процесса при достижимости sink] |
-| Границы | [не утверждать использование NLTK в бизнес-пути, если call path не найден; изолированный sink не равен полной эксплуатации TransitionParser] |
+| Границы | [изолированный endpoint подтверждает upstream method; пустой graph list исключает inference; не утверждать использование NLTK другими бизнес-функциями без отдельного call-path evidence] |
 | Риск | [версия advisory и применимость к приложению] |
 | Исправление | Обновить до исправленной версии и исключить десериализацию недоверенных моделей |
 | Retest | [тот же benign marker не исполняется; легитимный workflow работает] |

@@ -1,6 +1,6 @@
 """Intentionally vulnerable HTTP handlers for isolated security scenarios."""
 
-from io import BytesIO
+import tempfile
 from pathlib import Path
 from uuid import uuid4
 
@@ -106,21 +106,34 @@ def insecure_nltk_model_import(request):
     if uploaded is None or uploaded.size > 16 * 1024:
         return JsonResponse({"error": "model file missing or too large"}, status=400)
 
+    marker_path = Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
+    marker_path.unlink(missing_ok=True)
     try:
-        from nltk.picklesec import pickle_load
+        from nltk.parse.transitionparser import TransitionParser
 
-        result = pickle_load(BytesIO(uploaded.read()))
+        with tempfile.TemporaryDirectory(prefix="lab-nltk-") as workdir:
+            model_path = Path(workdir) / "uploaded-model.pkl"
+            model_path.write_bytes(uploaded.read())
+
+            # The upstream vulnerable call path is TransitionParser.parse(),
+            # which invokes nltk.picklesec.pickle_load() with restricted=False.
+            # An empty dependency-graph list limits the proof to deserialization
+            # and avoids invoking model inference.
+            parser = TransitionParser(TransitionParser.ARC_STANDARD)
+            parsed_graphs = parser.parse([], str(model_path))
+
+        if not marker_path.is_file():
+            return JsonResponse({"error": "marker was not produced"}, status=400)
+        proof = marker_path.read_text(encoding="utf-8").strip()
+        return JsonResponse({
+            "deserialization_path": "TransitionParser.parse",
+            "parsed_graphs": len(parsed_graphs),
+            "proof": proof[:256],
+        })
     except Exception as exc:  # noqa: BLE001 — malformed pickle errors must not expose a traceback.
         return JsonResponse({"error": type(exc).__name__}, status=400)
-
-    if isinstance(result, bytes):
-        proof = result.decode("utf-8", errors="replace")
-    else:
-        proof = str(result)
-    return JsonResponse({
-        "loaded_type": type(result).__name__,
-        "proof": proof[:256],
-    })
+    finally:
+        marker_path.unlink(missing_ok=True)
 
 
 def _requests_https_redirect_probe():

