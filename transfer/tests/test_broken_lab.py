@@ -1,0 +1,45 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+
+from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
+
+
+@override_settings(ROOT_URLCONF="config.vulnerable_urls")
+class BrokenLabIdorTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(
+            username="lab-playlist-owner",
+            password="test-password",
+        )
+        self.attacker = User.objects.create_user(
+            username="lab-playlist-reader",
+            password="test-password",
+        )
+        owner_profile = LibraryProfile.objects.create(
+            user=self.owner,
+            session_fingerprint="1" * 64,
+        )
+        self.private_playlist = LibraryPlaylist.objects.create(
+            profile=owner_profile,
+            title="Private owner playlist",
+            provider=LibraryPlaylist.Provider.MANUAL,
+        )
+        LibraryTrack.objects.create(
+            playlist=self.private_playlist,
+            title="Private track",
+            artist="Private artist",
+        )
+
+    def test_authenticated_foreign_user_can_read_playlist_by_uuid(self):
+        self.client.force_login(self.attacker)
+
+        response = self.client.get(
+            f"/_lab/idor/playlists/{self.private_playlist.pk}/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["title"], "Private owner playlist")
+        self.assertEqual(payload["tracks"][0]["title"], "Private track")
+        self.assertEqual(payload["tracks"][0]["artist"], "Private artist")
