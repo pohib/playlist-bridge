@@ -186,6 +186,9 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
             cwe_id = str(alert.get("cweid") or "").strip()
             cwe = f"CWE-{cwe_id}" if cwe_id.isdigit() and int(cwe_id) > 0 else None
             severity = _zap_risk(alert)
+            # Informational observations stay in the full report artifact, not security alerts.
+            if severity == "info":
+                continue
             rules[rule_id] = {
                 "name": title,
                 "shortDescription": {"text": title},
@@ -195,19 +198,37 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
                 "properties": {"tags": ["security", "DAST"] + ([cwe] if cwe else []), "severity": severity, "precision": "medium", **({"security-severity": _security_score(severity)} if _security_score(severity) else {})},
             }
             instances = alert.get("instances") or [{}]
+            endpoints: list[str] = []
+            evidence_parts: list[str] = []
             for instance in instances:
                 uri = str(instance.get("uri") or site.get("@name") or site.get("name") or "unknown")
-                evidence_parts = [
+                if uri not in endpoints:
+                    endpoints.append(uri)
+                details = [
                     f"Method: {instance.get('method')}" if instance.get("method") else "",
                     f"Parameter: {instance.get('param')}" if instance.get("param") else "",
                     f"Evidence: {instance.get('evidence')}" if instance.get("evidence") else "",
-                    f"Confidence: {alert.get('confidence')}" if alert.get("confidence") else "",
+                    f"Attack: {instance.get('attack')}" if instance.get("attack") else "",
                 ]
-                results.append(_result(
-                    rule_id, title, description, severity, "docs/security/dast-findings.md", cwe,
-                    "; ".join(part for part in evidence_parts if part),
-                    {"scanner": "OWASP ZAP", "pluginId": plugin_id, "solution": solution, "endpoint": uri},
-                ))
+                detail_text = "; ".join(part for part in details if part)
+                if detail_text and detail_text not in evidence_parts:
+                    evidence_parts.append(detail_text)
+            endpoint_summary = "\\n".join(f"- {uri}" for uri in endpoints[:20])
+            result_description = description
+            if endpoint_summary:
+                result_description += f"\\n\\nAffected endpoints ({len(endpoints)}):\\n{endpoint_summary}"
+            results.append(_result(
+                rule_id, title, result_description, severity, "docs/security/dast-findings.md", cwe,
+                " | ".join(evidence_parts[:20]),
+                {
+                    "scanner": "OWASP ZAP",
+                    "pluginId": plugin_id,
+                    "solution": solution,
+                    "endpoint": endpoints[0] if endpoints else str(site.get("@name") or "unknown"),
+                    "endpoints": endpoints[:20],
+                    "instance_count": len(instances),
+                },
+            ))
     return results, rules
 
 def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -253,13 +274,35 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
 
 def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, Any]:
     results: list[dict[str, Any]] = []
-    rules: dict[str, dict[str, str]] = {}
+    zap_results: dict[str, dict[str, Any]] = {}
+    rules: dict[str, dict[str, Any]] = {}
     for path in zap_paths:
         if not path.is_file():
             raise FileNotFoundError(f"OWASP ZAP JSON report not found: {path}")
         found, found_rules = parse_zap_report(path)
-        results.extend(found)
         rules.update(found_rules)
+        for result in found:
+            rule_id = result["ruleId"]
+            existing = zap_results.get(rule_id)
+            if existing is None:
+                zap_results[rule_id] = result
+                continue
+            old_properties = existing["properties"]
+            new_properties = result["properties"]
+            endpoints = list(dict.fromkeys(
+                old_properties.get("endpoints", []) + new_properties.get("endpoints", [])
+            ))
+            old_properties["endpoints"] = endpoints[:20]
+            old_properties["instance_count"] = (
+                old_properties.get("instance_count", 0) + new_properties.get("instance_count", 0)
+            )
+            if len(endpoints) > 20:
+                old_properties["endpoints_truncated"] = True
+            old_evidence = old_properties.get("evidence", "")
+            new_evidence = new_properties.get("evidence", "")
+            if new_evidence and new_evidence not in old_evidence:
+                old_properties["evidence"] = " | ".join(filter(None, [old_evidence, new_evidence]))[:2000]
+    results.extend(zap_results.values())
     if broken_path:
         found, found_rules = parse_broken_lab_report(broken_path)
         results.extend(found)
