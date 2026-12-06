@@ -5,7 +5,6 @@
 <article class="auth-card"><span class="section-kicker">ВАШ АККАУНТ</span><h2>С возвращением</h2><p class="muted-copy">Введите логин и пароль.</p>
 <form method="post" class="auth-form">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
 {% for field in form %}<label>{{ field.label }}{{ field }}</label>{% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}{% endfor %}
-{% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
 <button class="primary-button auth-submit" type="submit">Войти <span></span></button></form>
 <div class="auth-switch">Ещё нет аккаунта? <a href="{% url 'register' %}">Создать профиль</a></div></article></section>
 {% endblock %}
