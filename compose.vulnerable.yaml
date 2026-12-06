@@ -8,3 +8,9 @@ services:
         ENABLE_VULNERABLE_DEPS: "1"
     environment:
       DJANGO_SETTINGS_MODULE: config.settings_vulnerable
+
+  proxy:
+    # Separate lab port: default loopback; bind to the VM host-only IP only
+    # when Kali runs in a separate VM. Never use a bridged/WAN/public address.
+    ports:
+      - "${LAB_BIND_ADDRESS:-127.0.0.1}:8001:8080"
