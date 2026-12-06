@@ -13,10 +13,12 @@
    docker compose -f compose.yaml -f compose.vulnerable.yaml up
    ```
 
-4. Открывайте приложение только по адресу `http://127.0.0.1:8000`.
-5. Зарегистрируйте несколько тестовых аккаунтов через интерфейс приложения.
+4. Все разведочные и эксплуатационные HTTP-проверки выполняйте из Kali Linux. Для Kali на той же машине используйте `http://127.0.0.1:8001`. Для отдельной Kali VM используйте только host-only интерфейс: задайте `LAB_BIND_ADDRESS` равным host-only IP Windows-хоста, `DJANGO_ALLOWED_HOSTS` с этим IP и `DJANGO_CSRF_TRUSTED_ORIGINS=http://<HOST_ONLY_IP>:8001`. Не используйте bridged/WAN/public IP.
+5. Перед запуском из отдельной VM ограничьте правило Windows Firewall: входящий TCP/8001 только на host-only local address и только от host-only IP Kali. Не создавайте правило для Any/всех интерфейсов. Убедитесь, что порт 8001 не доступен через bridged adapter.
+6. В Kali задайте `BASE=http://127.0.0.1:8001` либо `BASE=http://<HOST_ONLY_IP>:8001` и начните с `bash scripts/security/kali_recon.sh "$BASE" evidence/session`. Все конкретные URL должны быть обнаружены через UI, Burp, ZAP или ограниченный content discovery, а не взяты из готового списка.
+7. Зарегистрируйте несколько синтетических тестовых аккаунтов через интерфейс приложения.
 
-Остановка:
+Остановка выполняется на машине-хосте:
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
