@@ -9,7 +9,7 @@
 </div>
 {% if can_view_operational_analytics %}
 <section class="admin-panel admin-operational-panel">
-  <div class="admin-panel-heading"><div><span class="admin-overline">ОПЕРАЦИОННАЯ АНАЛИТИКА · SUPERUSER</span><h2>Ошибки пользовательских запросов</h2></div><a href="{% url 'admin_console_security' %}">Журнал безопасности →</a></div>
+  <div class="admin-panel-heading"><div><span class="admin-overline">ОПЕРАЦИОННАЯ АНАЛИТИКА · SUPERUSER</span><h2>Ошибки пользовательских запросов</h2></div><a href="{% url 'admin_console_security' %}">Журнал безопасности </a></div>
   <div class="admin-stat-grid">
     <article class="admin-stat stat-warn"><span>Ошибки · 24 часа</span><strong>{{ request_error_counts.total_24h }}</strong><small>HTTP 4xx и 5xx на отслеживаемых маршрутах</small></article>
     <article class="admin-stat stat-danger"><span>Ошибки сервера · 24 часа</span><strong>{{ request_error_counts.server_24h }}</strong><small>HTTP 5xx</small></article>
@@ -28,10 +28,10 @@
 </section>
 {% endif %}
 <div class="admin-two-column">
-  {% if can_view_jobs %}<section class="admin-panel"><div class="admin-panel-heading"><div><span class="admin-overline">МОНИТОРИНГ ОЧЕРЕДИ</span><h2>Последние задачи</h2></div>{% if perms.transfer.view_transferjob %}<a href="{% url 'admin_console_jobs' %}">Все задачи →</a>{% endif %}</div>
+  {% if can_view_jobs %}<section class="admin-panel"><div class="admin-panel-heading"><div><span class="admin-overline">МОНИТОРИНГ ОЧЕРЕДИ</span><h2>Последние задачи</h2></div>{% if perms.transfer.view_transferjob %}<a href="{% url 'admin_console_jobs' %}">Все задачи </a>{% endif %}</div>
     {% for job in recent_jobs %}<div class="admin-list-row"><span class="job-status status-{{ job.status }}"></span><div class="admin-row-main"><strong>{{ job.id|truncatechars:18 }}</strong><small>{{ job.created_at|date:"d.m.Y H:i" }} · {{ job.progress }} / {{ job.total }}</small></div><span class="admin-tag">{{ job.get_status_display }}</span></div>{% empty %}<p class="admin-empty">Задач пока нет.</p>{% endfor %}
   </section>{% endif %}
-  {% if can_view_audit %}<section class="admin-panel"><div class="admin-panel-heading"><div><span class="admin-overline">ЖУРНАЛ ДЕЙСТВИЙ</span><h2>Действия администраторов</h2></div>{% if perms.transfer.view_adminauditevent %}<a href="{% url 'admin_console_audit' %}">Журнал →</a>{% endif %}</div>
+  {% if can_view_audit %}<section class="admin-panel"><div class="admin-panel-heading"><div><span class="admin-overline">ЖУРНАЛ ДЕЙСТВИЙ</span><h2>Действия администраторов</h2></div>{% if perms.transfer.view_adminauditevent %}<a href="{% url 'admin_console_audit' %}">Журнал </a>{% endif %}</div>
     {% for event in recent_events %}<div class="admin-list-row"><span class="audit-mark">↳</span><div class="admin-row-main"><strong>{{ event.action_label }}</strong><small>{{ event.actor.get_username|default:"Система" }} · {{ event.created_at|date:"d.m.Y H:i" }}</small></div></div>{% empty %}<p class="admin-empty">Привилегированных действий ещё не было.</p>{% endfor %}
   </section>{% endif %}
 </div>
