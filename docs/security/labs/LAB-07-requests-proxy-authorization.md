@@ -17,7 +17,7 @@
 
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab07
-    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab07/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab07/recon
     whatweb -a 1 "$BASE/" | tee evidence/lab07/whatweb.txt
 
 Через браузер Kali и Burp Proxy изучить доступные интеграции, импорт/поиск по внешним каталогам, авторизацию провайдеров и операции, которые могут инициировать исходящий HTTP-запрос. Зафиксировать обнаруженные параметры URL/host, redirect workflow, HTTP status и сообщения об ошибках. Не отправлять реальные credentials.
