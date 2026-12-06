@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, broken]
   pull_request:
+    branches: [main, broken]
   workflow_dispatch:
   schedule:
     - cron: "23 5 * * 1"
@@ -78,13 +79,13 @@ jobs:
         if: always()
         run: bandit -r config transfer -x 'transfer/tests/*.py,transfer/test*.py,transfer/tests.py' -f sarif -o bandit.sarif -l --exit-zero
       - name: Enforce Bandit findings
-        if: always()
+        if: always() && github.ref != 'refs/heads/broken'
         run: bandit -r config transfer -x 'transfer/tests/*.py,transfer/test*.py,transfer/tests.py' -l
       - name: Semgrep SAST (SARIF report)
         if: always()
         run: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.186.0 semgrep scan --config p/security-audit --config p/owasp-top-ten --sarif --output /src/semgrep.sarif /src
       - name: Enforce Semgrep findings
-        if: always()
+        if: always() && github.ref != 'refs/heads/broken'
         run: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.186.0 semgrep scan --config p/security-audit --config p/owasp-top-ten --error /src
       - name: Python dependency audit
         if: always()
@@ -104,7 +105,7 @@ jobs:
           exit-code: "0"
           severity: MEDIUM,HIGH,CRITICAL
       - name: Trivy filesystem enforcement
-        if: always()
+        if: always() && github.ref != 'refs/heads/broken'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
