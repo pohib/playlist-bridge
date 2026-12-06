@@ -227,6 +227,7 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
                     "endpoint": endpoints[0] if endpoints else str(site.get("@name") or "unknown"),
                     "endpoints": endpoints[:20],
                     "instance_count": len(instances),
+                    **({"endpoints_truncated": True} if len(endpoints) > 20 else {}),
                 },
             ))
     return results, rules
@@ -298,6 +299,11 @@ def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, An
             )
             if len(endpoints) > 20:
                 old_properties["endpoints_truncated"] = True
+            base_message = existing["message"]["text"].split("\\n\\nAffected endpoints", 1)[0]
+            endpoint_summary = "\\n".join(f"- {uri}" for uri in endpoints[:20])
+            existing["message"]["text"] = (
+                f"{base_message}\\n\\nAffected endpoints ({len(endpoints)}):\\n{endpoint_summary}"
+            )
             old_evidence = old_properties.get("evidence", "")
             new_evidence = new_properties.get("evidence", "")
             if new_evidence and new_evidence not in old_evidence:
