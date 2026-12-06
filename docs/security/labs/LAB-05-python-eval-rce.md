@@ -9,6 +9,8 @@
 
 ## 2. Подготовка
 
+**Общая настройка vulnerable overlay и reader session:** [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1–4.
+
 Использовать loopback-only Compose overlay и отдельную тестовую учётную запись. Проверить, что публичный tunnel не запущен. Зафиксировать commit SHA, контейнер и время теста.
 
 ## 3. Blackbox — разведка обработчиков из Kali до безопасного PoC

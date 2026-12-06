@@ -9,6 +9,8 @@
 
 ## 2. Подготовка
 
+**Общая настройка PostgreSQL fixtures и reader session:** [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1–4.
+
 Используй `lab_dast_owner` и `lab_dast_reader` и две приватные записи, которые создаёт bootstrap из KALI-QUICKSTART. В этой LAB нужен именно PostgreSQL: проверь `docker compose -f compose.yaml -f compose.vulnerable.yaml exec db psql -U vktospotify -d vktospotify -c 'SELECT version();'`. Не используй реальные данные.
 
 ## 3. Blackbox — полноценная разведка из Kali Linux

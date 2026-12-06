@@ -36,6 +36,8 @@
 
 ## 3. Модель тестовых субъектов и данных
 
+Для обычных reader/staff используй независимые cookie jars из [KALI-QUICKSTART.md](KALI-QUICKSTART.md). Superuser создаётся отдельно через `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py createsuperuser`; войди им в отдельном профиле браузера и не переиспользуй reader/staff cookies.
+
 Создать четыре изолированные учётные записи:
 
 | Субъект | Роль | Ожидаемые права |

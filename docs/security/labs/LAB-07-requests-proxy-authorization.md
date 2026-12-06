@@ -9,6 +9,8 @@
 
 ## 2. Подготовка
 
+**Общая настройка vulnerable overlay и reader session:** [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1–4.
+
 Использовать только локальный vulnerable overlay и фиктивные proxy credentials. Не настраивать внешний proxy, не отправлять запрос к реальному redirect destination. Зафиксировать commit SHA и образ.
 
 ## 3. Blackbox — разведка исходящих HTTP-интеграций из Kali

@@ -9,6 +9,8 @@
 
 ## 2. Подготовка
 
+**Общая настройка стенда и cookie jars:** [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1–4.
+
 Используй `lab_dast_owner` и `lab_dast_reader`, созданные скриптом из KALI-QUICKSTART. Bootstrap создаёт приватные synthetic playlists и track markers с известными UUID; пароль общий временный и вводится только в Kali. Для произвольных аккаунтов создай два профиля/объекта через приложение и возьми UUID из фактических HTTP-ответов. Не смешивай cookie jars.
 
 ## 3. Blackbox — разведка объектных операций из Kali
