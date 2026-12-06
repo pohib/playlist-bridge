@@ -137,3 +137,10 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ## Приложение A. Разбор redirect-команд
 
 Nmap -n отключает DNS, -Pn пропускает host discovery, -sT выполняет TCP connect, -sV определяет сервис, -p 8001 ограничивает scope. WhatWeb -a 1 — мягкий fingerprint; curl -sS -i показывает status и Location. Сначала найди реальный redirect workflow через браузер/Burp. Для проверки curl -D - печатает заголовки, -o /dev/null отбрасывает тело, --get формирует query, --data-urlencode кодирует адрес назначения. Не добавляй -L: он заставит клиента следовать redirect. Используй только зарезервированный домен .invalid и анализируй Location, не переходя по нему. Ретест должен сохранить локальные относительные переходы и отклонять внешний host.
+
+
+### A.1 Команда проверки Location без перехода
+
+    curl -sS -D - -o /dev/null --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/
+
+-D - печатает заголовки ответа; -o /dev/null отбрасывает тело; --get формирует query string; --data-urlencode кодирует URL назначения; -sS скрывает progress и оставляет ошибки. Не добавляй -L: он заставит curl следовать redirect. Используй .invalid как маркер и анализируй только Location. Подтверждение — 302 и внешний адрес в Location. Не переходи по нему и не классифицируй open redirect как SSRF.

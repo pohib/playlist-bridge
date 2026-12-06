@@ -160,3 +160,11 @@ curl -sS -i http://127.0.0.1:8001/
 ## Приложение A. Разбор SQLi-команд
 
 Nmap -n отключает DNS, -Pn пропускает host discovery, -sT выполняет TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — мягкий fingerprint; curl -sS -i показывает статус, headers и body. Найди реальный поиск через интерфейс/Burp и используй фактически обнаруженный параметр. В curl -b передаётся cookie тестового пользователя; --get помещает параметры в query string; --data-urlencode кодирует специальные символы. Сначала зафиксируй baseline с одной синтетической записью. Затем используй только фиксированный безопасный lab payload из сценария и проверяй наличие второго синтетического маркера в JSON. Сравни с ORM reference endpoint: он должен трактовать ввод как обычную строку. Не применяй destructive запросы, stacked queries или извлечение системных таблиц.
+
+
+### A.1 Baseline и контроль ORM
+
+    curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
+    curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/reference/sqli/playlists/
+
+-b передаёт сессию reader; --get помещает параметры в query string; --data-urlencode кодирует значение. Первый endpoint — намеренно уязвимая реализация, второй — безопасный ORM reference. Сначала убедись, что baseline возвращает только собственный синтетический плейлист. Затем в Burp Repeater повтори ровно тот параметр с фиксированным тестовым значением из основного PoC раздела. Подтверждение — наличие заранее созданного owner marker в JSON уязвимого маршрута и его отсутствие в ORM reference. Не используй destructive SQL, stacked queries или системные таблицы.

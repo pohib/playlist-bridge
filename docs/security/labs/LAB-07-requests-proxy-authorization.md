@@ -165,3 +165,10 @@ CI запускает обе версии раздельно: уязвимую �
 ## Приложение A. Разбор команд и пределы подтверждения
 
 Nmap -n отключает DNS, -Pn пропускает host discovery, -sT делает TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — низкоинтенсивный fingerprint; curl -sS -i показывает headers/body. Далее проследи исходящий HTTP call path, версию Requests, настройки proxy и контролируемость redirect. Наличие Requests в requirements не доказывает достижимость уязвимого сценария. Текущий HTTP endpoint подготавливает redirected request локально: он не открывает socket. Поэтому proxy_authorization_forwarded подтверждает только состояние объекта в памяти. Не называй это сетевой утечкой; receiver-side доказательство требует фактического получения запроса loopback receiver с фиктивными credentials.
+
+
+### A.1 Команда запуска offline probe
+
+    curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
+
+-b прикрепляет cookie jar тестового пользователя; -X POST задаёт метод; -i показывает заголовки и тело; -sS скрывает progress meter и сохраняет ошибки. Текущий endpoint подготавливает redirected request в памяти и не открывает сетевое соединение. Поэтому proxy_authorization_forwarded подтверждает только наличие заголовка в объекте запроса. Для утверждения о сетевой утечке нужен отдельный loopback receiver, реально получивший запрос с фиктивными credentials; до этого сохраняй статус offline-component.

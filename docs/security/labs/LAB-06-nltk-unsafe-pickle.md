@@ -129,3 +129,11 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 ## Приложение A. Разбор команд NLTK PoC
 
 Nmap -n отключает DNS, -Pn пропускает host discovery, -sT выполняет TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — мягкий fingerprint; curl -sS -i показывает HTTP headers/body. Найди реальную upload-функцию через интерфейс/Burp и зафиксируй multipart field name. Поставляемый генератор lab payload запускай только из корня checkout и только для изолированного стенда. В curl -b передаётся тестовая сессия; -F создаёт multipart/form-data; @ указывает локальный файл; filename задаёт имя в multipart; type задаёт заявленный MIME. Успех ограничен маркером и подтверждением TransitionParser.parse. Это не доказывает, что обычная бизнес-логика приложения загружает пользовательские модели, и не разрешает произвольные pickle-файлы.
+
+
+### A.1 Команды подготовки и отправки
+
+    python3 tools/generate_nltk_cve_payload.py
+    curl -sS -i -b reader.cookies -F 'model=@lab-model.pkl;filename=lab-model.pkl;type=application/octet-stream' http://127.0.0.1:8001/_lab/cve/nltk-model/
+
+Генератор запускается из корня репозитория и создаёт только ограниченный лабораторный payload. В curl -b передаёт тестовую сессию; -F создаёт multipart/form-data; model= — имя поля обработчика; @ прикладывает локальный файл; filename задаёт имя в multipart; type задаёт заявленный MIME. Ожидай marker и подтверждение TransitionParser.parse. Если генератор не завершился успешно, не отправляй случайный файл. Это доказательство относится к намеренно уязвимому обработчику и не означает, что пользовательские модели загружаются таким образом в обычной бизнес-логике.

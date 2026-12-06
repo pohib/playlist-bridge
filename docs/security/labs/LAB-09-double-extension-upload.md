@@ -119,3 +119,11 @@ curl -sS -i http://127.0.0.1:8001/sitemap.xml
 ## Приложение A. Разбор multipart-команд
 
 Nmap -n отключает DNS, -Pn пропускает host discovery, -sT делает TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — мягкий fingerprint; curl -sS -i показывает заголовки и тело. Через Burp найди реальную форму загрузки и multipart field name. В curl -b передаётся сессия; -F формирует multipart; @ прикладывает локальный файл; filename задаёт передаваемое имя; type — заявленный MIME. Используй только короткий текстовый marker с MZ-префиксом, который не является исполняемым PE. Успех ограничен accepted=true и execution_performed=false. Это доказывает приём содержимого по метаданным, но не выполнение файла и не RCE. Ретест должен отклонить marker и сохранить загрузку допустимого MP3.
+
+
+### A.1 Команды безопасного upload-теста
+
+    printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > proof.bin
+    curl -sS -i -b reader.cookies -F 'audio_file=@proof.bin;filename=proof.exe.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
+
+printf создаёт короткий текстовый marker с MZ-префиксом, не являющийся исполняемым PE. В curl -b передаёт сессию; -F формирует multipart; audio_file — точное имя поля; @ прикладывает локальный файл; filename задаёт двойное расширение; type — заявленный MIME. Положительный результат ограничен accepted=true и execution_performed=false. Это подтверждает приём содержимого по метаданным, но не выполнение файла и не RCE. Не запускай загруженный файл.

@@ -127,3 +127,10 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ## Приложение A. Разбор команд CSRF-проверки
 
 Nmap -n отключает DNS, -Pn пропускает host discovery, -sT делает TCP connect, -sV определяет сервис, -p 8001 ограничивает scope. WhatWeb -a 1 — мягкий fingerprint. curl -sS -i выводит status, headers и body. Затем войди тестовым пользователем через браузер, выполни штатное изменяющее действие и найди POST в Burp HTTP history; не угадывай маршрут до discovery. В Repeater сравни штатный запрос с запросом без CSRF token, меняя только один фактор. Ответ 200 доказывает принятие запроса сервером, но не автоматически доказывает cross-site отправку cookie браузером. Для этого отдельно оцени SameSite/Secure и поведение отдельного локального профиля. Ретест включает запрос без токена и штатный запрос с токеном.
+
+
+### A.1 Команда воспроизведения HTTP-контракта
+
+    curl -sS -i -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-MANUAL-MARKER' http://127.0.0.1:8001/_lab/csrf/change-state/
+
+-b передаёт cookie jar тестовой сессии; -X POST задаёт метод; --data-urlencode кодирует поле формы; -i выводит headers и body; -sS убирает progress, сохраняя ошибки. Этот запрос намеренно не содержит CSRF token. HTTP 200 и тот же marker в JSON доказывают принятие изменяющего POST. Это не доказывает автоматически, что браузер отправит cookie в cross-site контексте: отдельно проверь SameSite/Secure и браузерный сценарий в отдельном локальном профиле. Ретест включает такой же запрос без токена и штатный запрос с токеном.
