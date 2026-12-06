@@ -358,6 +358,141 @@ class LibraryTransferCreationServiceTests(TestCase):
                 client.create_playlist.assert_not_called()
                 client.add_items.assert_not_called()
 
+    def test_confirmed_soundcloud_publish_restores_original_track_mapping(self):
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SOUNDCLOUD,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="publishing",
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=review,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={
+                "provider": LibraryPlaylist.Provider.SOUNDCLOUD,
+                "intended_track_ids": ["123456789"],
+                "provider_result": {
+                    "id": "987654321",
+                    "permalink_url": "https://soundcloud.com/user/sets/mix",
+                },
+                "matching_snapshot": {
+                    str(self.first.pk): {
+                        "matched": {
+                            "id": "123456789",
+                            "url": "https://soundcloud.com/artist/original-track",
+                        },
+                        "candidates": [],
+                    }
+                },
+            },
+        )
+        client = Mock()
+        client.search_tracks.return_value = [{
+            "id": "222222222",
+            "title": "Matched track",
+            "metadata_artist": "Artist",
+            "duration": 180000,
+            "permalink_url": "https://soundcloud.com/artist/new-search-result",
+        }]
+
+        from unittest.mock import patch
+
+        with patch(
+            "transfer.services.library_transfer_matching.score_candidate",
+            return_value=0.99,
+        ):
+            persisted, matched, unmatched = create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.SOUNDCLOUD,
+                tracks=[self.first],
+                client=client,
+                token="access-token",
+                safe_candidate_url=self.safe_url,
+                review=review,
+            )
+
+        self.assertEqual(persisted.provider_playlist_id, "987654321")
+        self.assertEqual(matched[self.first.pk]["id"], "123456789")
+        self.assertEqual(unmatched, [])
+        self.assertEqual(
+            persisted.items.get(source_track=self.first).target_external_id,
+            "123456789",
+        )
+        client.create_playlist.assert_not_called()
+
+    def test_confirmed_yandex_publish_restores_original_track_mapping(self):
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="publishing",
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=review,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={
+                "provider": LibraryPlaylist.Provider.YANDEX_MUSIC,
+                "intended_track_ids": ["9001"],
+                "provider_result": [
+                    "123",
+                    "https://music.yandex.ru/users/user/playlists/123",
+                ],
+                "matching_snapshot": {
+                    str(self.first.pk): {
+                        "matched": {
+                            "id": "9001",
+                            "album_id": "8001",
+                            "url": "https://music.yandex.ru/album/8001/track/9001",
+                        },
+                        "candidates": [],
+                    }
+                },
+            },
+        )
+        client = Mock()
+        client.search_tracks.return_value = [{
+            "id": "9002",
+            "album_id": "8002",
+            "title": "Matched track",
+            "artists": ["Artist"],
+            "duration_ms": 180000,
+            "url": "https://music.yandex.ru/album/8002/track/9002",
+        }]
+
+        from unittest.mock import patch
+
+        with patch(
+            "transfer.services.library_transfer_matching.score_candidate",
+            return_value=0.99,
+        ):
+            persisted, matched, unmatched = create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+                tracks=[self.first],
+                client=client,
+                token=None,
+                safe_candidate_url=self.safe_url,
+                review=review,
+            )
+
+        self.assertEqual(persisted.provider_playlist_id, "123")
+        self.assertEqual(matched[self.first.pk]["id"], "9001")
+        self.assertEqual(unmatched, [])
+        self.assertEqual(
+            persisted.items.get(source_track=self.first).target_external_id,
+            "9001",
+        )
+        client.create_playlist.assert_not_called()
+        client.add_tracks.assert_not_called()
+
     def test_confirmed_legacy_publish_without_snapshot_is_blocked(self):
         review = LibraryTransfer.objects.create(
             profile=self.profile,
