@@ -1,0 +1,5 @@
+# Installed only in the isolated broken-branch web image.
+# NLTK <= 3.9.4: CVE-2026-78683 (unsafe pickle deserialization in TransitionParser).
+nltk==3.9.4
+# Requests < 2.31.0: CVE-2023-32681 (Proxy-Authorization leakage on HTTPS redirects).
+requests==2.30.0

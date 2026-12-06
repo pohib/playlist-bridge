@@ -5,7 +5,9 @@ from django.urls import path
 from .urls import urlpatterns as application_urlpatterns
 from transfer.vulnerable_views import (
     insecure_expression_evaluator,
+    insecure_nltk_model_import,
     insecure_playlist_export,
+    insecure_requests_redirect_probe,
 )
 
 urlpatterns = [
@@ -19,5 +21,15 @@ urlpatterns = [
         "_lab/rce/evaluate/",
         insecure_expression_evaluator,
         name="lab_insecure_expression_evaluator",
+    ),
+    path(
+        "_lab/cve/nltk-model/",
+        insecure_nltk_model_import,
+        name="lab_insecure_nltk_model_import",
+    ),
+    path(
+        "_lab/cve/requests-redirect/",
+        insecure_requests_redirect_probe,
+        name="lab_insecure_requests_redirect_probe",
     ),
 ]

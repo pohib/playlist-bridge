@@ -1,5 +1,7 @@
 """Intentionally vulnerable HTTP handlers for the isolated thesis lab."""
 
+from io import BytesIO
+
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -13,10 +15,7 @@ from .models import LibraryPlaylist
 @never_cache
 @require_GET
 def insecure_playlist_export(request, playlist_id):
-    """Expose a playlist by identifier without checking its owning profile.
-
-    This deliberately demonstrates an insecure direct object reference (IDOR).
-    """
+    """Expose a playlist by identifier without checking its owning profile."""
     playlist = get_object_or_404(
         LibraryPlaylist.objects.prefetch_related("tracks"),
         pk=playlist_id,
@@ -40,11 +39,7 @@ def insecure_playlist_export(request, playlist_id):
 @never_cache
 @require_POST
 def insecure_expression_evaluator(request):
-    """Evaluate attacker-controlled Python expressions (intentional RCE lab).
-
-    The endpoint is deliberately unsafe. Keep it confined to the local lab
-    container; never expose it through a public ingress.
-    """
+    """Evaluate attacker-controlled Python expressions (intentional RCE lab)."""
     expression = request.POST.get("expression", "")
     if not expression or len(expression) > 512:
         return JsonResponse({"error": "invalid expression"}, status=400)
@@ -55,3 +50,71 @@ def insecure_expression_evaluator(request):
         return JsonResponse({"error": type(exc).__name__}, status=400)
 
     return JsonResponse({"result": str(result)[:4096]})
+
+
+@login_required
+@never_cache
+@require_POST
+def insecure_nltk_model_import(request):
+    """Reproduce NLTK's unsafe pickle-loading sink using a supplied model file.
+
+    This mirrors the vulnerable pickle_load() call used by
+    TransitionParser.parse() in NLTK versions affected by CVE-2026-78683.
+    """
+    uploaded = request.FILES.get("model")
+    if uploaded is None or uploaded.size > 16 * 1024:
+        return JsonResponse({"error": "model file missing or too large"}, status=400)
+
+    try:
+        from nltk.picklesec import pickle_load
+
+        result = pickle_load(BytesIO(uploaded.read()))
+    except Exception as exc:
+        return JsonResponse({"error": type(exc).__name__}, status=400)
+
+    if isinstance(result, bytes):
+        proof = result.decode("utf-8", errors="replace")
+    else:
+        proof = str(result)
+    return JsonResponse({
+        "loaded_type": type(result).__name__,
+        "proof": proof[:256],
+    })
+
+
+def _requests_https_redirect_probe():
+    """Return the proxy auth header attached by vulnerable Requests redirect logic.
+
+    Uses fixed dummy credentials and performs no network request.
+    """
+    import requests
+
+    session = requests.Session()
+    prepared = session.prepare_request(
+        requests.Request("GET", "https://lab-destination.invalid/collect")
+    )
+    proxies = {
+        "https": "http://lab-proxy-user:lab-proxy-pass@127.0.0.1:3128",
+    }
+    session.rebuild_proxies(prepared, proxies)
+    return prepared.headers.get("Proxy-Authorization")
+
+
+@login_required
+@never_cache
+@require_POST
+def insecure_requests_redirect_probe(request):
+    """Demonstrate CVE-2023-32681 with dummy proxy credentials, offline."""
+    try:
+        import requests
+
+        leaked_header = _requests_https_redirect_probe()
+    except Exception as exc:
+        return JsonResponse({"error": type(exc).__name__}, status=503)
+
+    return JsonResponse({
+        "requests_version": requests.__version__,
+        "redirect_destination": "https://lab-destination.invalid/collect",
+        "proxy_authorization_forwarded": leaked_header is not None,
+        "captured_header": leaked_header,
+    })
