@@ -10,8 +10,8 @@
   </div>
 </div>
 <div class="admin-transfer-detail-actions">
-  <a href="{% url 'admin_console_jobs' %}">← К очередям</a>
-  <a href="{% url 'admin_console_library_detail' transfer.profile_id %}">Профиль библиотеки ↗</a>
+  <a href="{% url 'admin_console_jobs' %}"> К очередям</a>
+  <a href="{% url 'admin_console_library_detail' transfer.profile_id %}">Профиль библиотеки </a>
   {% if transfer.target_playlist_id %}<span class="admin-muted">Целевой плейлист: {{ transfer.target_playlist.title }}</span>{% endif %}
 </div>
 <div class="admin-stat-grid">
