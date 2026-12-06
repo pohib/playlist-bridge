@@ -2,7 +2,6 @@ import importlib
 import pathlib
 import pickle
 import subprocess
-import tempfile
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
