@@ -15,7 +15,7 @@
 
 ### 3.1 Карта интеграций
 
-    export BASE=http://127.0.0.1:8000
+    export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab07
     nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab07/nmap.txt
     whatweb -a 1 "$BASE/" | tee evidence/lab07/whatweb.txt
