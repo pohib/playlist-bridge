@@ -90,9 +90,9 @@
 Для DAST необходимо разделять два профиля:
 
 - **Protected DAST:** обычный Compose deployment, ожидаемая безопасная конфигурация, blocking policy и аутентифицированные ZAP full/API scans.
-- **Broken LAB HTTP checks:** уже реализован отдельный `broken-lab-dast` job. Он запускает только loopback overlay, seed script создаёт два пользователя, staff-учётную запись и приватные плейлисты/треки; helper проверяет ожидаемые маркеры LAB-03…LAB-11 и публикует отдельный отчёт. Он намеренно подтверждает известные дефекты, поэтому его pass означает воспроизводимость учебных сценариев, а не безопасность vulnerable overlay.
+- **Broken LAB HTTP checks:** `broken-lab-dast` запускает loopback overlay, seed script создаёт синтетические роли и приватные объекты; HTTP runner выполняет контрольные запросы и атаки, сравнивает базовое и атакующее поведение (в частности IDOR/SQLi), а JSON evidence содержит endpoint, method, role, status и фактический ответ. SARIF converter повторно проверяет ожидаемый status и обязательные proof fragments. Наличие PASS-строки или имя класса/функции само по себе не может создать alert.
 
-Оставшиеся ограничения: `broken-lab-dast` пока не является полноценным ZAP scan vulnerable overlay, не заменяет Kali reconnaissance, не проверяет LAB-01/02 и weak-password/throttle части LAB-11, а также не доказывает сетевую эксплуатацию CVE-2023-32681 (Requests probe остаётся offline). Следующий этап покрытия — добавить route-seeded ZAP spider/active scan с отдельной auth context и baseline, не смешивая его отчёты с protected DAST. Не публиковать vulnerable стенд.
+Оставшиеся ограничения: targeted HTTP runner не является универсальным spider/fuzzer и не заменяет Kali reconnaissance; LAB-02 требует отдельной проверки секретов/конфигурации; weak-password/throttle части LAB-11 не входят в этот job; LAB-07 остаётся offline component probe и не доказывает сетевую эксплуатацию CVE-2023-32681. Следующее расширение — route-seeded ZAP spider/active scan с отдельным auth context, seed routes и негативными контрольными запросами. Не публиковать vulnerable стенд.
 
 ## 6. Формат вывода сканера
 
