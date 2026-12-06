@@ -99,9 +99,11 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
             "transfer/styles/main-site.css",
             "transfer/styles/main-library.css",
             "transfer/styles/main-library-controls.css",
+            "transfer/styles/main-library-merge.css",
             "transfer/styles/main-library-cards.css",
             "transfer/styles/main-library-tracks.css",
             "transfer/styles/main-library-collections.css",
+            "transfer/styles/main-scrollbars.css",
             "transfer/styles/main-theme-ambient.css",
             "transfer/styles/main-theme.css",
             "transfer/styles/main-player.css",
@@ -166,6 +168,8 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
         self.assertIn("border-radius:13px", self.stylesheet)
 
     def test_profile_name_heading_and_input_have_separate_layout(self):
+        self.assertIn(".merge-select", self.stylesheet)
+        self.assertIn("::-webkit-scrollbar-thumb", self.stylesheet)
         self.assertIn(".profile-section-heading", self.stylesheet)
         self.assertIn(".profile-name-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;", self.stylesheet)
 
@@ -313,9 +317,11 @@ class LandingAndAdminConsoleTests(TestCase):
             "transfer/styles/main-site.css",
             "transfer/styles/main-library.css",
             "transfer/styles/main-library-controls.css",
+            "transfer/styles/main-library-merge.css",
             "transfer/styles/main-library-cards.css",
             "transfer/styles/main-library-tracks.css",
             "transfer/styles/main-library-collections.css",
+            "transfer/styles/main-scrollbars.css",
             "transfer/styles/main-theme-ambient.css",
             "transfer/styles/main-theme.css",
             "transfer/styles/main-player.css",
