@@ -28,8 +28,17 @@ class AdminConsoleSystemTests(TestCase):
         self.client.force_login(self.superuser)
         response = self.client.get(reverse("admin_console_system"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["database_backend"], "SQLite")
-        self.assertTrue(response.context["database_backend_is_sqlite"])
+        from django.db import connection
+
+        expected_backend = {
+            "postgresql": "PostgreSQL",
+            "sqlite": "SQLite",
+        }.get(connection.vendor, connection.vendor)
+        self.assertEqual(response.context["database_backend"], expected_backend)
+        self.assertEqual(
+            response.context["database_backend_is_sqlite"],
+            connection.vendor == "sqlite",
+        )
 
     def test_provider_catalog_configuration_is_reported_without_exposing_credentials(self):
         with override_settings(
