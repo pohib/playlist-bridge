@@ -258,6 +258,9 @@ jobs:
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
 
   broken-lab-dast:
+    permissions:
+      contents: read
+      security-events: write
     if: github.event_name != 'schedule' && (github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken')
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -267,7 +270,7 @@ jobs:
       - name: Validate vulnerable LAB DAST helpers
         run: |
           bash -n scripts/security/broken_lab_dast_check.sh
-          python -m py_compile scripts/security/broken_lab_dast_bootstrap.py tools/generate_nltk_cve_payload.py
+          python -m py_compile scripts/security/broken_lab_dast_bootstrap.py scripts/security/dast_to_sarif.py tools/generate_nltk_cve_payload.py
           python scripts/security/validate_lab_guides.py
       - name: Prepare isolated vulnerable DAST environment
         run: |
@@ -330,6 +333,18 @@ jobs:
               bash scripts/security/broken_lab_dast_check.sh \
                 http://127.0.0.1:8001 "$DAST_PASSWORD" /reports
             '
+      - name: Convert confirmed LAB findings to SARIF
+        if: always()
+        run: |
+          python scripts/security/dast_to_sarif.py \
+            --broken-lab-report "$RUNNER_TEMP/broken-lab-reports/broken-lab-dast.txt" \
+            --output "$RUNNER_TEMP/broken-lab-reports/broken-lab-dast.sarif"
+      - name: Publish vulnerable LAB findings to Code Scanning
+        if: always() && github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        with:
+          sarif_file: ${{ runner.temp }}/broken-lab-reports/broken-lab-dast.sarif
+          category: broken-lab-dast
       - name: Upload vulnerable LAB DAST evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -346,6 +361,9 @@ jobs:
         run: docker compose -f compose.yaml -f compose.vulnerable.yaml down -v
 
   dast:
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [tests, container]
@@ -355,7 +373,7 @@ jobs:
         run: |
           bash -n scripts/security/dast_auth_check.sh
           bash -n scripts/security/kali_recon.sh
-          python -m py_compile scripts/security/dast_bootstrap.py
+          python -m py_compile scripts/security/dast_bootstrap.py scripts/security/dast_to_sarif.py
       - name: Prepare DAST environment
         run: |
           mkdir -p reports "$RUNNER_TEMP/zap-reports"
@@ -401,6 +419,19 @@ jobs:
         continue-on-error: true
         run: |
           docker run --rm --network=host -v "$PWD/.zap:/zap/config:ro" -v "$RUNNER_TEMP/zap-reports:/zap/wrk/:rw" ghcr.io/zaproxy/zaproxy:2.17.0 zap-api-scan.py -t http://127.0.0.1:8000/api/v1/openapi.json -f openapi -c /zap/config/rules.tsv -I -J zap-api-report.json -r zap-api-report.html -w zap-api-report.md -z "-configfile /zap/wrk/zap-auth.conf"
+      - name: Convert OWASP ZAP reports to SARIF
+        if: always()
+        run: |
+          python scripts/security/dast_to_sarif.py \
+            --zap-report "$RUNNER_TEMP/zap-reports/zap-full-report.json" \
+            --zap-report "$RUNNER_TEMP/zap-reports/zap-api-report.json" \
+            --output "$RUNNER_TEMP/zap-reports/owasp-zap-dast.sarif"
+      - name: Publish OWASP ZAP findings to Code Scanning
+        if: always() && github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        with:
+          sarif_file: ${{ runner.temp }}/zap-reports/owasp-zap-dast.sarif
+          category: owasp-zap-authenticated
       - name: Upload OWASP ZAP reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
