@@ -5,7 +5,7 @@
 {% block content %}
 <section class="page-heading transfer-review-heading">
   <div>
-    <a class="back-link" href="{% url 'transfers' %}">← Все переносы</a>
+    <a class="back-link" href="{% url 'transfers' %}"> Все переносы</a>
     <span class="section-kicker">СТАТУС ПЕРЕНОСА · {{ transfer.get_target_provider_display|upper }}</span>
     <h1 id="transfer-page-title">{% if transfer.status == 'queued' or transfer.status == 'running' %}Перенос <span>выполняется</span>{% elif transfer.status == 'failed' %}Перенос <span>не выполнен</span>{% elif transfer.status == 'completed' %}Перенос <span>завершён</span>{% else %}Проверка <span>переноса</span>{% endif %}</h1>
     <p>{{ transfer.source_playlist.title }} — {{ transfer.get_target_provider_display }}. Здесь отображается фактический статус каждой композиции.</p>
@@ -65,7 +65,7 @@
       <div class="review-track">
         <span class="track-position">{{ item.position|add:1|stringformat:"02d" }}</span>
         <div><strong>{{ item.source_track.title }}</strong><small>{{ item.source_track.artist }}{% if item.source_track.album %} · {{ item.source_track.album }}{% endif %}</small></div>
-        {% if item.status == 'matched' %}<span class="review-state state-matched">✓ Перенесён</span>{% elif item.status == 'skipped' %}<span class="review-state state-skipped">↷ Пропущен</span>{% else %}<span class="review-state state-pending">! Нужно сопоставить</span>{% endif %}
+        {% if item.status == 'matched' %}<span class="review-state state-matched">✓ Перенесён</span>{% elif item.status == 'skipped' %}<span class="review-state state-skipped"> Пропущен</span>{% else %}<span class="review-state state-pending">! Нужно сопоставить</span>{% endif %}
       </div>
       {% if item.status == 'pending' %}
         {% if item.id == first_pending_id %}
