@@ -527,7 +527,7 @@
   background: rgba(75,141,255,.07);
 }
 .transfer-review-list-panel .candidate-open::after {
-  content: "↗";
+  content: "Открыть";
   font-size: 13px;
 }
 .transfer-review-list-panel .transfer-item-waiting,
@@ -749,5 +749,60 @@
 @media (max-width: 560px) {
   #transfer-history .review-history-row:hover {
     padding-inline: 0;
+  }
+}
+
+
+/* Keep the review header stable when the target link appears after polling. */
+.transfer-review-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 24px;
+  width: 100%;
+}
+.transfer-review-heading > div { width: 100%; min-width: 0; }
+.transfer-review-heading h1,
+.transfer-review-heading p { max-width: 100%; }
+.transfer-review-heading .transfer-target-link {
+  justify-self: end;
+  align-self: end;
+  width: auto;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.transfer-bulk-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(138,240,169,.16);
+  border-radius: 14px;
+  background: linear-gradient(110deg,rgba(30,215,96,.055),rgba(8,15,27,.24));
+}
+.transfer-bulk-actions[hidden] { display: none; }
+.transfer-bulk-actions p { margin: 0; color: #aab8ca; font-size: 12px; }
+.transfer-bulk-actions strong { color: #8af0a9; }
+.transfer-skip-all-button { min-height: 40px; border-color: rgba(242,202,120,.25); }
+.transfer-review-list-panel .candidate-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 58px;
+  padding: 0 9px;
+  color: #a9c8ee;
+  font-size: 10px;
+  text-decoration: none;
+}
+.transfer-review-list-panel .candidate-open::after { content: "Открыть"; }
+@media (max-width: 760px) {
+  .transfer-review-heading { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .transfer-review-heading .transfer-target-link {
+    justify-self: stretch;
+    width: 100%;
+    white-space: normal;
   }
 }
