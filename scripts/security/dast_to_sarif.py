@@ -212,10 +212,13 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             raise ValueError("LAB-07: unexpected component")
         version = str(probe.get("component_version", ""))
         try:
-            version_parts = tuple(int(part) for part in version.split(".")[:3])
+            raw_version_parts = tuple(int(part) for part in version.split(".")[:3])
         except ValueError as exc:
             raise ValueError("LAB-07: invalid Requests version") from exc
-        if len(version_parts) < 2 or not ((2, 3, 0) <= version_parts < (2, 31, 0)):
+        if len(raw_version_parts) < 2:
+            raise ValueError("LAB-07: invalid Requests version")
+        version_parts = raw_version_parts + (0,) * (3 - len(raw_version_parts))
+        if not ((2, 3, 0) <= version_parts < (2, 31, 0)):
             raise ValueError("LAB-07: Requests version is outside CVE-2023-32681 affected range")
         if probe.get("redirect_destination") != "https://lab-destination.invalid/collect":
             raise ValueError("LAB-07: unexpected redirect destination")
