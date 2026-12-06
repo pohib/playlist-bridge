@@ -14,6 +14,7 @@ from transfer.models import (
 from transfer.services import TransferError
 from transfer.services.library_transfer_review import (
     select_transfer_candidate,
+    skip_all_pending_transfer_items,
     skip_transfer_item,
 )
 
@@ -238,5 +239,41 @@ class LibraryTransferReviewServiceTests(TestCase):
                 item_id=self.item.pk,
             )
 
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+
+
+    def test_skip_all_marks_every_pending_item_and_completes_review(self):
+        second_track = LibraryTrack.objects.create(
+            playlist=self.source, title="Second track", artist="Artist",
+            duration_ms=130000, position=1,
+        )
+        LibraryTransferItem.objects.create(
+            transfer=self.review, source_track=second_track, position=1,
+        )
+        review, items = skip_all_pending_transfer_items(
+            profile=self.profile, transfer_id=self.review.pk,
+        )
+        self.assertEqual(len(items), 2)
+        self.assertEqual(
+            list(review.items.order_by("position").values_list("status", flat=True)),
+            [LibraryTransferItem.Status.SKIPPED, LibraryTransferItem.Status.SKIPPED],
+        )
+        self.assertEqual(review.skipped, 2)
+        self.assertEqual(review.status, LibraryTransfer.Status.COMPLETED)
+        self.assertEqual(review.progress, 100)
+        self.assertIsNotNone(review.completed_at)
+        self.assertEqual(
+            list(review.events.values_list("event_type", flat=True)),
+            [LibraryTransferEvent.Type.TRACK_SKIPPED, LibraryTransferEvent.Type.TRACK_SKIPPED, LibraryTransferEvent.Type.COMPLETED],
+        )
+
+    def test_skip_all_is_rejected_before_review_or_for_another_profile(self):
+        self.review.status = LibraryTransfer.Status.RUNNING
+        self.review.save(update_fields=["status"])
+        with self.assertRaisesMessage(TransferError, "после завершения автоматического поиска"):
+            skip_all_pending_transfer_items(profile=self.profile, transfer_id=self.review.pk)
+        with self.assertRaises(TransferError):
+            skip_all_pending_transfer_items(profile=self.other_profile, transfer_id=self.review.pk)
         self.item.refresh_from_db()
         self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
