@@ -1048,3 +1048,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ## Автоматизированный DAST в CI
 
 Изолированный `broken-lab-dast` job поднимает vulnerable overlay на loopback GitHub runner, создаёт только синтетические учётные записи и тестовые объекты, затем запускает HTTP-проверки из отдельного контейнера Kali Linux (`kalilinux/kali-rolling`). Версия Kali фиксируется в артефактах прогона. Это автоматизированная регрессия лабораторных сценариев; она не заменяет ручную разведку в отдельной Kali VM с Burp Suite/ZAP и сохранением полного evidence по каждой LAB.
+
+
+### Публикация результатов DAST в GitHub Code Scanning
+
+Оба DAST-процесса преобразуют результаты в SARIF 2.1.0 и отправляют их через
+`github/codeql-action/upload-sarif` в GitHub Code Scanning (раздел Security →
+Code scanning alerts):
+
+- `broken-lab-dast` — отдельная категория для подтверждённых синтетических
+  проверок уязвимого overlay. Запись создаётся только для LAB, проверка которой
+  завершилась PASS. В результате сохраняются CWE, endpoint, evidence и
+  конкретные рекомендации по устранению. LAB-02 не генерируется этим HTTP job.
+- `owasp-zap-authenticated` — отдельная категория для находок аутентифицированного
+  OWASP ZAP на обычном защищённом Compose-стенде. Сохраняются plugin ID, endpoint,
+  HTTP method/parameter, evidence, CWE (если ZAP его предоставил) и solution.
+
+Для LAB SARIF привязывает alert к строке уязвимой реализации или vulnerable
+dependency pin в репозитории. Для ZAP runtime-находок точный URL хранится в
+свойствах результата, а location указывает на каталог
+[`dast-findings.md`](dast-findings.md): GitHub Code Scanning принимает в качестве
+location файловые URI репозитория, а не произвольные HTTP URL. Полные исходные
+отчёты остаются workflow artifacts. SARIF upload не запускается для
+`pull_request`, поскольку результаты содержат абсолютные runtime URL и
+требуют прав `security-events: write` на репозитории.
