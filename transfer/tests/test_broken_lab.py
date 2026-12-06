@@ -237,3 +237,49 @@ class BrokenLabSqlInjectionTests(TestCase):
         payload = response.json()
         self.assertEqual(payload["result_count"], 0)
         self.assertEqual(payload["playlists"], [])
+
+
+
+@override_settings(ROOT_URLCONF="config.vulnerable_urls")
+class BrokenLabMimeUploadTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(
+            username="lab-mime-upload-user",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+    def test_double_extension_and_spoofed_mime_accept_pe_like_bytes_without_execution(self):
+        from django.core.files.storage import default_storage
+
+        upload = SimpleUploadedFile(
+            "proof.exe.mp3",
+            b"MZ" + b"LAB-PE-CONTENT" * 8,
+            content_type="audio/mpeg",
+        )
+        response = self.client.post(
+            "/_lab/upload/mime/",
+            {"audio_file": upload},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["accepted"])
+        self.assertEqual(payload["original_name"], "proof.exe.mp3")
+        self.assertEqual(payload["declared_mime"], "audio/mpeg")
+        self.assertTrue(payload["content_starts_with_mz"])
+        self.assertFalse(payload["execution_performed"])
+        self.assertTrue(default_storage.exists(payload["stored_name"]))
+        default_storage.delete(payload["stored_name"])
+
+    def test_upload_rejects_non_mp3_suffix_or_untrusted_declared_mime(self):
+        upload = SimpleUploadedFile(
+            "proof.exe",
+            b"MZ" + b"LAB-PE-CONTENT",
+            content_type="application/x-msdownload",
+        )
+        response = self.client.post(
+            "/_lab/upload/mime/",
+            {"audio_file": upload},
+        )
+        self.assertEqual(response.status_code, 415)
