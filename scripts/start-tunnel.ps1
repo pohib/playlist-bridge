@@ -207,8 +207,8 @@ try {
     $settings = [ordered]@{
         "DJANGO_ALLOWED_HOSTS" = "$hostName,127.0.0.1,localhost,web"
         "DJANGO_CSRF_TRUSTED_ORIGINS" = "$origin,http://127.0.0.1:8002,http://localhost:8002,http://127.0.0.1:8000,http://localhost:8000"
-        "SESSION_COOKIE_SECURE" = "false"
-        "CSRF_COOKIE_SECURE" = "false"
+        "SESSION_COOKIE_SECURE" = "true"
+        "CSRF_COOKIE_SECURE" = "true"
         "SECURE_SSL_REDIRECT" = "false"
         "SPOTIFY_REDIRECT_URI" = "$origin/spotify/callback/"
         "SOUNDCLOUD_REDIRECT_URI" = "$origin/soundcloud/callback/"
