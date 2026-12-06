@@ -1045,6 +1045,11 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 - [Whitebox-журнал](whitebox-review-log.md) — статические наблюдения и проверки, требующие runtime-подтверждения.
 
 
+## Локальное воспроизведение CI из Kali Linux
+
+Пошаговая инструкция по запуску того же vulnerable overlay, созданию синтетических учётных записей, настройке host-only сети для Kali VM, запуску HTTP-проверок и сохранению SHA-256 evidence: [Локальное воспроизведение CI LAB из Kali Linux](kali-local-reproduction.md). В документе отдельно перечислены границы доказательств, включая offline-only LAB-07.
+
+
 ## Автоматизированный DAST в CI
 
 Изолированный `broken-lab-dast` job поднимает vulnerable overlay на loopback GitHub runner, создаёт только синтетические учётные записи и тестовые объекты, затем запускает HTTP-проверки из отдельного контейнера Kali Linux (`kalilinux/kali-rolling`). Версия Kali фиксируется в артефактах прогона. Это автоматизированная регрессия лабораторных сценариев; она не заменяет ручную разведку в отдельной Kali VM с Burp Suite/ZAP и сохранением полного evidence по каждой LAB.
