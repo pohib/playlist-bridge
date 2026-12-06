@@ -1,6 +1,10 @@
 """Intentionally vulnerable HTTP handlers for the isolated thesis lab."""
 
 from io import BytesIO
+from pathlib import Path
+from uuid import uuid4
+
+from django.core.files.storage import default_storage
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -9,6 +13,43 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import LibraryPlaylist
+
+
+@login_required
+@never_cache
+@require_POST
+def insecure_mime_upload(request):
+    """Accept a disguised non-audio file by trusting multipart metadata only.
+
+    The lab deliberately demonstrates upload validation bypass. It never
+    executes or interprets the uploaded bytes.
+    """
+    uploaded = request.FILES.get("audio_file")
+    if uploaded is None:
+        return JsonResponse({"error": "audio_file is required"}, status=400)
+
+    original_name = Path(uploaded.name).name
+    suffix = Path(original_name).suffix.lower()
+    declared_mime = uploaded.content_type or ""
+    if suffix != ".mp3" or declared_mime != "audio/mpeg":
+        return JsonResponse({"error": "unsupported upload metadata"}, status=415)
+    if uploaded.size > 1024 * 1024:
+        return JsonResponse({"error": "file too large"}, status=413)
+
+    header = uploaded.read(16)
+    uploaded.seek(0)
+    stored_name = default_storage.save(
+        f"lab_uploads/{uuid4().hex}_{original_name}", uploaded
+    )
+    return JsonResponse({
+        "accepted": True,
+        "original_name": original_name,
+        "stored_name": stored_name,
+        "declared_mime": declared_mime,
+        "content_starts_with_mz": header.startswith(b"MZ"),
+        "stored_size": uploaded.size,
+        "execution_performed": False,
+    })
 
 
 @login_required
