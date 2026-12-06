@@ -107,9 +107,9 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | Объект / версия | Playlist Bridge, broken, commit [SHA], локальный Compose |
 | Методика | Blackbox → Whitebox → remediation → retest |
 | CWE / CVE | CWE-601 / CVE отсутствует |
-| OWASP WSTG | OWASP WSTG latest (2026): WSTG-INJT-23 — Server-side URL Redirect; не путать с client-side redirect testing. |
+| OWASP WSTG | Прямое соответствие тесту WSTG v4.2 не назначено: сценарий проверяет server-side HTTP Location через HttpResponseRedirect. Не подменять его тестом client-side URL redirect и не использовать неподтверждённый ID. При обновлении методики сверить актуальный каталог WSTG и зафиксировать редакцию. |
 | MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
-| CVSS | [CVSS 3.1 или 4.0, vector, score и обоснование; либо «не оценивалось»] |
+| CVSS | NOT_SCORED — оценка зависит от контекста применения redirect (например, чувствительный callback или только навигационная ссылка); в текущем изолированном LAB подтверждён только внешний Location. |
 | Точка входа | GET /_lab/redirect/, параметр next |
 | Актив / пользователь | [доверенный домен приложения, пользователь браузера] |
 | Предусловия / привилегии | Локальный стенд; аутентификация не требуется; пользователь открывает ссылку |

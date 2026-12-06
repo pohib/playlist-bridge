@@ -57,6 +57,26 @@ def validate_guides(errors: list[str]) -> None:
         if missing:
             errors.append(f"{path.name}: missing " + ", ".join(missing))
 
+        # A CVSS heading or an unfilled bracketed template is not an assessment.
+        cvss_rows = [
+            line for line in text.splitlines()
+            if line.lstrip().startswith("|") and re.search(r"\bCVSS\b", line, re.IGNORECASE)
+        ]
+        if not cvss_rows:
+            errors.append(f"{path.name}: missing CVSS passport row")
+        for row in cvss_rows:
+            if "[" in row or "]" in row:
+                errors.append(f"{path.name}: CVSS row still contains an unfilled template")
+            if not re.search(
+                r"NOT_SCORED|не оценивалось|Upstream CVSS",
+                row,
+                re.IGNORECASE,
+            ):
+                errors.append(
+                    f"{path.name}: CVSS row must contain a justified pending status "
+                    "or a sourced score/vector"
+                )
+
         if checks["remediation section"]:
             match = re.search(
                 r"^#{1,4} .*?(?:рекомендац.*устран|remediat).*?$([\s\S]*?)(?=^#{1,4} |\Z)",
