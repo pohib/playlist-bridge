@@ -28,7 +28,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml down
 
 Workflow `.github/workflows/ci.yml` запускается автоматически при push в `main` и `broken`, а также при pull request с целевой веткой `main` или `broken`. Доступен и ручной запуск через GitHub Actions → CI → Run workflow с выбором ветки `broken`.
 
-Для push-запусков используется общий concurrency group на ветку и `cancel-in-progress: false`: новый коммит не отменяет уже начатый прогон; пока он выполняется, в очереди остаётся актуальный ожидающий запуск. На `broken` сохраняются обязательные проверки: Ruff, Stylelint, JavaScript syntax, Django checks, pytest с coverage, сборка штатного контейнера, Compose/Nginx validation, CodeQL, DAST и Gitleaks. Bandit, Semgrep и Trivy filesystem продолжают формировать результаты, но их enforcement не блокирует эту ветку: ожидаемые находки включают специально внесённые уязвимости лабораторных сценариев. `pip-audit` проверяет обычные runtime/dev manifests, а `requirements-vulnerable.txt` сканируется отдельным report-only шагом. В проверенном прогоне инструмент обнаружил 87 advisory-записей для двух намеренно уязвимых пакетов; это число не следует трактовать как 87 независимых подтверждённых векторов эксплуатации. LAB-06 и LAB-07 описывают только выбранные и отдельно исследованные сценарии CVE-2026-78683 и CVE-2023-32681. На `main` enforcement этих проверок остаётся обязательным. Gitleaks остаётся блокирующим на обеих ветках, поскольку тестовые сценарии не должны содержать реальные секреты.
+Для всех событий используется concurrency group на ветку или PR и `cancel-in-progress: true`: новый коммит отменяет предыдущий прогон в той же concurrency-группе. На `broken` сохраняются обязательные проверки: Ruff, Stylelint, JavaScript syntax, Django checks, pytest с coverage, сборка штатного контейнера, Compose/Nginx validation, CodeQL, DAST и Gitleaks. Bandit, Semgrep и Trivy filesystem продолжают формировать результаты, но их enforcement не блокирует эту ветку: ожидаемые находки включают специально внесённые уязвимости лабораторных сценариев. `pip-audit` проверяет обычные runtime/dev manifests, а `requirements-vulnerable.txt` сканируется отдельным report-only шагом. В проверенном прогоне инструмент обнаружил 87 advisory-записей для двух намеренно уязвимых пакетов; это число не следует трактовать как 87 независимых подтверждённых векторов эксплуатации. LAB-06 и LAB-07 описывают только выбранные и отдельно исследованные сценарии CVE-2026-78683 и CVE-2023-32681. На `main` enforcement этих проверок остаётся обязательным. Gitleaks остаётся блокирующим на обеих ветках, поскольку тестовые сценарии не должны содержать реальные секреты.
 
 Уязвимые NLTK/Requests устанавливаются только при сборке с vulnerable overlay и не должны попадать в обычный CI-образ. DAST workflow проверяет штатный Compose deployment; это не заменяет отдельный ручной Blackbox-прогон vulnerable overlay. Результаты CI необходимо интерпретировать раздельно: PASS тестов не означает, что намеренно уязвимые LAB endpoints безопасны.
 
@@ -46,6 +46,7 @@ Workflow `.github/workflows/ci.yml` запускается автоматиче�
 | LAB-08 | SQL-инъекция в поиске плейлистов с обходом фильтра профиля | CWE-89 | — |
 | LAB-09 | Обход проверки загрузки через двойное расширение и подмену MIME | CWE-434 | — |
 | LAB-10 | Open Redirect через пользовательский параметр next | CWE-601 | — |
+| LAB-11 | Разведка административной поверхности, отсутствие проверки роли на изолированном endpoint и слабые credentials | CWE-862, CWE-863, CWE-521 (при подтверждении), CWE-307 (при подтверждении) | — |
 
 CVE-сценарии демонстрируют известные дефекты сторонних библиотек на зафиксированных уязвимых версиях. LAB-05 — отдельная намеренно добавленная ошибка приложения, а не CVE сторонней библиотеки.
 
@@ -65,6 +66,7 @@ CVE-сценарии демонстрируют известные дефект�
 | LAB-08 | [SQL injection](labs/LAB-08-sqli-playlist-search.md) |
 | LAB-09 | [Upload validation](labs/LAB-09-double-extension-upload.md) |
 | LAB-10 | [Open Redirect](labs/LAB-10-open-redirect.md) |
+| LAB-11 | [Admin surface reconnaissance и authorization bypass](labs/LAB-11-admin-surface-and-authorization-bypass.md) |
 
 В конце каждой LAB находится отдельный паспорт тест-кейса: ID, название, объект и версия, методика, точка входа, CWE/CVE, CVSS с обоснованием, активы, CIA, предусловия, привилегии, инструменты и версии, разведка, гипотеза, точные шаги, ожидаемый и фактический результаты, доказательства, статус, Whitebox-причина, границы вывода, риск, исправление, retest, регрессия и шаблон описания результата. Поля, требующие фактического запуска, оставляются для заполнения, а не выдумываются.
 
@@ -958,7 +960,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab
 ```
 
-В тестах для RCE используются только фиксированные маркеры. Для NLTK используется тестовый pickle, который вызывает только `printf`. Для Requests используются исключительно фиктивные credentials, а сетевой запрос не выполняется.
+Основные pytest jobs CI выполняются на PostgreSQL 17 и Redis 8; SQLite остаётся допустимым только для локальных быстрых тестов, если отдельно не заявлена PostgreSQL-совместимость. LAB-08 и SQLi regression suite обязаны проходить на PostgreSQL. В тестах для RCE используются только фиксированные маркеры. Для NLTK используется тестовый pickle, который вызывает только `printf`. Для Requests используются исключительно фиктивные credentials, а сетевой запрос не выполняется.
 
 ## 16. Границы и безопасность лаборатории
 
