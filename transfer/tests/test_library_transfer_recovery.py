@@ -98,6 +98,42 @@ class LibraryTransferRecoveryTests(TestCase):
         self.assertEqual(operation.result["provider_result"], "playlist-123")
 
 
+    def test_confirmed_publish_with_valid_soundcloud_and_yandex_results_is_requeued(self):
+        cases = (
+            (
+                LibraryPlaylist.Provider.SOUNDCLOUD,
+                {"id": "soundcloud-playlist-123", "permalink_url": "https://soundcloud.com/user/sets/mix"},
+            ),
+            (
+                LibraryPlaylist.Provider.YANDEX_MUSIC,
+                ["12345", "https://music.yandex.ru/users/user/playlists/12345"],
+            ),
+        )
+        transfers = []
+        operations = []
+        for provider, provider_result in cases:
+            with self.subTest(provider=provider):
+                transfer = self.create_transfer(target_provider=provider)
+                operation = self.create_operation(
+                    transfer,
+                    LibraryTransferOperation.Status.SUCCEEDED,
+                    result={"provider_result": provider_result, "stage": "provider_confirmed"},
+                )
+                transfers.append(transfer)
+                operations.append(operation)
+
+        result = recover_stale_library_transfers()
+
+        self.assertEqual(result["checked"], len(cases))
+        self.assertEqual(result["requeued"], len(cases))
+        self.assertEqual(result["blocked"], 0)
+        for transfer, operation, (_provider, provider_result) in zip(transfers, operations, cases):
+            transfer.refresh_from_db()
+            operation.refresh_from_db()
+            self.assertEqual(transfer.status, LibraryTransfer.Status.QUEUED)
+            self.assertEqual(operation.status, LibraryTransferOperation.Status.SUCCEEDED)
+            self.assertEqual(operation.result["provider_result"], provider_result)
+
     def test_confirmed_publish_with_invalid_provider_result_is_blocked(self):
         cases = (
             (LibraryPlaylist.Provider.SPOTIFY, None),
