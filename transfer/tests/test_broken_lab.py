@@ -354,3 +354,49 @@ class BrokenLabOpenRedirectTests(TestCase):
         response = self.client.post("/_lab/redirect/", {"next": "/library/"})
 
         self.assertEqual(response.status_code, 405)
+
+
+
+@override_settings(ROOT_URLCONF="config.vulnerable_urls")
+class BrokenLabAdminBypassTests(TestCase):
+    def test_authenticated_regular_user_can_read_admin_console_lab_endpoint(self):
+        User = get_user_model()
+        admin = User.objects.create_user(
+            username="lab-admin-account",
+            password="throwaway-weak-lab-password",
+            is_staff=True,
+            is_superuser=True,
+        )
+        regular = User.objects.create_user(
+            username="lab-regular-account",
+            password="test-password",
+            is_staff=False,
+            is_superuser=False,
+        )
+
+        self.client.force_login(regular)
+        response = self.client.get("/_lab/admin/")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertFalse(payload["is_staff"])
+        self.assertFalse(payload["is_superuser"])
+        self.assertIn(admin.username, payload["staff_accounts"])
+        self.assertEqual(payload["authenticated_user"], regular.username)
+
+    def test_protected_control_panel_rejects_regular_user(self):
+        regular = get_user_model().objects.create_user(
+            username="lab-control-regular",
+            password="test-password",
+        )
+        self.client.force_login(regular)
+
+        response = self.client.get("/control/")
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_lab_endpoint_requires_authentication(self):
+        response = self.client.get("/_lab/admin/")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response["Location"])
