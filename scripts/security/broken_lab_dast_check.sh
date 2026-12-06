@@ -96,7 +96,7 @@ printf 'PASS LAB-06 NLTK pickle marker (HTTP %s)\n' "$status" >> "$REPORT"
 
 # Requests CVE: the endpoint is an offline redirect-preparation probe; no network request is sent.
 status="$(curl --silent --show-error --output "$TMP_DIR/requests.json" --write-out '%{http_code}' \
-  --cookie "$READER_JAR" --data '' "$BASE_URL/_lab/cve/requests-redirect/")"
+  --cookie "$READER_JAR" --request POST "$BASE_URL/_lab/cve/requests-redirect/")"
 [[ "$status" == "200" ]]
 grep -q '"proxy_authorization_forwarded": true' "$TMP_DIR/requests.json"
 printf 'PASS LAB-07 offline Proxy-Authorization marker (HTTP %s)\n' "$status" >> "$REPORT"

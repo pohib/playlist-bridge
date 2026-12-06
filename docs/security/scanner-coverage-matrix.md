@@ -26,7 +26,7 @@
 | Trivy FS | репозиторий и manifests | известные CVE, misconfiguration/secrets по включённым scanners | runtime-only behavior и недоступные внешние сервисы |
 | Gitleaks | Git history | похожие на секреты строки | фиктивные токены не обязательно являются секретами; semantic secrets могут не распознаться |
 | OWASP ZAP full scan | защищённый Compose URL scope | HTTP misconfig, XSS, SQLi, redirects, SSRF rules при достижимом параметре и наблюдаемом sink | не знает скрытые маршруты, не создаёт корректные бизнес-объекты, не моделирует произвольные taint paths |
-| `broken-lab-dast` HTTP checks | vulnerable overlay на loopback, синтетические аккаунты, явные контрольные LAB-маршруты после seed | подтверждает маркерное поведение LAB-03…LAB-11 по реальному HTTP, включая безопасный RCE/pickle marker и offline Requests probe | это regression smoke suite, не ZAP spider/fuzzer и не полноценная Kali-разведка; LAB-01/02 и полный CVE network flow не входят |
+| `broken-lab-dast` HTTP checks | vulnerable overlay на loopback, синтетические аккаунты, явные контрольные LAB-маршруты после seed | подтверждает выбранные HTTP-сценарии LAB-03…LAB-10 и административный authorization-срез LAB-11 по реальному HTTP, включая безопасный RCE/pickle marker и offline Requests probe | это regression smoke suite, не ZAP spider/fuzzer и не полноценная Kali-разведка; LAB-01/02 и полный CVE network flow не входят |
 | OWASP ZAP API scan | OpenAPI | проверки описанных API endpoints | неописанные URL и HTML-only/admin/lab endpoints |
 
 ## 3. Почему SSRF не появился в отчётах
@@ -92,7 +92,7 @@
 - **Protected DAST:** обычный Compose deployment, ожидаемая безопасная конфигурация, blocking policy и аутентифицированные ZAP full/API scans.
 - **Broken LAB HTTP checks:** уже реализован отдельный `broken-lab-dast` job. Он запускает только loopback overlay, seed script создаёт два пользователя, staff-учётную запись и приватные плейлисты/треки; helper проверяет ожидаемые маркеры LAB-03…LAB-11 и публикует отдельный отчёт. Он намеренно подтверждает известные дефекты, поэтому его pass означает воспроизводимость учебных сценариев, а не безопасность vulnerable overlay.
 
-Оставшиеся ограничения: `broken-lab-dast` пока не является полноценным ZAP scan vulnerable overlay, не заменяет Kali reconnaissance, не проверяет LAB-01/02 и не доказывает сетевую эксплуатацию CVE-2023-32681 (Requests probe остаётся offline). Следующий этап покрытия — добавить route-seeded ZAP spider/active scan с отдельной auth context и baseline, не смешивая его отчёты с protected DAST. Не публиковать vulnerable стенд.
+Оставшиеся ограничения: `broken-lab-dast` пока не является полноценным ZAP scan vulnerable overlay, не заменяет Kali reconnaissance, не проверяет LAB-01/02 и weak-password/throttle части LAB-11, а также не доказывает сетевую эксплуатацию CVE-2023-32681 (Requests probe остаётся offline). Следующий этап покрытия — добавить route-seeded ZAP spider/active scan с отдельной auth context и baseline, не смешивая его отчёты с protected DAST. Не публиковать vulnerable стенд.
 
 ## 6. Формат вывода сканера
 
