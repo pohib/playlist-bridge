@@ -4,10 +4,10 @@ import uuid
 
 from django.contrib import messages
 from django.db import transaction
-from django.utils import timezone
 from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -24,11 +24,11 @@ from .models import (
     LibraryTransferEvent,
     LibraryTransferOperation,
 )
+from .services.common import TransferError
 from .services.library_transfer_events import (
     record_library_transfer_event,
     update_library_transfer_operation,
 )
-from .services.common import TransferError
 from .services.library_transfer_review import (
     select_transfer_candidate as apply_transfer_candidate,
 )
