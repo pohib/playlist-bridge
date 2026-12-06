@@ -96,6 +96,7 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
         stylesheet_paths = (
             "transfer/styles/main.css",
             "transfer/styles/main-dashboard.css",
+            "transfer/styles/main-site.css",
             "transfer/styles/main-library.css",
             "transfer/styles/main-library-collections.css",
             "transfer/styles/main-theme.css",
