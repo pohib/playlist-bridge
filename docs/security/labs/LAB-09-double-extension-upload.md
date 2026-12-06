@@ -67,3 +67,38 @@ console.log(response.status, await response.text());
 Сохранить multipart request, ответ, SHA-256 безопасного тестового файла, MIME и имя, доказательство хранения, результат контрольной загрузки, исходный код валидатора и playback view, diff исправления и ретест.
 
 > Blackbox-проверка показала, что файл [имя] с MIME [тип] был [принят/отклонён]. Whitebox-анализ установил [фактическую проверку]. Тест подтвердил [обход проверки загрузки], однако исполнение файла не проверялось и не заявляется. После исправления файл [результат], валидный аудиофайл [результат].
+
+
+## Полный паспорт тест-кейса для ВКР
+
+| Поле | Заполняемые сведения |
+|---|---|
+| ID / название | LAB-09 — Обход проверки типа загружаемого файла |
+| Объект / версия | Playlist Bridge, broken, commit [SHA], локальное storage |
+| Методика | Blackbox → Whitebox → remediation → retest |
+| Точка входа / метод | POST /_lab/upload/mime/; multipart audio_file |
+| CWE / CVE | CWE-434 / CVE отсутствует |
+| CVSS | [CVSS 3.1/4.0, vector, score и обоснование] |
+| Актив / CIA | Файловое хранилище и downstream consumers; фактическое влияние |
+| Предусловия / роль | [аутентификация, права загрузки, лимит размера, storage path] |
+| Инструменты и версии | [Burp/curl/DevTools/Python/Docker, версии] |
+| Разведка | [доступная форма, multipart field, разрешённые форматы, baseline] |
+| Гипотеза | [сервер доверяет имени/MIME и не проверяет фактическое содержимое] |
+| Шаги | [валидный тестовый аудиофайл; затем benign MZ marker с двойным расширением и audio/mpeg] |
+| Контрольный сценарий | [валидный MP3 принимается; .exe/неверная сигнатура отклоняется защищённой реализацией] |
+| Ожидаемый результат | [vulnerable endpoint принимает и сохраняет marker file] |
+| Фактический результат | [status, accepted, declared MIME, file signature, storage confirmation] |
+| Доказательства | [multipart request/response, benign artifact SHA-256, storage metadata] |
+| Статус | [upload validation bypass confirmed / not confirmed] |
+| Whitebox-причина | [какие проверки пропущены: suffix, MIME, magic bytes, format parser] |
+| Влияние CIA | [доказанный риск хранения/передачи неподходящего файла] |
+| Границы | [не заявлять PE execution, RCE, reverse shell или запуск плеером; playback streams bytes] |
+| Риск | [вероятность, downstream path, влияние, методика] |
+| Исправление | Allowlist расширений, signature/format validation, server-generated name, storage вне web root, size limit |
+| Retest | [тот же marker отклонён и не сохранён; валидный MP3 работает] |
+| Регрессия | [загрузка, хранение и воспроизведение поддерживаемых форматов] |
+| Итог | [фактический вывод строго в рамках upload acceptance] |
+
+**Формулировка для ВКР:** «В LAB-09 проверена серверная валидация загружаемых аудиофайлов. Файл [имя] с заявленным MIME [тип] и фактической сигнатурой [сигнатура] был [принят/отклонён]. Whitebox-анализ показал [первопричина]. Результат классифицирован как CWE-434. Проверка не подтверждает исполнение файла или RCE. После исправления [результат для marker file], валидный аудиофайл [результат]».
+
+**Приложения:** E-01 baseline upload; E-02 multipart request/response; E-03 SHA-256 benign marker; E-04 upload validator и playback view; E-05 diff и retest. Указать дату, SHA-256 и назначение каждого артефакта.
