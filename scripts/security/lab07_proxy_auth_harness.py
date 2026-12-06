@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import http.server
 import json
-from pathlib import Path
 import select
 import socket
 import socketserver
@@ -19,6 +18,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 import requests
 import urllib3
