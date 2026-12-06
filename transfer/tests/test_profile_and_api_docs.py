@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from django.conf import settings
@@ -357,6 +358,6 @@ class LandingAndAdminConsoleTests(TestCase):
             self.assertTrue(finders.find(stylesheet_path), stylesheet_path)
             self.assertRegex(
                 response.content.decode(),
-                rf"{stylesheet_path.replace('/', r'\\/')}[^\"]*\\?v=[0-9-]+",
+                rf"{re.escape(stylesheet_path)}\\?v=[0-9-]+",
             )
 
