@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Validate minimum completeness of the security LAB guides.
+"""Validate LAB guide completeness and methodology matrix coverage.
 
-This is a documentation quality gate, not a vulnerability scanner. It deliberately
-checks for explicit applicability decisions (including N/A) instead of requiring
-every LAB to have a CVE, ATT&CK technique, or dedicated WSTG test.
+This is a documentation quality gate, not a vulnerability scanner. It checks
+that each guide documents applicability decisions and that the matrix maps the
+full methodology outline to the current set of LAB guides.
 """
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-LAB_DIR = Path("docs/security/labs")
+ROOT = Path(__file__).resolve().parents[2]
+LAB_DIR = ROOT / "docs/security/labs"
+MATRIX = ROOT / "docs/security/METHODOLOGY-COVERAGE-MATRIX.md"
 EXPECTED_LABS = 11
+REQUIRED_MATRIX_SECTIONS = {
+    *(f"2.{number}" for number in range(1, 13)),
+    *(f"3.{number}" for number in range(1, 10)),
+}
 
-def main() -> int:
+
+def validate_guides(errors: list[str]) -> None:
     files = sorted(LAB_DIR.glob("LAB-*.md"))
-    errors: list[str] = []
     if len(files) != EXPECTED_LABS:
         errors.append(f"Expected {EXPECTED_LABS} LAB guides, found {len(files)}")
 
@@ -25,7 +31,8 @@ def main() -> int:
             "CWE classification": re.search(r"CWE-\d+", text, re.IGNORECASE),
             "CVE or explicit non-applicability": re.search(
                 r"CVE-\d{4}-\d+|CVE[^\n]{0,100}(?:не назнач|отсутств|не примен|not applicable|n/?a)",
-                text, re.IGNORECASE
+                text,
+                re.IGNORECASE,
             ),
             "CVSS assessment": re.search(r"CVSS", text, re.IGNORECASE),
             "preconditions": re.search(r"предуслов|precondition", text, re.IGNORECASE),
@@ -34,10 +41,16 @@ def main() -> int:
             "evidence": re.search(r"доказательств|evidence", text, re.IGNORECASE),
             "impact": re.search(r"влияние|impact|CIA", text, re.IGNORECASE),
             "remediation section": re.search(
-                r"^#{1,4} .*?(?:рекомендац.*устран|remediat)", text, re.IGNORECASE | re.MULTILINE
+                r"^#{1,4} .*?(?:рекомендац.*устран|remediat)",
+                text,
+                re.IGNORECASE | re.MULTILINE,
             ),
             "retest": re.search(r"ретест|повторн.*провер|retest", text, re.IGNORECASE),
-            "WSTG applicability": re.search(r"WSTG-|WSTG[^\n]{0,100}(?:не назнач|не примен|not applicable)", text, re.IGNORECASE),
+            "WSTG applicability": re.search(
+                r"WSTG-|WSTG[^\n]{0,100}(?:не назнач|не примен|not applicable)",
+                text,
+                re.IGNORECASE,
+            ),
             "test-case passport": re.search(r"паспорт тест-кейс|test case|тест-кейс", text, re.IGNORECASE),
         }
         missing = [name for name, result in checks.items() if not result]
@@ -47,18 +60,59 @@ def main() -> int:
         if checks["remediation section"]:
             match = re.search(
                 r"^#{1,4} .*?(?:рекомендац.*устран|remediat).*?$([\s\S]*?)(?=^#{1,4} |\Z)",
-                text, re.IGNORECASE | re.MULTILINE
+                text,
+                re.IGNORECASE | re.MULTILINE,
             )
             if not match or len(re.sub(r"[\s|*_>#-]", "", match.group(1))) < 100:
                 errors.append(f"{path.name}: remediation section is too short or empty")
 
+
+def validate_matrix(errors: list[str]) -> None:
+    if not MATRIX.is_file():
+        errors.append(f"Missing methodology coverage matrix: {MATRIX.relative_to(ROOT)}")
+        return
+
+    text = MATRIX.read_text(encoding="utf-8")
+    missing_sections = sorted(
+        section for section in REQUIRED_MATRIX_SECTIONS
+        if not re.search(rf"(?<!\d){re.escape(section)}(?!\d)", text)
+    )
+    if missing_sections:
+        errors.append("Coverage matrix missing methodology sections: " + ", ".join(missing_sections))
+
+    missing_labs = [
+        f"LAB-{number:02d}"
+        for number in range(1, EXPECTED_LABS + 1)
+        if f"LAB-{number:02d}" not in text
+    ]
+    if missing_labs:
+        errors.append("Coverage matrix missing LAB references: " + ", ".join(missing_labs))
+
+    for target in re.findall(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)", text):
+        if "://" in target or target.startswith(("mailto:", "#")):
+            continue
+        resolved = (MATRIX.parent / target).resolve()
+        if not resolved.exists():
+            errors.append(f"Coverage matrix contains broken local link: {target}")
+
+
+def main() -> int:
+    errors: list[str] = []
+    validate_guides(errors)
+    validate_matrix(errors)
+
     if errors:
-        print("LAB guide validation failed:")
+        print("Security documentation validation failed:")
         for error in errors:
             print(f"- {error}")
         return 1
-    print(f"LAB guide validation passed: {len(files)} guides contain remediation and retest sections.")
+
+    print(
+        f"Security documentation validation passed: {EXPECTED_LABS} LAB guides "
+        f"and methodology sections 2.1–2.12 / 3.1–3.9 are covered."
+    )
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
