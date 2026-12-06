@@ -2,7 +2,7 @@
 
 NEVER use this module in production or expose its server to a public network.
 """
-from .settings import *  # noqa: F403
+from .settings import *
 
 DEBUG = True
 SECRET_KEY = "playlist-bridge-broken-lab-insecure-secret-key"
