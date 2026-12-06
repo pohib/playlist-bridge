@@ -1,4 +1,4 @@
-"""Intentionally insecure settings for the isolated local thesis lab.
+"""Intentionally insecure settings for the isolated local security lab.
 
 NEVER use this module in production or expose its server to a public network.
 """
