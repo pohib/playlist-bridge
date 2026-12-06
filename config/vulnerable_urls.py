@@ -2,18 +2,19 @@
 
 from django.urls import path
 
-from .urls import urlpatterns as application_urlpatterns
 from transfer.vulnerable_views import (
     insecure_csrf_state_change,
     insecure_expression_evaluator,
-    insecure_nltk_model_import,
-    insecure_playlist_export,
     insecure_mime_upload,
-    insecure_playlist_search_sql,
-    secure_playlist_search_reference,
-    insecure_requests_redirect_probe,
+    insecure_nltk_model_import,
     insecure_open_redirect,
+    insecure_playlist_export,
+    insecure_playlist_search_sql,
+    insecure_requests_redirect_probe,
+    secure_playlist_search_reference,
 )
+
+from .urls import urlpatterns as application_urlpatterns
 
 urlpatterns = [
     path(
