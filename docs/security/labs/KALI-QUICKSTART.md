@@ -6,7 +6,7 @@
 
 - Цель — только собственный Playlist Bridge на ветке `broken`, запущенный через `compose.yaml` + `compose.vulnerable.yaml`.
 - Порт vulnerable overlay — TCP 8001; базовый защищённый Compose использует 8000.
-- По умолчанию порт 8001 привязан к `127.0.0.1`. Если Kali находится в отдельной VM, используйте только host-only интерфейс хоста. Не включай Bridged и не публикуйте порт в WAN/Интернет.
+- По умолчанию порт 8001 привязан к `127.0.0.1`. Если Kali находится в отдельной VM, используйте только host-only интерфейс хоста. Не включайте Bridged и не публикуйте порт в WAN/Интернет.
 - Не запускайте Quick Tunnel, Cloudflare Tunnel или другой публичный туннель.
 - В командах ниже `127.0.0.1` — адрес, который видит Kali. Для отдельной VM замените его на заранее проверенный host-only IPv4 хоста.
 
@@ -39,7 +39,7 @@ Bootstrap создаёт/обновляет только фиксированн�
 
 ```powershell
 $env:DAST_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(24))"
-Write-Host "Временный пароль (скопируй в Kali): $env:DAST_PASSWORD"
+Write-Host "Временный пароль (скопируйте в Kali): $env:DAST_PASSWORD"
 ```
 
 Затем выполните bootstrap:
