@@ -410,3 +410,9 @@ class BrokenLabAdminBypassTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn("/accounts/login/", response["Location"])
+
+    @override_settings(ROOT_URLCONF="config.urls")
+    def test_admin_lab_route_is_not_registered_in_protected_urlconf(self):
+        response = self.client.get("/_lab/admin/")
+
+        self.assertEqual(response.status_code, 404)
