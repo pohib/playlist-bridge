@@ -9,6 +9,8 @@
 | Объект | Изолированный Playlist Bridge, ветка `broken` |
 | Затрагиваемая поверхность | `/control/*`, `/accounts/login/`, `/_lab/admin/` |
 | CWE | CWE-862 — Missing Authorization; CWE-863 — Incorrect Authorization; CWE-521 — Weak Password Requirements (только если слабый пароль допускается политикой); CWE-307 — Improper Restriction of Excessive Authentication Attempts (проверяется отдельно, не считается подтверждённым заранее) |
+| OWASP WSTG | WSTG v4.2: WSTG-CONF-05 (admin interfaces), WSTG-ATHZ-02 (authorization schema), WSTG-ATHN-03 (lockout mechanism). |
+| MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVE | Не назначается: дефект приложения, не привязанный к конкретному CVE |
 | CVSS | Для обхода роли: предварительно 6.5, CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N — только если доступ раскрывает чувствительную административную информацию. Если endpoint раскрывает лишь ограниченную метаинформацию, пересчитать impact; не переносить score автоматически |
 | Приоритет | High для доступа к административным данным; для слабых credentials определяется реальным уровнем привилегий и ограничениями входа |

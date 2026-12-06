@@ -71,6 +71,8 @@
 | Методика | Blackbox → Whitebox → dependency fix → retest |
 | Точка входа / метод | POST /_lab/cve/requests-redirect/; offline probe |
 | CWE / CVE | CWE-200 / CVE-2023-32681 |
+| OWASP WSTG | Прямой отдельный WSTG test ID не назначен: это проверка поведения dependency при proxy redirect; описывать через CVE/GHSA и фактическую достижимость HTTP flow. |
+| MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVSS | Upstream CVSS 3.1: 6.1, `CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:N/A:N`; app-level оценка зависит от доказанной достижимости redirect path |
 | Актив / CIA | Proxy credentials и HTTP-запросы; фактическое влияние на конфиденциальность |
 | Предусловия / роль | [доступ к функции, конфигурация proxy, контролируемый redirect path] |

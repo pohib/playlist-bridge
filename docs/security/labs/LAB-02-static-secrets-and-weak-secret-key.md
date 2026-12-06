@@ -1,6 +1,6 @@
 # LAB-02 — Статические секреты и слабый SECRET_KEY
 
-**Класс:** небезопасное управление учётными данными / CWE-798  
+**Класс:** жёстко заданный криптографический ключ / CWE-321; CWE-798 применяется только к реально используемым hardcoded credentials  
 **Порядок:** Blackbox → Whitebox → remediation → retest
 
 ## 1. Цель и критерии
@@ -59,8 +59,9 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 ## 6. Оценка риска
 
-- **CWE-798:** Use of Hard-coded Credentials.
-- Слабый/предсказуемый SECRET_KEY дополнительно описывайте как риск компрометации механизмов подписи Django; не приписывайте CWE без анализа конкретного дефекта.
+- **CWE-321:** Use of Hard-coded Cryptographic Key — применимо к статически заданному Django SECRET_KEY.
+- **CWE-798:** Use of Hard-coded Credentials — только если обнаруженное значение является credential, реально используется приложением и его hardcoding подтверждён.
+- Неиспользуемые demo constants и фиктивные OAuth placeholders не считать самостоятельной эксплуатационной находкой.
 - Укажите экспозицию: публичный ответ, клиентский bundle, репозиторий, образ или только внутренняя конфигурация.
 - Укажите последствия только для реально используемых значений.
 
@@ -94,7 +95,9 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | Объект / версия | Playlist Bridge, broken, commit [SHA], конфигурация стенда [описание] |
 | Этапы | Blackbox-разведка → гипотеза → Whitebox → исправление → retest |
 | Точка входа / источник | [HTTP-ресурс, репозиторий, образ, конфигурация, контейнер] |
-| CWE / CVE | CWE-798 / CVE отсутствует |
+| CWE / CVE | CWE-321 для статического Django SECRET_KEY; CWE-798 — только для подтверждённых используемых credentials; CVE отсутствует |
+| OWASP WSTG | WSTG v4.2: WSTG-INFO-05 (публичные HTML/JS ресурсы), WSTG-CONF-04 (доступные backup/unreferenced files); hardcoded settings проверяются отдельно на Whitebox, без искусственного WSTG ID. |
+| MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVSS | [версия, vector, score и обоснование; либо «не оценивалось»] |
 | Тип секрета | [SECRET_KEY / интеграционный токен; значение не публиковать] |
 | Предусловия / привилегии | [какой доступ необходим для чтения и подтверждения effective settings] |

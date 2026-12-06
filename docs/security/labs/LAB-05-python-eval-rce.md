@@ -81,6 +81,8 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | Методика | Blackbox → Whitebox → remediation → retest |
 | Точка входа / метод | POST /_lab/rce/evaluate/; параметр expression |
 | CWE / CVE | CWE-95 / CVE отсутствует |
+| OWASP WSTG | WSTG v4.2: WSTG-INPV-11 — Code Injection. |
+| MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVSS | [CVSS 3.1/4.0, vector, score, обоснование] |
 | Актив / CIA | Процесс web-контейнера, его пользователь и доступные ему ресурсы |
 | Предусловия / роль | [аутентификация, роль, доступность endpoint] |

@@ -82,6 +82,8 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | Методика | Blackbox-разведка → проверка гипотезы → Whitebox → исправление → retest |
 | Точка входа | POST /_lab/csrf/change-state/; параметр value |
 | CWE / CVE | CWE-352 / CVE отсутствует |
+| OWASP WSTG | WSTG v4.2: WSTG-SESS-05 — Cross-Site Request Forgery. |
+| MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVSS | Не оценивалось для демонстрационного session marker: фактический бизнес-ущерб зависит от конкретного state-changing действия; для реального endpoint рассчитать CVSS 3.1/4.0 отдельно |
 | Актив / CIA | [сессионное состояние; фактическое влияние на целостность] |
 | Предусловия / роль | [аутентификация, наличие сессии, browser/cookie attributes, привилегии] |

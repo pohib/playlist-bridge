@@ -74,6 +74,8 @@
 | Методика | Blackbox → Whitebox → remediation → retest |
 | Точка входа / метод | POST /_lab/upload/mime/; multipart audio_file |
 | CWE / CVE | CWE-434 / CVE отсутствует |
+| OWASP WSTG | WSTG v4.2: WSTG-BUSL-08 — Test Upload of Unexpected File Types. |
+| MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVSS | [CVSS 3.1/4.0, vector, score и обоснование] |
 | Актив / CIA | Файловое хранилище и downstream consumers; фактическое влияние |
 | Предусловия / роль | [аутентификация, права загрузки, лимит размера, storage path] |

@@ -132,6 +132,8 @@
 | Методика | Blackbox → Whitebox → remediation → retest |
 | Точка входа / метод | GET /_lab/sqli/playlists/; параметр title; контрольный ORM endpoint |
 | CWE / CVE | CWE-89 / CVE отсутствует |
+| OWASP WSTG | WSTG v4.2: WSTG-INPV-05 — SQL Injection. |
+| MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVSS | [CVSS 3.1/4.0, vector, score и обоснование] |
 | Актив / CIA | Таблица LibraryPlaylist, профили и приватные плейлисты |
 | Предусловия / роль | Два тестовых пользователя; attacker авторизован; синтетические записи |
