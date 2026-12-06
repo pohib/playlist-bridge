@@ -4,6 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
 from django.http import HttpResponseRedirect, JsonResponse
@@ -270,4 +271,25 @@ def secure_playlist_search_reference(request):
             {**row, "id": str(row["id"])}
             for row in rows
         ],
+    })
+
+
+
+@login_required
+@never_cache
+@require_GET
+def insecure_admin_console(request):
+    """Expose a minimal control-panel data set without enforcing staff privileges."""
+    User = get_user_model()
+    return JsonResponse({
+        "panel": "Playlist Bridge control",
+        "authenticated_user": request.user.get_username(),
+        "is_staff": request.user.is_staff,
+        "is_superuser": request.user.is_superuser,
+        "staff_accounts": list(
+            User.objects.filter(is_staff=True)
+            .order_by("username")
+            .values_list("username", flat=True)[:20]
+        ),
+        "total_accounts": User.objects.count(),
     })
