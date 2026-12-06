@@ -690,3 +690,64 @@
 @media (prefers-reduced-motion: reduce) {
   #transfer-history .review-history-row { transition: none; }
 }
+
+
+/* Transfer surfaces: keep history and matching rows integrated, not boxed. */
+#transfer-history .review-history-row {
+  border-inline: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: none;
+}
+#transfer-history .review-history-row:hover {
+  padding-inline: 4px;
+  border-color: rgba(138,240,169,.24);
+  background: linear-gradient(90deg, rgba(30,215,96,.045), transparent 86%);
+  box-shadow: none;
+}
+#transfer-history .review-history-row:focus-visible {
+  border-radius: 10px;
+}
+#transfer-history .review-history-row > span:nth-child(2) {
+  min-width: 0;
+}
+#transfer-history .review-history-row small {
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.transfer-review-list-panel .candidate-row {
+  border: 0;
+  border-top: 1px solid rgba(174,194,226,.075);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.transfer-review-list-panel .candidate-row:hover {
+  border-color: rgba(174,194,226,.14);
+  background: linear-gradient(90deg, rgba(75,125,184,.07), transparent 82%);
+  box-shadow: none;
+  transform: none;
+}
+.transfer-review-list-panel .review-track small,
+.transfer-review-list-panel .candidate-row small,
+.transfer-review-list-panel .transfer-item-action > p,
+.transfer-review-list-panel .transfer-item-waiting,
+.transfer-review-list-panel .transfer-item-result {
+  overflow-wrap: anywhere;
+}
+.transfer-review-list-panel .review-state {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  #transfer-history .review-history-row:hover {
+    padding-inline: 0;
+  }
+}

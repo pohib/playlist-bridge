@@ -112,6 +112,18 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
         with open(settings.BASE_DIR / "transfer/templates/transfer/partials/global_player.html", encoding="utf-8") as player_template:
             cls.player_template = player_template.read()
 
+    def test_transfer_history_rows_use_integrated_glass_list_not_individual_cards(self):
+        self.assertIn("#transfer-history .review-history-row", self.stylesheet)
+        self.assertIn("background: transparent;", self.stylesheet)
+        self.assertIn("box-shadow: none;", self.stylesheet)
+        self.assertIn("backdrop-filter: none;", self.stylesheet)
+        self.assertIn("overflow-wrap: anywhere;", self.stylesheet)
+
+    def test_transfer_candidate_rows_do_not_inherit_boxed_card_surface(self):
+        self.assertIn(".transfer-review-list-panel .candidate-row", self.stylesheet)
+        self.assertIn("border-radius: 0;", self.stylesheet)
+        self.assertIn("white-space: normal;", self.stylesheet)
+
     def test_collapsed_player_keeps_track_title_space_and_ellipsis(self):
         self.assertIn(".global-player.is-collapsed .global-player-meta{display:grid;flex:1 1 150px;min-width:72px;overflow:hidden}", self.stylesheet)
         self.assertIn(".global-player.is-collapsed .global-player-meta strong", self.stylesheet)
