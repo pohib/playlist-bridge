@@ -99,6 +99,7 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
             "transfer/styles/main-site.css",
             "transfer/styles/main-library.css",
             "transfer/styles/main-library-controls.css",
+            "transfer/styles/main-library-tracks.css",
             "transfer/styles/main-library-collections.css",
             "transfer/styles/main-theme-ambient.css",
             "transfer/styles/main-theme.css",
