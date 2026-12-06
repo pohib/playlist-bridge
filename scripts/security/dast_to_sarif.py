@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Convert OWASP ZAP JSON and confirmed vulnerable-LAB checks to SARIF 2.1.0.
+"""Convert OWASP ZAP JSON and verified live-HTTP LAB evidence to SARIF 2.1.0.
 
-The LAB adapter reports only checks that actually passed in the DAST transcript.
-It does not invent an HTTP finding for LAB-02 (static configuration/secrets).
+The LAB adapter requires structured request/response evidence and independently
+checks route, role, status, response proof, and complete scenario coverage. It
+does not infer findings from transcript markers or source-code names.
 """
 from __future__ import annotations
 
