@@ -10,7 +10,12 @@
 
 /* Library cards and track table */
 [hidden]{display:none!important}
-.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.library-toolbar{flex-wrap:wrap;gap:12px}
+.library-toolbar>div{margin-right:auto}
+.library-toolbar #library-search{width:min(280px,100%);height:42px;min-height:42px;border-radius:12px;background:rgba(5,10,19,.56);font-size:11px}
+body.queue-drawer-open{overflow:hidden}
+@media(max-width:980px){.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 @media(max-width:760px){
   .merge-playlists-form{grid-template-columns:1fr}
   .merge-playlists-form small{grid-column:auto}
