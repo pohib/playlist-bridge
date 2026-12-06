@@ -1,0 +1,84 @@
+"""Seed synthetic fixtures for the intentionally vulnerable LAB DAST job."""
+import hashlib
+import hmac
+import os
+import uuid
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings_vulnerable")
+
+import django
+
+django.setup()
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
+
+password = os.environ["DAST_PASSWORD"]
+User = get_user_model()
+
+users = {}
+for username, is_staff in (
+    ("lab_dast_owner", False),
+    ("lab_dast_reader", False),
+    ("lab_dast_staff", True),
+):
+    user, _ = User.objects.get_or_create(username=username)
+    user.is_active = True
+    user.is_staff = is_staff
+    user.is_superuser = False
+    user.set_password(password)
+    user.save(update_fields=["is_active", "is_staff", "is_superuser", "password"])
+    users[username] = user
+
+profiles = {}
+for index, username in enumerate(("lab_dast_owner", "lab_dast_reader"), start=1):
+    user = users[username]
+    subject = f"broken-lab-dast:{user.pk}"
+    fingerprint = hmac.new(
+        settings.SECRET_KEY.encode(),
+        subject.encode(),
+        hashlib.sha256,
+    ).hexdigest()
+    profile, _ = LibraryProfile.objects.get_or_create(
+        user=user,
+        defaults={"session_fingerprint": fingerprint},
+    )
+    profiles[username] = profile
+
+fixtures = (
+    (
+        uuid.UUID("30000000-0000-4000-8000-000000000001"),
+        uuid.UUID("31000000-0000-4000-8000-000000000001"),
+        "lab_dast_owner",
+        "LAB DAST owner private playlist",
+        "LAB DAST owner private track",
+    ),
+    (
+        uuid.UUID("40000000-0000-4000-8000-000000000002"),
+        uuid.UUID("41000000-0000-4000-8000-000000000002"),
+        "lab_dast_reader",
+        "LAB DAST reader private playlist",
+        "LAB DAST reader private track",
+    ),
+)
+
+for playlist_id, track_id, username, playlist_title, track_title in fixtures:
+    playlist, _ = LibraryPlaylist.objects.update_or_create(
+        pk=playlist_id,
+        defaults={
+            "profile": profiles[username],
+            "title": playlist_title,
+            "provider": LibraryPlaylist.Provider.MANUAL,
+        },
+    )
+    LibraryTrack.objects.update_or_create(
+        pk=track_id,
+        defaults={
+            "playlist": playlist,
+            "title": track_title,
+            "artist": "Synthetic LAB DAST Artist",
+        },
+    )
+
+print("Broken LAB DAST fixtures created")
