@@ -1,0 +1,150 @@
+/* Yandex Music connection card and device authorization flow. */
+.connection-card-yandex {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  gap: 0;
+  border-color: rgba(111, 190, 255, .22);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(104, 132, 255, .14), transparent 48%),
+    radial-gradient(ellipse at 0% 100%, rgba(76, 207, 165, .08), transparent 42%),
+    linear-gradient(145deg, rgba(24, 34, 55, .96), rgba(11, 17, 30, .96));
+  box-shadow: 0 20px 60px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.035);
+}
+.connection-card-yandex:before {
+  position: absolute;
+  z-index: -1;
+  top: -75px;
+  right: -65px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(105,151,255,.13), transparent 70%);
+  content: "";
+  pointer-events: none;
+}
+.connection-card-yandex h2 { margin-top: 20px; }
+.connection-card-yandex > p { min-height: 0; margin: 0 0 20px; }
+.connection-card-yandex > .muted-copy { display: block; margin-top: 15px; }
+.connection-card-yandex .connection-actions {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  margin-top: auto;
+}
+.connection-card-yandex .connection-actions form { width: 100%; margin: 0; }
+.connection-card-yandex .connection-actions .primary-button,
+.connection-card-yandex .connection-actions .danger-button { width: 100%; justify-content: center; margin: 0; }
+.connection-token-form {
+  display: grid;
+  width: 100%;
+  gap: 15px;
+  margin: 2px 0 0;
+  padding: 17px;
+  border: 1px solid rgba(151,183,226,.14);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(8,15,28,.58), rgba(16,25,42,.58));
+  box-shadow: inset 0 1px rgba(255,255,255,.025);
+}
+.yandex-auth-step { display: flex; align-items: flex-start; gap: 12px; }
+.yandex-step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(117,190,255,.28);
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(93,157,255,.18), rgba(84,206,176,.1));
+  color: #a9d8ff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .04em;
+}
+.yandex-step-copy { display: grid; min-width: 0; gap: 5px; padding-top: 1px; }
+.yandex-step-copy strong { color: #edf4ff; font-size: 12px; font-weight: 850; }
+.yandex-step-copy span { color: #91a1b9; font-size: 10px; line-height: 1.65; }
+.connection-card-yandex .yandex-login-link,
+.connection-card-yandex .yandex-poll-form .primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  text-align: center;
+}
+.yandex-code-step { margin-top: 3px; }
+.device-code-panel {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 18px 14px 16px;
+  border: 1px solid rgba(112,222,180,.28);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(87,218,168,.14), transparent 72%),
+    linear-gradient(145deg, rgba(11,35,34,.88), rgba(10,24,33,.94));
+  box-shadow: 0 0 0 3px rgba(92,214,171,.045), inset 0 1px rgba(255,255,255,.045), 0 12px 30px rgba(0,0,0,.16);
+}
+.device-code-label { color: #80dcb9; font-size: 9px; font-weight: 900; letter-spacing: .2em; }
+.connection-card-yandex .device-user-code {
+  display: block;
+  max-width: 100%;
+  padding: 4px 8px;
+  color: #c5ffe4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(27px, 3.2vw, 36px);
+  font-weight: 900;
+  letter-spacing: .19em;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 0 22px rgba(100,245,184,.3);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.device-code-hint { color: #8ca99f; font-size: 9px; line-height: 1.5; text-align: center; }
+.yandex-poll-form { width: 100%; margin: 0; }
+.yandex-cancel-form { display: flex; justify-content: center; width: 100%; margin: -2px 0 0; }
+.connection-card-yandex .yandex-cancel-form .subtle-link {
+  padding: 5px 10px;
+  color: #8d9bb0;
+  font-size: 10px;
+}
+.connection-card-yandex .yandex-cancel-form .subtle-link:hover { color: #ff9ca8; }
+@media(max-width:560px) {
+  .connection-card-yandex { padding: 17px; }
+  .connection-token-form { gap: 13px; padding: 14px; }
+  .connection-card-yandex .device-user-code { font-size: clamp(25px, 8vw, 32px); letter-spacing: .14em; }
+}
+
+
+.connection-card-yandex .connection-actions-yandex{display:flex;flex-direction:column;align-items:stretch;gap:14px;margin:18px 0 12px}.connection-card-yandex .connection-actions-yandex form{padding:0;margin:0}.connection-card-yandex .connection-actions-yandex form+form{margin-top:2px}
+.library-transfer-hero{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:0 0 24px;padding:26px 30px;border:1px solid rgba(112,225,157,.22);border-radius:22px;background:radial-gradient(ellipse at 0 0,rgba(74,203,145,.14),transparent 55%),linear-gradient(125deg,rgba(18,39,43,.96),rgba(17,26,43,.96));box-shadow:0 18px 50px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.04)}.library-transfer-copy{min-width:0}.library-transfer-copy h2{margin:7px 0 8px;color:#edf8f2;font-size:clamp(20px,2.4vw,27px);letter-spacing:-.035em}.library-transfer-copy p{max-width:680px;margin:0;color:#9eb4b4;font-size:12px;line-height:1.7}.library-transfer-cta{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:46px;padding:0 19px;white-space:nowrap}@media(max-width:680px){.library-transfer-hero{align-items:flex-start;flex-direction:column;padding:22px}.library-transfer-cta{width:100%}}
+
+.library-card-transfer{position:absolute;z-index:3;left:15px;bottom:13px;display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid rgba(112,225,157,.22);border-radius:9px;background:rgba(7,18,24,.82);color:#a9eac5;font-size:10px;font-weight:800;text-decoration:none;backdrop-filter:blur(12px);transition:background .18s ease,border-color .18s ease,transform .18s ease}.library-card-transfer:hover{border-color:rgba(112,225,157,.52);background:rgba(21,55,47,.94);transform:translateY(-1px)}.library-card-shell{position:relative}.library-card-shell .library-card-play{bottom:12px}
+
+
+/* Yandex Music account playlist picker. */
+.yandex-selection-link{display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
+.yandex-selection-panel{display:grid;gap:18px}
+.yandex-selection-form{display:grid;gap:16px}
+.yandex-selection-toolbar,.yandex-selection-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.yandex-playlist-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.yandex-playlist-option{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;border:1px solid rgba(170,190,220,.13);border-radius:14px;background:rgba(7,12,22,.48);cursor:pointer;transition:border-color .18s ease,background .18s ease,transform .18s ease}
+.yandex-playlist-option:hover{border-color:rgba(138,240,169,.35);background:rgba(15,27,38,.72);transform:translateY(-1px)}
+.yandex-playlist-option input{position:absolute;width:1px;height:1px;opacity:0}
+.yandex-playlist-check{display:grid;place-items:center;flex:0 0 20px;width:20px;height:20px;border:1px solid rgba(180,198,220,.38);border-radius:6px;background:rgba(0,0,0,.2)}
+.yandex-playlist-option input:checked+.yandex-playlist-check{border-color:#8af0a9;background:#8af0a9}
+.yandex-playlist-option input:checked+.yandex-playlist-check:after{content:"";width:9px;height:5px;border-left:2px solid #07120d;border-bottom:2px solid #07120d;transform:rotate(-45deg) translateY(-1px)}
+.yandex-playlist-option input:focus-visible+.yandex-playlist-check{outline:2px solid #8af0a9;outline-offset:3px}
+.yandex-playlist-copy{display:grid;gap:4px;min-width:0;flex:1}
+.yandex-playlist-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.yandex-playlist-copy small{color:var(--muted,#929bad);font-size:10px}
+.yandex-imported-label{flex:0 0 auto;color:#8af0a9;font-size:9px;font-weight:750}
+.yandex-playlist-option.is-imported{opacity:.55;cursor:not-allowed}
+.yandex-selection-footer{padding-top:14px;border-top:1px solid rgba(170,190,220,.1)}
+@media(max-width:720px){.yandex-playlist-options{grid-template-columns:1fr}.yandex-selection-footer{align-items:stretch;flex-direction:column}.yandex-selection-footer .primary-button{width:100%}}
+
+
