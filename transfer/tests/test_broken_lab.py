@@ -323,3 +323,18 @@ class BrokenLabMimeUploadTests(TestCase):
             {"audio_file": upload},
         )
         self.assertEqual(response.status_code, 415)
+
+
+@override_settings(ROOT_URLCONF="config.vulnerable_urls")
+class BrokenLabOpenRedirectTests(TestCase):
+    def test_user_controlled_next_parameter_becomes_redirect_location(self):
+        target = "https://redirect-target.invalid/lab-proof"
+        response = self.client.get("/_lab/redirect/", {"next": target})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], target)
+
+    def test_missing_target_is_rejected(self):
+        response = self.client.get("/_lab/redirect/")
+
+        self.assertEqual(response.status_code, 400)
