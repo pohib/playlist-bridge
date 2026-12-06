@@ -62,7 +62,7 @@
 Подготовить каталог доказательств и переменные. Если Kali запущена в отдельной VM, BASE должен указывать на host-only IP хоста, опубликованный Docker Compose; не использовать WAN/публичный адрес.
 
     mkdir -p evidence/lab11
-    export BASE="http://127.0.0.1:8000"
+    export BASE="http://127.0.0.1:8001"
     date -u +"%Y-%m-%dT%H:%M:%SZ" | tee evidence/lab11/00-start-utc.txt
     ip route get 127.0.0.1 | tee evidence/lab11/01-route.txt
     curl -sS -D evidence/lab11/02-root.headers -o evidence/lab11/02-root.html "$BASE/"
