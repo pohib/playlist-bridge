@@ -191,6 +191,7 @@ jobs:
         run: |
           cp .env.example .env
           docker compose --env-file .env.example -f compose.yaml -f compose.dev.yaml config --quiet
+          docker compose --env-file .env.example -f compose.yaml -f compose.vulnerable.yaml config --quiet
       - name: Validate Nginx reverse-proxy configuration
         run: |
           grep -Fq 'resolver 127.0.0.11 valid=10s ipv6=off;' nginx/default.conf
