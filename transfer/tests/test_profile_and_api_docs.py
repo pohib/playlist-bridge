@@ -358,6 +358,6 @@ class LandingAndAdminConsoleTests(TestCase):
             self.assertTrue(finders.find(stylesheet_path), stylesheet_path)
             self.assertRegex(
                 response.content.decode(),
-                rf"{re.escape(stylesheet_path)}\\?v=[0-9-]+",
+                rf"{re.escape(stylesheet_path)}\?v=[0-9-]+",
             )
 
