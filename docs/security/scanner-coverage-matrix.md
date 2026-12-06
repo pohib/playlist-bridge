@@ -8,7 +8,7 @@
 
 - **SAST/SCA job** проверяет исходный код ветки, включая лабораторные handlers, зависимости и Git history.
 - **Protected DAST job** поднимает обычный `compose.yaml` и запускает аутентифицированные OWASP ZAP full/API scans на защищённой конфигурации.
-- **`broken-lab-dast` job** запускается только для `broken`, поднимает `compose.vulnerable.yaml` на loopback `127.0.0.1:8001`, создаёт синтетические аккаунты/объекты и выполняет HTTP-проверки маркерного поведения LAB-03…LAB-11. Отчёт сохраняется отдельным artifact.
+- **`broken-lab-dast` job** запускается только для `broken`, поднимает `compose.vulnerable.yaml` на loopback `127.0.0.1:8001`, создаёт синтетические аккаунты/объекты и выполняет отдельные HTTP-эксплуатационные проверки: межпользовательское чтение, SQLi с подтверждением чужих записей, state change без CSRF, безопасный command marker, NLTK pickle marker, upload signature mismatch, внешний Location и обход admin authorization. Для каждой находки сохраняются запрос, роль, HTTP status и фрагмент фактического ответа в JSON artifact. SARIF converter повторно проверяет статусы и proof fragments; PASS-строки и имена классов/функций не являются источником результатов.
 - **LAB regression tests** дополнительно проверяют handlers тест-клиентом; они не заменяют ручную разведку и эксплуатационные проверки из Kali Linux.
 - **OpenAPI DAST** сканирует `/api/v1/openapi.json`; лабораторные маршруты не являются частью штатной OpenAPI схемы.
 
@@ -26,7 +26,7 @@
 | Trivy FS | репозиторий и manifests | известные CVE, misconfiguration/secrets по включённым scanners | runtime-only behavior и недоступные внешние сервисы |
 | Gitleaks | Git history | похожие на секреты строки | фиктивные токены не обязательно являются секретами; semantic secrets могут не распознаться |
 | OWASP ZAP full scan | защищённый Compose URL scope | HTTP misconfig, XSS, SQLi, redirects, SSRF rules при достижимом параметре и наблюдаемом sink | не знает скрытые маршруты, не создаёт корректные бизнес-объекты, не моделирует произвольные taint paths |
-| `broken-lab-dast` HTTP checks | vulnerable overlay на loopback, синтетические аккаунты, явные контрольные LAB-маршруты после seed | подтверждает выбранные HTTP-сценарии LAB-03…LAB-10 и административный authorization-срез LAB-11 по реальному HTTP, включая безопасный RCE/pickle marker и offline Requests probe | это regression smoke suite, не ZAP spider/fuzzer и не полноценная Kali-разведка; LAB-01/02 и полный CVE network flow не входят |
+| `broken-lab-dast` HTTP checks | vulnerable overlay на loopback, синтетические аккаунты, контрольные HTTP-маршруты после seed | проверяет реальные HTTP-ответы и подтверждает только сценарии с совпадающими proof-фрагментами: LAB-01, 03–06, 08–11. LAB-07 offline Requests component probe сохраняется как диагностический результат, но не публикуется как live web DAST finding | это targeted exploit-validation suite, а не универсальный spider/fuzzer; LAB-02 требует отдельного secret/config scan, LAB-07 — отдельного component-level подтверждения; полноценная разведка Kali остаётся отдельным этапом |
 | OWASP ZAP API scan | OpenAPI | проверки описанных API endpoints | неописанные URL и HTML-only/admin/lab endpoints |
 
 ## 3. Почему SSRF не появился в отчётах
