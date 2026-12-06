@@ -11,31 +11,27 @@
 
 Локальный vulnerable Compose overlay, тестовая учётная запись, отдельное хранилище стенда. Проверить отсутствие tunnel/public ingress. Зафиксировать лимит размера, ветку и commit SHA.
 
-## 3. Blackbox — разведка
+## 3. Blackbox — разведка upload workflow из Kali
 
-1. Изучить интерфейс загрузки аудио и определить, какие форматы заявлены.
-2. Через DevTools Network зафиксировать endpoint, multipart field name, метод, размер, расширение и MIME обычного аудиофайла.
-3. Отправить штатный небольшой тестовый MP3 и записать baseline.
-4. Подготовить файл `proof.exe.mp3` с фиктивным содержимым, начинающимся с `MZ`; не использовать реальный executable.
-5. Отправить файл с MIME `audio/mpeg` через multipart:
+### 3.1 Обнаружение формы и запроса
 
-```javascript
-const form = new FormData();
-form.append("file", new File(
-  [new Uint8Array([0x4d, 0x5a, 0x4c, 0x41, 0x42])],
-  "proof.exe.mp3",
-  {type: "audio/mpeg"}
-));
-const response = await fetch("/_lab/upload/mime/", {
-  method: "POST",
-  body: form
-});
-console.log(response.status, await response.text());
-```
+    export BASE=http://127.0.0.1:8000
+    mkdir -p evidence/lab09
+    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab09/nmap.txt
+    whatweb -a 1 "$BASE/" | tee evidence/lab09/whatweb.txt
 
-6. Положительное доказательство этой LAB — сервер принял файл, сохранил его и сообщил, что сигнатура начинается с MZ, при этом `execution_performed` остаётся false.
-7. Отправить контрольный файл с именем `proof.exe` и MIME `application/x-msdownload`; зафиксировать, отклоняется ли он.
-8. Если endpoint возвращает путь хранения, не открывать файл по публичному URL и не запускать его.
+Открыть интерфейс в браузере Kali через Burp Proxy. Найти функцию добавления аудио обычным пользовательским путём, перехватить штатную загрузку и зафиксировать endpoint, method, multipart field name, Content-Type, filename, размер, response status и storage metadata. Не подставлять заранее путь из этого документа.
+
+### 3.2 Baseline и гипотеза
+
+1. Загрузить небольшой безвредный тестовый MP3 и сохранить baseline.
+2. Через Burp Repeater повторить запрос с копией файла и изменить только filename/MIME, сохраняя остальные поля и сессию.
+3. Для лабораторного теста подготовить marker bytes, начинающиеся с MZ, но не являющиеся исполняемым файлом; filename — двойное расширение, MIME — audio/mpeg.
+4. Не загружать настоящий PE/EXE, не пытаться открыть/запустить загруженное содержимое и не проверять публичную выдачу файла.
+
+### 3.3 Подтверждение
+
+Положительное доказательство — сервер принимает и сохраняет безвредный marker-файл, полагаясь на заявленные filename/MIME, а ответ показывает фактический MZ header; поле execution_performed должно оставаться false. Контрольный запрос с запрещённым расширением/MIME должен быть отклонён. Сохранить request/response, SHA-256 файла и synthetic storage identifier.
 
 ## 4. Blackbox-гипотеза
 
