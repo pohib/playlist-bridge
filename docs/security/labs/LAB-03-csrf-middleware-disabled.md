@@ -17,7 +17,7 @@
 
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab03
-    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab03/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab03/recon
     curl -sS -D evidence/lab03/root.headers -o evidence/lab03/root.html "$BASE/"
 
 Открыть приложение в браузере Kali через Burp Proxy. Пройти регистрацию/вход и все доступные пользовательские операции. В HTTP history найти реальные POST/PUT/PATCH/DELETE/fetch запросы, которые меняют состояние; не начинать с заранее известного lab URL.
