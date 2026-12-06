@@ -198,7 +198,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
 
     component_probes = payload.get("component_probes", [])
     if not isinstance(component_probes, list):
-        raise ValueError("LAB DAST component_probes must be a list")
+        raise TypeError("LAB DAST component_probes must be a list")
     seen_component_probes: set[str] = set()
     for probe in component_probes:
         if not isinstance(probe, dict) or str(probe.get("lab_id", "")).zfill(2) != "07":
