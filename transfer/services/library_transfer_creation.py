@@ -54,7 +54,12 @@ def _matching_snapshot(tracks, matched, unmatched):
 
 def _restore_matching_snapshot(*, operation, tracks):
     """Restore decisions from the confirmed operation, never from a fresh search."""
-    snapshot = operation.result.get("matching_snapshot")
+    operation_result = operation.result
+    snapshot = (
+        operation_result.get("matching_snapshot")
+        if isinstance(operation_result, dict)
+        else None
+    )
     if not isinstance(snapshot, dict) or set(snapshot) != {str(track.pk) for track in tracks}:
         raise TransferError(
             "В журнале подтверждённой публикации нет полного снимка сопоставлений. "
@@ -68,18 +73,45 @@ def _restore_matching_snapshot(*, operation, tracks):
         if not isinstance(decision, dict):
             raise TransferError("Снимок сопоставлений повреждён; восстановление остановлено.")
         result = decision.get("matched")
-        if result:
+        candidates = decision.get("candidates")
+        if candidates is None:
+            candidates = []
+        if not isinstance(candidates, list) or any(
+            not isinstance(candidate, dict) for candidate in candidates
+        ):
+            raise TransferError("Список кандидатов в снимке повреждён; восстановление остановлено.")
+        if result is not None:
+            if not isinstance(result, dict):
+                raise TransferError("Результат сопоставления в снимке повреждён; восстановление остановлено.")
+            if candidates:
+                raise TransferError("Снимок содержит одновременно совпадение и кандидатов; восстановление остановлено.")
             if provider == LibraryPlaylist.Provider.SPOTIFY:
                 external_id = result.get("uri")
-            else:
+                valid_id = (
+                    isinstance(result.get("id"), str)
+                    and re.fullmatch(r"[A-Za-z0-9]{22}", result["id"])
+                    and external_id == f"spotify:track:{result['id']}"
+                )
+            elif provider == LibraryPlaylist.Provider.SOUNDCLOUD:
                 external_id = result.get("id")
-            if not isinstance(external_id, str) or not external_id:
+                valid_id = isinstance(external_id, str) and re.fullmatch(r"[0-9]+", external_id)
+            elif provider == LibraryPlaylist.Provider.YANDEX_MUSIC:
+                external_id = result.get("id")
+                valid_id = (
+                    isinstance(external_id, str)
+                    and external_id.isdigit()
+                    and isinstance(result.get("album_id"), str)
+                    and result["album_id"].isdigit()
+                )
+            else:
+                valid_id = False
+            if not valid_id:
                 raise TransferError("Снимок содержит некорректный ID трека; восстановление остановлено.")
             restored_ids.append(external_id)
             matched[track.pk] = result
         else:
-            unmatched.append((track, decision.get("candidates") or []))
-    intended_ids = operation.result.get("intended_track_ids")
+            unmatched.append((track, candidates))
+    intended_ids = operation_result.get("intended_track_ids")
     if not isinstance(intended_ids, list) or intended_ids != restored_ids:
         raise TransferError(
             "Снимок сопоставлений не соответствует опубликованному набору треков. "
