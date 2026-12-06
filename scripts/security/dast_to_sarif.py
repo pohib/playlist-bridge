@@ -138,7 +138,7 @@ def _result(rule_id: str, title: str, description: str, severity: str, artifact_
         "message": {"text": message},
         "locations": [{
             "physicalLocation": {
-                "artifactLocation": {"uri": artifact_uri},
+                "artifactLocation": {"uri": artifact_uri, "uriBaseId": "%SRCROOT%"},
                 "region": {"startLine": start_line},
             }
         }],
@@ -178,14 +178,10 @@ def _zap_risk(alert: dict[str, Any]) -> str:
             return "info" if name == "informational" else name
     return "medium"
 
-def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, str]]]:
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"Warning: could not read ZAP JSON report {path}: {exc}")
-        return [], {}
+def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
     results: list[dict[str, Any]] = []
-    rules: dict[str, dict[str, str]] = {}
+    rules: dict[str, dict[str, Any]] = {}
     for site in payload.get("site", []):
         for alert in site.get("alerts", []):
             plugin_id = str(alert.get("pluginid") or alert.get("alertRef") or "unknown")
@@ -221,8 +217,8 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
     return results, rules
 
 def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, str]]]:
-    if not path.exists():
-        return [], {}
+    if not path.is_file():
+        raise FileNotFoundError(f"LAB DAST transcript not found: {path}")
     text = path.read_text(encoding="utf-8", errors="replace")
     target_match = re.search(r"^Target:\s*(\S+)", text, re.MULTILINE)
     target = target_match.group(1).rstrip("/") + "/" if target_match else "http://127.0.0.1:8001/"
@@ -258,10 +254,11 @@ def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, An
     results: list[dict[str, Any]] = []
     rules: dict[str, dict[str, str]] = {}
     for path in zap_paths:
-        if path.exists():
-            found, found_rules = parse_zap_report(path)
-            results.extend(found)
-            rules.update(found_rules)
+        if not path.is_file():
+            raise FileNotFoundError(f"OWASP ZAP JSON report not found: {path}")
+        found, found_rules = parse_zap_report(path)
+        results.extend(found)
+        rules.update(found_rules)
     if broken_path:
         found, found_rules = parse_broken_lab_report(broken_path)
         results.extend(found)
@@ -275,6 +272,12 @@ def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, An
                 "informationUri": "https://github.com/pohib/playlist-bridge",
                 "rules": [{"id": rule_id, **definition} for rule_id, definition in sorted(rules.items())],
             }},
+            "originalUriBaseIds": {
+                "%SRCROOT%": {
+                    "uri": Path.cwd().resolve().as_uri().rstrip("/") + "/",
+                    "description": {"text": "Repository checkout root"},
+                }
+            },
             "results": results,
             "columnKind": "utf16CodeUnits",
         }],
