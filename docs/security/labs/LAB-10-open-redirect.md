@@ -20,7 +20,7 @@ Open Redirect не является SSRF: сервер не запрашивае
 
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab10
-    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab10/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab10/recon
     curl -sS -D evidence/lab10/root.headers -o evidence/lab10/root.html "$BASE/"
 
 Открыть сайт в браузере Kali через Burp Proxy. Пройти вход/выход, переходы назад, callback, внешние интеграции и действия, возвращающие пользователя в приложение. В HTTP history искать фактические query/body parameters с названиями next, return, redirect, continue, callback или аналогичными. Не считать само имя параметра уязвимостью.
