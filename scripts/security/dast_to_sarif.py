@@ -303,14 +303,24 @@ def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, An
             if len(endpoints) > 20:
                 old_properties["endpoints_truncated"] = True
             base_message = existing["message"]["text"].split("\n\nAffected endpoints", 1)[0]
-            endpoint_summary = "\n".join(f"- {uri}" for uri in endpoints[:20])
-            existing["message"]["text"] = (
-                f"{base_message}\n\nAffected endpoints ({len(endpoints)}):\n{endpoint_summary}"
-            )
             old_evidence = old_properties.get("evidence", "")
             new_evidence = new_properties.get("evidence", "")
-            if new_evidence and new_evidence not in old_evidence:
-                old_properties["evidence"] = " | ".join(filter(None, [old_evidence, new_evidence]))[:2000]
+            evidence_parts = list(dict.fromkeys(
+                part for part in (old_evidence + " | " + new_evidence).split(" | ") if part
+            ))
+            merged_evidence = " | ".join(evidence_parts)[:2000]
+            if merged_evidence:
+                old_properties["evidence"] = merged_evidence
+            endpoint_summary = "\n".join(f"- {uri}" for uri in endpoints[:20])
+            solution = old_properties.get("solution", "")
+            existing["message"]["text"] = base_message
+            existing["message"]["text"] += (
+                f"\n\nAffected endpoints ({len(endpoints)}):\n{endpoint_summary}"
+            )
+            if solution:
+                existing["message"]["text"] += f"\n\nRemediation: {solution}"
+            if merged_evidence:
+                existing["message"]["text"] += f"\n\nEvidence: {merged_evidence}"
     results.extend(zap_results.values())
     if broken_path:
         found, found_rules = parse_broken_lab_report(broken_path)
