@@ -23,8 +23,12 @@ def test_broken_lab_transcript_creates_only_confirmed_findings(tmp_path):
         "BROKEN-LAB-01",
         "BROKEN-LAB-04",
     }
-    assert run["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].startswith(
-        "http://127.0.0.1:8001/"
+    first = run["results"][0]
+    assert first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
+        "config/settings_vulnerable.py"
+    )
+    assert first["properties"]["endpoint"] == (
+        "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/"
     )
     assert "CWE-215" in run["tool"]["driver"]["rules"][0]["properties"]["tags"]
 
@@ -67,4 +71,8 @@ def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
     assert result["ruleId"] == "ZAP-10021"
     assert result["level"] == "warning"
     assert result["properties"]["cwe"] == "CWE-693"
+    assert result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
+        "docs/security/dast-findings.md"
+    )
+    assert result["properties"]["endpoint"] == "http://127.0.0.1:8000/"
     assert "Set X-Content-Type-Options" in result["properties"]["solution"]
