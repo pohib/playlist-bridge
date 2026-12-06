@@ -1,6 +1,6 @@
 # LAB-08 — SQL-инъекция в поиске плейлистов (CWE-89)
 
-**Точка входа:** `GET /_lab/sqli/playlists/`  
+**Контрольный обработчик после обнаружения в Kali:** `GET /_lab/sqli/playlists/`  
 **Контрольная реализация:** `GET /_lab/reference/sqli/playlists/`
 
 ## 1. Цель
