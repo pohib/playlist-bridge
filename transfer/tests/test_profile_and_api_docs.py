@@ -269,6 +269,14 @@ class LandingAndAdminConsoleTests(TestCase):
         self.assertEqual(self.client.get(reverse("admin_console")).status_code, 403)
         self.assertEqual(self.client.get(reverse("admin_console_users")).status_code, 403)
 
+    def test_transfer_review_header_uses_stable_desktop_and_mobile_layout(self):
+        stylesheet_path = Path(__file__).resolve().parents[1] / "static/transfer/styles/main-transfers.css"
+        stylesheet = stylesheet_path.read_text(encoding="utf-8")
+        self.assertIn(".transfer-review-heading {\\n  display: grid !important;", stylesheet)
+        self.assertIn("grid-template-columns: minmax(0, 1fr) auto !important;", stylesheet)
+        self.assertIn("width: max-content !important;", stylesheet)
+        self.assertIn("width: 100% !important;", stylesheet)
+
     def test_admin_console_stylesheets_load_in_cascade_order(self):
         admin = get_user_model().objects.create_superuser(
             username="console-style-admin", email="style-admin@example.test", password="test-password"

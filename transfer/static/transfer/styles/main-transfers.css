@@ -755,8 +755,8 @@
 
 /* Keep the review header stable when the target link appears after polling. */
 .transfer-review-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
   align-items: end;
   gap: 24px;
   width: 100%;
@@ -767,8 +767,10 @@
 .transfer-review-heading .transfer-target-link {
   justify-self: end;
   align-self: end;
-  width: auto;
+  width: max-content !important;
+  min-width: 190px;
   max-width: 100%;
+  margin-top: 0;
   white-space: nowrap;
 }
 .transfer-bulk-actions {
@@ -802,7 +804,7 @@
   .transfer-review-heading { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .transfer-review-heading .transfer-target-link {
     justify-self: stretch;
-    width: 100%;
+    width: 100% !important;
     white-space: normal;
   }
 }
