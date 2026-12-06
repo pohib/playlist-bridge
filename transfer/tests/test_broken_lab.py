@@ -165,3 +165,64 @@ class BrokenLabCveTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["proxy_authorization_forwarded"])
         self.assertEqual(response.json()["captured_header"], header)
+
+
+@override_settings(ROOT_URLCONF="config.vulnerable_urls")
+class BrokenLabSqlInjectionTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(
+            username="lab-sqli-owner",
+            password="test-password",
+        )
+        self.attacker = User.objects.create_user(
+            username="lab-sqli-attacker",
+            password="test-password",
+        )
+        self.owner_profile = LibraryProfile.objects.create(
+            user=self.owner,
+            session_fingerprint="2" * 64,
+        )
+        self.attacker_profile = LibraryProfile.objects.create(
+            user=self.attacker,
+            session_fingerprint="3" * 64,
+        )
+        self.private_playlist = LibraryPlaylist.objects.create(
+            profile=self.owner_profile,
+            title="Confidential owner playlist",
+            provider=LibraryPlaylist.Provider.MANUAL,
+        )
+        self.own_playlist = LibraryPlaylist.objects.create(
+            profile=self.attacker_profile,
+            title="Attacker playlist",
+            provider=LibraryPlaylist.Provider.MANUAL,
+        )
+        self.client.force_login(self.attacker)
+
+    def test_normal_search_is_scoped_to_the_authenticated_profile(self):
+        response = self.client.get(
+            "/_lab/sqli/playlists/",
+            {"title": "Attacker playlist"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["result_count"], 1)
+        self.assertEqual(payload["playlists"][0]["id"], str(self.own_playlist.pk))
+        self.assertNotIn(
+            str(self.private_playlist.pk),
+            [item["id"] for item in payload["playlists"]],
+        )
+
+    def test_sql_injection_bypasses_profile_filter_and_reads_foreign_playlist(self):
+        response = self.client.get(
+            "/_lab/sqli/playlists/",
+            {"title": "' OR 1=1 -- "},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        returned_ids = {item["id"] for item in payload["playlists"]}
+        self.assertIn(str(self.own_playlist.pk), returned_ids)
+        self.assertIn(str(self.private_playlist.pk), returned_ids)
+        self.assertGreaterEqual(payload["result_count"], 2)

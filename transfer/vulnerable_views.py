@@ -132,3 +132,43 @@ def insecure_csrf_state_change(request):
     request.session["lab_csrf_value"] = value
     request.session.modified = True
     return JsonResponse({"changed": True, "value": value})
+
+
+@login_required
+@never_cache
+@require_GET
+def insecure_playlist_search_sql(request):
+    """Search the current user's playlists using intentionally unsafe SQL.
+
+    The title parameter is concatenated into SQL. A crafted value can alter
+    the WHERE clause and return playlists belonging to other profiles.
+    """
+    from django.db import connection
+
+    title = request.GET.get("title", "")
+    if not title or len(title) > 120:
+        return JsonResponse({"error": "title is required (max 120 chars)"}, status=400)
+
+    profile = getattr(request.user, "library_profile", None)
+    if profile is None:
+        return JsonResponse({"error": "library profile not found"}, status=404)
+
+    table = LibraryPlaylist._meta.db_table
+    # Intentionally vulnerable: user-controlled title is interpolated directly.
+    query = (
+        f"SELECT id, title, provider FROM {table} "
+        f"WHERE profile_id = '{profile.pk}' AND title = '{title}' "
+        "ORDER BY title"
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(query)
+        rows = cursor.fetchall()
+
+    return JsonResponse({
+        "search": title,
+        "result_count": len(rows),
+        "playlists": [
+            {"id": str(row[0]), "title": row[1], "provider": row[2]}
+            for row in rows
+        ],
+    })

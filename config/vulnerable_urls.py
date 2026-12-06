@@ -8,6 +8,7 @@ from transfer.vulnerable_views import (
     insecure_expression_evaluator,
     insecure_nltk_model_import,
     insecure_playlist_export,
+    insecure_playlist_search_sql,
     insecure_requests_redirect_probe,
 )
 
@@ -22,6 +23,11 @@ urlpatterns = [
         "_lab/idor/playlists/<uuid:playlist_id>/",
         insecure_playlist_export,
         name="lab_insecure_playlist_export",
+    ),
+    path(
+        "_lab/sqli/playlists/",
+        insecure_playlist_search_sql,
+        name="lab_insecure_playlist_search_sql",
     ),
     path(
         "_lab/rce/evaluate/",
