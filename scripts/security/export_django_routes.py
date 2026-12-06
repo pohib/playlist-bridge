@@ -6,7 +6,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -73,7 +73,7 @@ def build_route_inventory(urlconf: str | None = None) -> dict[str, Any]:
     routes.sort(key=lambda item: (item["route"], item["name"] or "", item["callback"]))
     return {
         "schema_version": 1,
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_at_utc": datetime.now(UTC).isoformat(),
         "urlconf": urlconf or resolver.urlconf_name,
         "route_count": len(routes),
         "routes": routes,
