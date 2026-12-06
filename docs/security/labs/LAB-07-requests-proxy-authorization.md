@@ -24,7 +24,7 @@
 
 1. Проверить фактическую версию Requests и обычные production constraints.
 2. Проследить `insecure_requests_redirect_probe` и helper `_requests_https_redirect_probe`.
-3. Установить, что helper вызывает `Session.rebuild_proxies()`, но не выполняет сетевой запрос.
+3. Установить, что helper вызывает `Session.resolve_redirects()` в режиме `yield_requests=True`; внутри redirect pipeline вызывается `Session.rebuild_proxies()`, но `Session.send()` не вызывается.
 4. Провести поиск по приложению на `requests.Session`, `allow_redirects`, `proxies`, `rebuild_proxies` и пользовательски контролируемые URL.
 5. Установить, существует ли реальный call path от внешнего ввода до уязвимого redirect handling. Если нет, классифицировать результат только как dependency-level demonstration.
 6. Сверить affected/fixed versions с официальным Requests GHSA-j8r2-6x86-q33q / CVE-2023-32681.
@@ -63,9 +63,9 @@
 | Инструменты и версии | [Python, Requests, Burp, Docker и версии] |
 | Разведка | [исходящие HTTP flows, redirect behavior, пользовательские URL] |
 | Гипотеза | [redirect rebuild сохраняет proxy auth в условиях CVE] |
-| Шаги | [вызов offline probe с dummy credentials; сетевые запросы не выполнять] |
+| Шаги | [подготовить HTTP request, синтетический 302 → HTTPS, получить redirect PreparedRequest через yield_requests=True; сетевые запросы не выполнять] |
 | Контрольный сценарий | [проверка без proxy credentials / фиксированная версия] |
-| Ожидаемый результат | [dummy Proxy-Authorization header обнаруживается offline] |
+| Ожидаемый результат | [на Requests 2.30.0 dummy Proxy-Authorization находится в HTTPS PreparedRequest после redirect; на patched версии 2.31.0+ заголовок отсутствует] |
 | Фактический результат | [Requests version, сформированный header, фактический call path] |
 | Доказательства | [JSON response, dependency lock, search results call path, timestamp] |
 | Статус | [offline behavior confirmed / real app reachability confirmed / not confirmed] |
