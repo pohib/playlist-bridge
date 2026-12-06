@@ -44,6 +44,28 @@ class LoginThrottleTests(TestCase):
                 REMOTE_ADDR=remote_addr,
             )
 
+    def test_login_does_not_reflect_untrusted_next_query_parameter(self):
+        payload = '"><svg/onload=alert(1)>'
+
+        response = self.client.get(reverse("login"), {"next": payload})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, payload)
+        self.assertNotContains(response, "name=\"next\"")
+
+    def test_login_ignores_external_next_redirect_after_authentication(self):
+        response = self.client.post(
+            reverse("login"),
+            {
+                "username": "staff-login",
+                "password": "Correct-password-123!",
+                "next": "https://attacker.example/",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("dashboard"))
+
     def test_five_failed_attempts_temporarily_block_login_for_same_ip_and_username(self):
         for _ in range(5):
             response = self._login("wrong-password")
