@@ -56,15 +56,21 @@ class BrokenLabIdorTests(TestCase):
             artist="Private artist",
         )
 
-    def test_authenticated_foreign_user_can_read_playlist_by_uuid(self):
-        self.client.force_login(self.attacker)
+    def test_owner_can_read_playlist_and_foreign_user_can_read_it_in_vulnerable_view(self):
+        self.client.force_login(self.owner)
+        owner_response = self.client.get(
+            f"/_lab/idor/playlists/{self.private_playlist.pk}/"
+        )
+        self.assertEqual(owner_response.status_code, 200)
+        self.assertEqual(owner_response.json()["title"], "Private owner playlist")
 
-        response = self.client.get(
+        self.client.force_login(self.attacker)
+        attacker_response = self.client.get(
             f"/_lab/idor/playlists/{self.private_playlist.pk}/"
         )
 
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
+        self.assertEqual(attacker_response.status_code, 200)
+        payload = attacker_response.json()
         self.assertEqual(payload["title"], "Private owner playlist")
         self.assertEqual(payload["tracks"][0]["title"], "Private track")
         self.assertEqual(payload["tracks"][0]["artist"], "Private artist")
@@ -93,6 +99,38 @@ class BrokenLabCsrfTests(TestCase):
             client.session["lab_csrf_value"],
             "csrf-state-was-changed",
         )
+
+    def test_restoring_csrf_middleware_rejects_missing_token_and_accepts_valid_token(self):
+        from django.conf import settings
+        from django.test import Client, override_settings as local_override_settings
+
+        middleware = list(settings.MIDDLEWARE)
+        auth_index = middleware.index("django.contrib.auth.middleware.AuthenticationMiddleware")
+        middleware.insert(auth_index, "django.middleware.csrf.CsrfViewMiddleware")
+
+        user = get_user_model().objects.create_user(
+            username="lab-csrf-protected-user",
+            password="test-password",
+        )
+        with local_override_settings(MIDDLEWARE=middleware):
+            client = Client(enforce_csrf_checks=True)
+            client.force_login(user)
+
+            rejected = client.post(
+                "/_lab/csrf/change-state/",
+                {"value": "must-not-change-without-token"},
+            )
+            self.assertEqual(rejected.status_code, 403)
+
+            token = "a" * 32
+            client.cookies["csrftoken"] = token
+            accepted = client.post(
+                "/_lab/csrf/change-state/",
+                {"value": "valid-token-request"},
+                HTTP_X_CSRFTOKEN=token,
+            )
+            self.assertEqual(accepted.status_code, 200)
+            self.assertEqual(accepted.json()["value"], "valid-token-request")
 
 
 class BrokenLabRceTests(TestCase):
