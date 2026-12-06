@@ -24,28 +24,49 @@
 
 ### 3.2 Поиск тестового сценария
 
-1. В HTTP history найти функции, принимающие URL или инициирующие запрос к внешнему ресурсу.
+1. В HTTP history найти функции, инициирующие запрос к внешнему ресурсу; не считать наличие любого URL-параметра доказательством управляемого redirect.
 2. Проверить HTML/JS/OpenAPI и ZAP Spider в пределах BASE.
 3. После пассивного обхода выполнить ограниченный ffuf discovery на loopback; каждый кандидат подтвердить вручную.
 4. Сохранить штатный запрос и response. Отдельно записать, является ли сетевой запрос реальным или лабораторный сценарий моделирует только подготовку redirect request.
 5. Не направлять тесты на внешние адреса, реальные прокси или пользовательские credentials.
 
-### 3.3 Безопасное подтверждение
+### 3.3 Подтверждение реального call path приложения
+
+В Playlist Bridge обнаружен отдельный пользовательский путь поиска по публичным каталогам:
+
+`POST /api/v1/library/tracks/search/` → `transfer.library_search_views.search_library_sources` → `library_source_search_service.search_library_sources` → `free_music_catalog_search.search_free_music_catalogs` → `_itunes_search()` / `_deezer_search()` → `requests.get()`.
+
+В Kali сначала войдите тестовой учётной записью, откройте поиск источников в интерфейсе библиотеки и перехватите штатный POST в Burp. В теле запроса находятся `title`, `artist` и список допустимых `providers`; произвольный URL назначения не принимается. Для отдельного воспроизведения API используйте cookie/CSRF token своей тестовой сессии:
+
+```bash
+curl -i -b "$COOKIE_JAR" \
+  -H "Content-Type: application/json" \
+  -H "X-CSRFToken: $CSRF_TOKEN" \
+  --data '{"title":"LAB07 test","artist":"Synthetic artist","providers":["itunes"]}' \
+  "$BASE/api/v1/library/tracks/search/"
+```
+
+Ответ и исходящий запрос к фиксированному HTTPS API провайдера сохраняйте отдельно. В `_itunes_search()` и `_deezer_search()` используется `requests.get()` без параметра `allow_redirects=False`, то есть применяется штатное следование redirect. Обычная Requests Session также использует proxy-переменные окружения при `trust_env=True`. В Compose сервис `web` получает переменные из `.env`; следовательно, заданный там `HTTPS_PROXY`/`ALL_PROXY` может влиять на исходящий запрос. Репозиторий не задаёт эти переменные в Compose явно, поэтому их фактическое наличие надо подтвердить в целевом окружении, не раскрывая credentials.
+
+Важная граница: пользователь управляет поисковыми словами и выбором разрешённого провайдера, но не `Location` ответа iTunes/Deezer. Поэтому реальный кодовый путь до HTTP-клиента подтверждён, а управляемый атакующим redirect на HTTPS origin и наличие proxy credentials в deployment environment — пока нет. Для app-level подтверждения нужны все условия одновременно: уязвимая версия Requests, proxy URL с credentials в userinfo, автоматический redirect на HTTPS origin и доказанная достижимость подходящего redirect response. Не подменяйте этот набор условий одной лишь доступностью search endpoint.
+
+### 3.4 Безопасное подтверждение
 
 Для LAB-07 использовать только изолированный offline probe с фиктивными proxy credentials и redirect destination в домене .invalid. Положительный результат — marker Proxy-Authorization появляется в подготовленном redirect request внутри локального процесса. DAST сохраняет отдельную запись `component_probes` (`verification=offline-component`), включая версию Requests, фиксированный `.invalid` destination и явные признаки отсутствия сетевого запроса/получения заголовка destination. Это подтверждает поведение библиотеки в заданной модели, но не доказывает фактическую передачу заголовка по сети. Конвертер SARIF валидирует запись, однако никогда не преобразует её в live-HTTP finding. Зафиксировать версию Requests и sanitized response.
 
 Условия применимости CVE должны проверяться отдельно: Requests от 2.3.0 включительно до 2.31.0 (2.31.0 исправляет дефект); запрос действительно использует proxy; proxy credentials заданы в userinfo прокси-URL (`scheme://user:password@proxy:port`); redirect ведёт на HTTPS origin. По advisory, HTTP→HTTPS и HTTPS→HTTPS — затронутые переходы; HTTP→HTTP и HTTPS→HTTP — нет. Без proxy или без credentials в userinfo этот конкретный сценарий не подтверждён. Источники: [GitHub Security Advisory GHSA-j8r2-6x86-q33q](https://github.com/advisories/GHSA-j8r2-6x86-q33q), [NVD CVE-2023-32681](https://nvd.nist.gov/vuln/detail/CVE-2023-32681).
 
-**Результат по Playlist Bridge:** уязвимая версия Requests присутствует только в vulnerable overlay. Offline probe подтверждает компонентное поведение Requests, но сам по себе не доказывает, что обычный пользовательский workflow приложения использует proxy с credentials из URL userinfo и следует по контролируемому HTTPS redirect. Пока такой call path не подтверждён, вывод об эксплуатации бизнес-функции приложения остаётся неподтверждённым.
+**Результат по Playlist Bridge:** подтверждён реальный пользовательский call path от авторизованного поиска каталога до `requests.get()` для iTunes/Deezer; эти вызовы не отключают автоматические redirects. В то же время пользователь не задаёт URL назначения, а наличие proxy credentials в URL userinfo и контролируемого HTTPS redirect в рабочем окружении не доказано. Поэтому reachability до HTTP-клиента подтверждена, но эксплуатационная цепочка CVE и фактическая утечка Proxy-Authorization на стороне приложения остаются неподтверждёнными. Уязвимая Requests 2.30.0 устанавливается только vulnerable overlay; обычная `requirements.txt` требует Requests `>=2.34.2,<3`.
 
 ## 4. Whitebox — анализ достижимости
 
 1. Проверить фактическую версию Requests и обычные production constraints.
 2. Проследить `insecure_requests_redirect_probe` и helper `_requests_https_redirect_probe`.
 3. Установить, что helper вызывает `Session.resolve_redirects()` в режиме `yield_requests=True`; внутри redirect pipeline вызывается `Session.rebuild_proxies()`, но `Session.send()` не вызывается.
-4. Провести поиск по приложению на `requests.Session`, `allow_redirects`, `proxies`, `rebuild_proxies` и пользовательски контролируемые URL.
-5. Установить, существует ли реальный call path от внешнего ввода до уязвимого redirect handling. Если нет, классифицировать результат только как dependency-level demonstration.
-6. Сверить affected/fixed versions с официальным Requests GHSA-j8r2-6x86-q33q / CVE-2023-32681.
+4. Проследить реальный путь `POST /api/v1/library/tracks/search/` через `library_search_views`, `library_source_search_service` и `free_music_catalog_search` до iTunes/Deezer `requests.get()`; зафиксировать, что пользователь контролирует query, но не URL назначения.
+5. Проверить фактическую конфигурацию окружения web container на наличие `HTTPS_PROXY`/`ALL_PROXY` с URL userinfo. Не выводить значения credentials в лог или отчёт; достаточно зафиксировать наличие, схему и факт userinfo.
+6. Отдельно установить, возвращает ли реальный upstream redirect на HTTPS origin, которым может управлять нарушитель. Без этого условия не заявлять эксплуатацию.
+7. Сверить affected/fixed versions с официальным Requests GHSA-j8r2-6x86-q33q / CVE-2023-32681.
 
 ## 5. Оценка риска
 
@@ -73,20 +94,20 @@
 | ID / название | LAB-07 — Утечка Proxy-Authorization при redirect в Requests |
 | Объект / версия | Playlist Bridge, broken; Requests [версия]; commit [SHA] |
 | Методика | Blackbox → Whitebox → dependency fix → retest |
-| Точка входа / метод | POST /_lab/cve/requests-redirect/; offline probe |
+| Точка входа / метод | Реальный call path: authenticated POST /api/v1/library/tracks/search/ → iTunes/Deezer requests.get(); компонентный offline probe: POST /_lab/cve/requests-redirect/ |
 | CWE / CVE | CWE-200 / CVE-2023-32681 |
 | OWASP WSTG | Прямой отдельный WSTG test ID не назначен: это проверка поведения dependency при proxy redirect; описывать через CVE/GHSA и фактическую достижимость HTTP flow. |
 | MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVSS | Upstream CVSS 3.1: 6.1, `CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:N/A:N`; app-level оценка зависит от доказанной достижимости redirect path |
 | Актив / CIA | Proxy credentials и HTTP-запросы; фактическое влияние на конфиденциальность |
-| Предусловия / роль | [доступ к функции, конфигурация proxy, контролируемый redirect path] |
+| Предусловия / роль | Авторизованный поиск; Requests <2.31.0; HTTPS_PROXY/ALL_PROXY с credentials в URL userinfo; HTTPS redirect на контролируемый origin. Последние два условия для приложения пока не подтверждены. |
 | Инструменты и версии | [Python, Requests, Burp, Docker и версии] |
 | Разведка | [исходящие HTTP flows, redirect behavior, пользовательские URL] |
 | Гипотеза | [redirect rebuild сохраняет proxy auth в условиях CVE] |
 | Шаги | [подготовить HTTP request, синтетический 302 → HTTPS, получить redirect PreparedRequest через yield_requests=True; сетевые запросы не выполнять] |
 | Контрольный сценарий | [проверка без proxy credentials / фиксированная версия] |
 | Ожидаемый результат | [на Requests 2.30.0 dummy Proxy-Authorization находится в HTTPS PreparedRequest после redirect; на patched версии 2.31.0+ заголовок отсутствует] |
-| Фактический результат | [Requests version, сформированный header, фактический call path] |
+| Фактический результат | Component PoC: dummy Proxy-Authorization сформирован в PreparedRequest без сети. App call path до iTunes/Deezer requests.get() подтверждён; наличие proxy userinfo и атакуемого HTTPS redirect не подтверждено. |
 | Доказательства | [JSON response, dependency lock, search results call path, timestamp] |
 | Статус | [offline behavior confirmed / real app reachability confirmed / not confirmed] |
 | Whitebox-причина | [Requests redirect rebuild и передача proxy credentials] |
