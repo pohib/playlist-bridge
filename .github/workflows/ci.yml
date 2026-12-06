@@ -271,10 +271,12 @@ jobs:
       - name: Prepare isolated vulnerable DAST environment
         run: |
           mkdir -p "$RUNNER_TEMP/broken-lab-reports" media reports
-          # The application image runs as UID/GID 1000. Bind-mounted host
-          # directories must be writable by that unprivileged container user.
-          sudo chown -R 1000:1000 media reports
+          # Do not assume a numeric UID for the system account created in
+          # the image. Let the image resolve its own app user/group and fix
+          # ownership of bind mounts before starting the unprivileged service.
           chmod 0750 media reports
+          docker compose -f compose.yaml -f compose.vulnerable.yaml run --rm --no-deps --user root web \
+            sh -lc 'chown -R app:app /app/reports /app/media && stat -c "%U:%G %a %n" /app/reports /app/media'
           DAST_PASSWORD="$(openssl rand -hex 32)"
           echo "::add-mask::$DAST_PASSWORD"
           echo "DAST_PASSWORD=$DAST_PASSWORD" >> "$GITHUB_ENV"
