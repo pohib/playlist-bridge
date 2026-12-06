@@ -15,7 +15,7 @@
 
 Перед началом задать базовый адрес стенда и создать каталог доказательств:
 
-    export BASE=http://127.0.0.1:8000
+    export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab08
 
 ### 3.1 Подтвердить scope и доступность стенда
@@ -24,9 +24,9 @@
 
     ip route get 127.0.0.1
     mkdir -p evidence
-    curl -sS -D evidence/00-root.headers -o evidence/00-root.html http://127.0.0.1:8000/
+    curl -sS -D evidence/00-root.headers -o evidence/00-root.html http://127.0.0.1:8001/
     nmap -n -Pn -sT -sV -p 8000 --reason 127.0.0.1 -oN evidence/01-port-scan.txt
-    whatweb -a 1 http://127.0.0.1:8000/ | tee evidence/02-whatweb.txt
+    whatweb -a 1 http://127.0.0.1:8001/ | tee evidence/02-whatweb.txt
 
 Если Kali работает в отдельной VM, использовать только адрес host-only интерфейса хоста, предварительно сверив его с docker compose ps; не сканировать публичный адрес и не включать bridged/WAN интерфейс в scope. В дальнейшем обозначать базовый адрес как BASE.
 
