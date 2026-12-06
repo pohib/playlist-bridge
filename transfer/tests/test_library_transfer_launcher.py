@@ -106,6 +106,7 @@ class LibraryTransferLauncherTests(TestCase):
             fetch_redirect_response=False,
         )
         self.assertEqual(review.status, LibraryTransfer.Status.QUEUED)
+        self.assertEqual(review.source_playlist.provider, LibraryPlaylist.Provider.VK)
         self.assertEqual(review.stage, "queued")
         self.assertEqual(review.total, 1)
         self.assertEqual(

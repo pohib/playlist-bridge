@@ -279,6 +279,15 @@ class LandingAndAdminConsoleTests(TestCase):
         self.assertIn("width: max-content !important;", stylesheet)
         self.assertIn("width: 100% !important;", stylesheet)
 
+    def test_profile_recent_playlist_section_has_no_nested_glass_backdrop(self):
+        profile_template = Path(__file__).resolve().parents[1] / "templates/transfer/profile.html"
+        dashboard_styles = Path(__file__).resolve().parents[1] / "static/transfer/styles/main-dashboard.css"
+        self.assertIn('class="content-panel profile-recent-panel"', profile_template.read_text(encoding="utf-8"))
+        stylesheet = dashboard_styles.read_text(encoding="utf-8")
+        self.assertIn(".profile-recent-panel {", stylesheet)
+        self.assertIn("background: transparent !important;", stylesheet)
+        self.assertIn("box-shadow: none !important;", stylesheet)
+
     def test_admin_console_stylesheets_load_in_cascade_order(self):
         admin = get_user_model().objects.create_superuser(
             username="console-style-admin", email="style-admin@example.test", password="test-password"
