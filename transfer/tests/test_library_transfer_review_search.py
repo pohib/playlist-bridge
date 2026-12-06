@@ -98,6 +98,42 @@ class LibraryTransferReviewSearchTests(TestCase):
         self.assertEqual(item.candidates, candidates)
         provider.search_tracks.assert_called_once_with("token", "Track")
 
+
+    def test_search_does_not_persist_candidates_if_review_closes_during_provider_call(self):
+        provider = Mock()
+        provider.search_tracks.return_value = [{
+            "id": "A" * 22,
+            "uri": "spotify:track:" + "A" * 22,
+            "name": "Track",
+            "artists": [{"name": "Artist"}],
+            "duration_ms": 120000,
+            "external_urls": {
+                "spotify": "https://open.spotify.com/track/" + "A" * 22,
+            },
+        }]
+
+        def close_review(*_args, **_kwargs):
+            LibraryTransfer.objects.filter(pk=self.review.pk).update(
+                status=LibraryTransfer.Status.COMPLETED,
+            )
+            return provider.search_tracks.return_value
+
+        provider.search_tracks.side_effect = close_review
+        with self.assertRaisesMessage(TransferError, "изменилось во время поиска"):
+            search_pending_transfer_item(
+                profile=self.profile,
+                transfer_id=self.review.pk,
+                item_id=self.item.pk,
+                query="Track",
+                spotify_access=lambda: (provider, "token"),
+                soundcloud_access=Mock(),
+                safe_candidate_url=self.safe_url,
+            )
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, LibraryTransferItem.Status.PENDING)
+        self.assertEqual(self.item.candidates, [])
+
     def test_search_rejects_later_item_before_provider_access(self):
         self.item.position = 1
         self.item.save(update_fields=["position"])
