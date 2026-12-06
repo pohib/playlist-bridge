@@ -206,6 +206,7 @@ class BrokenLabCveTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["deserialization_path"], "TransitionParser.parse")
+        self.assertEqual(response.json()["parsed_graphs"], 0)
         self.assertEqual(response.json()["proof"], "NLTK-CVE-78683-OK")
         self.assertFalse(marker_path.exists())
 

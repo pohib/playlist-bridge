@@ -97,11 +97,11 @@ def insecure_expression_evaluator(request):
 @never_cache
 @require_POST
 def insecure_nltk_model_import(request):
-    """Reproduce NLTK's unsafe pickle-loading sink using a supplied model file.
+    """Exercise the actual vulnerable TransitionParser.parse() model-loading path.
 
-    This mirrors the vulnerable pickle_load() call used by
-    TransitionParser.parse() in NLTK versions affected by CVE-2026-78683.
+    The empty dependency-graph list limits this LAB proof to deserialization.
     """
+
     uploaded = request.FILES.get("model")
     if uploaded is None or uploaded.size > 16 * 1024:
         return JsonResponse({"error": "model file missing or too large"}, status=400)

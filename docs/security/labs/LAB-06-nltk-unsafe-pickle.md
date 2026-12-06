@@ -48,18 +48,18 @@
 2. Проследить `/_lab/cve/nltk-model/` до `insecure_nltk_model_import`.
 3. Подтвердить путь `insecure_nltk_model_import` → `TransitionParser.parse([], model_path)` → `pickle_load(f)` с параметром `restricted=False` по исходнику NLTK 3.9.4.
 4. Сопоставить вызов с официальным advisory NLTK [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2) / CVE-2026-78683.
-5. Зафиксировать границу: LAB вызывает upstream `TransitionParser.parse()` напрямую из изолированного endpoint; это подтверждает уязвимый метод библиотеки, но не означает, что штатные бизнес-функции Playlist Bridge используют NLTK.
+5. Зафиксировать границу: LAB вызывает upstream `TransitionParser.parse()` напрямую из изолированного endpoint; пустой список dependency graphs исключает inference. Это подтверждает уязвимый метод библиотеки, но не означает, что штатные бизнес-функции Playlist Bridge используют NLTK.
 
-Команда версии:
+Проверка версии зависимости выполняется на Docker-хосте только для Whitebox-инвентаризации; все HTTP-разведка и эксплуатационные запросы выполняются из Kali Linux:
 
-```powershell
+```text
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print(nltk.__version__)"
 ```
 
 ## 6. Оценка риска
 
 - **CWE-502:** Deserialization of Untrusted Data.
-- **CVE-2026-78683:** affected NLTK `<=3.9.4`, fixed в `3.10.0`. Upstream CVSS 3.1: 9.6 (`CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H`); CVSS 4.0: 9.4 (`CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H`). Это upstream оценки, а не автоматически app-level score. Официальный advisory: [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2).
+- **CVE-2026-78683:** affected NLTK `<=3.9.4`, fixed в `3.10.0`. Upstream CVSS 3.1: 9.6 (`CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H`); CVSS 4.0: 9.4 (`CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H`). Это upstream оценки, а не автоматически app-level score. Официальный advisory: [GHSA-rhp5-r9x4-f5g2](https://github.com/nltk/nltk/security/advisories/GHSA-rhp5-r9x4-f5g2); уязвимый upstream source: [NLTK 3.9.4 `transitionparser.py`](https://github.com/nltk/nltk/blob/3.9.4/nltk/parse/transitionparser.py).
 - Подтверждено только поведение конкретного sink и маркерного артефакта.
 - Условия: endpoint достижим, файл контролируется атакующим, уязвимая реализация присутствует.
 - Не утверждать, что штатная бизнес-функция Playlist Bridge использует NLTK, если это не доказано.
