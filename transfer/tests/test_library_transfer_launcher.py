@@ -58,6 +58,7 @@ class LibraryTransferLauncherTests(TestCase):
         self.assertContains(response, 'name="playlist_id"')
         self.assertContains(response, 'name="target_provider"')
         self.assertContains(response, "Начать перенос")
+        self.assertContains(response, "в том числе импортированный из VK")
         self.assertNotContains(response, "library-card-transfer")
 
     @patch("transfer.library_transfer_create_views.dispatch_library_transfer", return_value=True)

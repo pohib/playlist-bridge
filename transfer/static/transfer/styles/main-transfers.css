@@ -808,3 +808,38 @@
     white-space: normal;
   }
 }
+
+
+.review-history-entry {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+.review-history-entry .review-history-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.transfer-history-archive {
+  min-height: 38px;
+  align-self: center;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 130, 150, .2);
+  border-radius: 10px;
+  background: transparent;
+  color: #c99aa5;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: .18s ease;
+}
+.transfer-history-archive:hover {
+  border-color: rgba(255, 130, 150, .48);
+  background: rgba(255, 130, 150, .08);
+  color: #ffd2da;
+}
+@media (max-width: 620px) {
+  .review-history-entry { align-items: stretch; flex-direction: column; }
+  .transfer-history-archive { align-self: flex-end; }
+}
