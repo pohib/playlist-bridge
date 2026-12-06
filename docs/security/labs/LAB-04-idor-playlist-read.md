@@ -17,7 +17,7 @@
 
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab04
-    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab04/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab04/recon
 
 Открыть BASE в браузере Kali через Burp Proxy. Создать две собственные тестовые учётные записи U1 и U2, затем отдельно войти каждой. Через интерфейс открыть библиотеку и приватный плейлист каждого пользователя. Найти фактические запросы чтения/экспорта в Burp HTTP history; не подставлять заранее UUID или endpoint из документа.
 
