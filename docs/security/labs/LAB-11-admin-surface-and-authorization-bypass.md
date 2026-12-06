@@ -63,15 +63,26 @@
 
 Подготовить каталог доказательств и переменные. Если Kali запущена в отдельной VM, BASE должен указывать на host-only IP хоста, опубликованный Docker Compose; не использовать WAN/публичный адрес.
 
-    mkdir -p evidence/lab11
-    export BASE="http://127.0.0.1:8001"
-    date -u +"%Y-%m-%dT%H:%M:%SZ" | tee evidence/lab11/00-start-utc.txt
-    curl -sS -D evidence/lab11/02-root.headers -o evidence/lab11/02-root.html "$BASE/"
-    bash scripts/security/kali_recon.sh "$BASE" evidence/lab11/recon
+    curl -sS -i  "http://127.0.0.1:8001/"
 
 Перед началом сверить фактический адрес с docker compose ps на машине-хосте и убедиться, что vulnerable web-порт привязан только к loopback/host-only интерфейсу. Если цель не совпадает с изолированным стендом — остановиться.
 
 ## 5. Blackbox-разведка административной поверхности из Kali
+
+### Ручная базовая разведка — все результаты в терминале
+
+Для этой LAB не нужны `kali_recon.sh`, переменная `BASE`, каталоги `evidence` или автоматическое сохранение вывода в TXT. Если Kali работает в отдельной VM, замени loopback на подтверждённый host-only IPv4 хоста.
+
+```bash
+nmap -n -Pn -sT -sV -p 8001 127.0.0.1
+whatweb -a 1 http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/robots.txt
+curl -sS -i http://127.0.0.1:8001/sitemap.xml
+```
+
+Далее вручную пройди login/logout и пользовательские разделы в браузере через Burp Proxy. Сопоставь HTTP history с навигацией, формами и API-вызовами. Для ZAP задай Context только для локального стенда; сначала Spider и Passive Scan. Active Scan допускается только на выбранных лабораторных маршрутах. Результаты команд смотри в терминале, HTTP-доказательства просматривай в Burp/ZAP; пароли, cookies и CSRF-токены не сохраняй в отчётах.
+
 
 На этом этапе исследователь знает только BASE и тестовые учётные записи. Не открывать исходники, URLconf, белый список маршрутов и не вводить заранее известные лабораторные URL вручную. Сначала получить карту из внешних наблюдений.
 
@@ -84,9 +95,9 @@
 5. Сравнить меню и HTML под U1/S1/SU. Скрытая ссылка — только подсказка к поиску маршрута, но не доказательство контроля доступа.
 6. Сохранить HTML и извлечь ссылки/формы/JS assets:
 
-    curl -sS "$BASE/" -o evidence/lab11/05-index.html
-    grep -Eo '(href|action)="[^"]+"' evidence/lab11/05-index.html | sort -u > evidence/lab11/06-links.txt
-    grep -Eo 'src="[^"]+\.js[^"]*"' evidence/lab11/05-index.html | sort -u > evidence/lab11/07-js-assets.txt
+    curl -sS "http://127.0.0.1:8001/" 
+    grep -Eo '(href|action)="[^"]+"' evidence/lab11/05-index.html | sort -u
+    grep -Eo 'src="[^"]+\.js[^"]*"' evidence/lab11/05-index.html | sort -u
 
 7. В Burp HTTP history отфильтровать запросы по BASE. Экспортировать историю отдельно для U1, S1 и SU. В копиях для отчёта скрыть Cookie, Set-Cookie, Authorization, CSRF token и персональные данные.
 8. Для каждого обнаруженного запроса заполнить карту: источник обнаружения, URL, метод, роль, параметры, статус, Location, Content-Type, размер и краткое описание ответа.
@@ -110,8 +121,8 @@
 После пассивного обхода допускается ограниченный поиск путей на loopback-стенде:
 
     ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
-      -u "$BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5 \
-      -of json -o evidence/lab11/08-path-discovery.json
+      -u "http://127.0.0.1:8001/FUZZ" -mc all -fc 404 -rate 5 -t 5 \
+      -of json 
 
 Не использовать большой recursive wordlist, высокую скорость, публичные цели или IP-ротацию. Результат ffuf — только кандидат; вручную подтвердить каждый интересующий путь в Burp Repeater. Не считать путь уязвимым только потому, что он существует.
 
@@ -121,7 +132,7 @@
 
 Выполнить дополнительный низкоинтенсивный скан только BASE, без расширения scope:
 
-    nikto -host "$BASE" -maxtime 2m -output evidence/lab11/09-nikto.txt
+    nikto -host "http://127.0.0.1:8001" -maxtime 2m 
 
 Результаты Nikto (server banner, методы, стандартные пути, заголовки) являются вспомогательными наблюдениями. Не объявлять административный bypass или раскрытие данных на основании одного предупреждения сканера. Проверить каждое наблюдение вручную и сопоставить с HTTP-ответом.
 
@@ -176,10 +187,10 @@
 
 Если ограниченный content discovery выявил /_lab/admin/, сохранить исходный результат ffuf, затем проверить его вручную. Для лабораторного стенда ожидается, что этот путь отвечает только после аутентификации, но не проверяет staff/permission:
 
-    curl -i -b evidence/lab11/u1.cookies "$BASE/_lab/admin/" \
-      | tee evidence/lab11/10-admin-lab-u1.txt
-    curl -i -b evidence/lab11/u1.cookies "$BASE/control/" \
-      | tee evidence/lab11/11-control-u1.txt
+    curl -i -b evidence/lab11/u1.cookies "http://127.0.0.1:8001/_lab/admin/" \
+     
+    curl -i -b evidence/lab11/u1.cookies "http://127.0.0.1:8001/control/" \
+     
 
 Второй путь в этой команде использовать только если /control/ ранее действительно обнаружен в навигации/HTTP history. Cookie jar должен принадлежать только тестовому U1.
 
