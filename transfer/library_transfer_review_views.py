@@ -5,6 +5,7 @@ from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_datetime
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from .library_support import (
@@ -89,6 +90,7 @@ def transfer_review(request, transfer_id):
     })
 
 
+@never_cache
 @require_GET
 def transfer_status_api(request, transfer_id):
     """Return the latest transfer state for in-place UI updates."""
@@ -122,7 +124,7 @@ def transfer_status_api(request, transfer_id):
         item_queryset = transfer.items.select_related("source_track").order_by("position")
         since = parse_datetime(request.GET.get("items_since", ""))
         if since and transfer.status in (LibraryTransfer.Status.RUNNING, LibraryTransfer.Status.REVIEW):
-            item_queryset = item_queryset.filter(updated_at__gt=since)
+            item_queryset = item_queryset.filter(updated_at__gte=since)
         items = [
             {
                 "id": str(item.pk),

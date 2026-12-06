@@ -77,6 +77,37 @@ class LibraryTransferLiveStatusApiTests(TestCase):
         )
         self.assertIsNone(payload["first_pending_id"])
 
+    def test_running_status_api_includes_rows_at_the_cursor_timestamp(self):
+        cursor = self.transfer.items.order_by("-updated_at").values_list(
+            "updated_at", flat=True
+        ).first()
+        item = self.transfer.items.get(source_track=self.tracks[1])
+        LibraryTransferItem.objects.filter(pk=item.pk).update(updated_at=cursor)
+
+        request = RequestFactory().get(
+            "/api/transfers/status/",
+            {"items_since": cursor.isoformat()},
+        )
+        with patch(
+            "transfer.library_transfer_review_views._profile",
+            return_value=self.profile,
+        ):
+            response = transfer_status_api(request, self.transfer.pk)
+
+        payload = json.loads(response.content)
+        self.assertIn(str(item.pk), [row["id"] for row in payload["items"]])
+
+    def test_running_status_api_disables_response_caching(self):
+        request = RequestFactory().get("/api/transfers/status/")
+        with patch(
+            "transfer.library_transfer_review_views._profile",
+            return_value=self.profile,
+        ):
+            response = transfer_status_api(request, self.transfer.pk)
+
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn("private", response["Cache-Control"])
+
     def test_running_status_api_returns_only_items_changed_since_cursor(self):
         request = RequestFactory().get("/api/transfers/status/")
         with patch(
