@@ -102,11 +102,26 @@ CVE-сценарии демонстрируют известные дефект�
 **Шаги через тестовый клиент:**
 
 1. Убедитесь, что в `config/settings_vulnerable.py` из `MIDDLEWARE` удалён `django.middleware.csrf.CsrfViewMiddleware`.
-2. Выполните тестовый POST к существующему изменяющему состояние маршруту приложения с активной сессией, но без CSRF-токена.
-3. Сравните результат с защищённой конфигурацией, где CSRF middleware включена.
-4. Зафиксируйте код ответа и факт изменения состояния, если оно произошло.
+2. Войдите в приложение и откройте DevTools → Console.
+3. Отправьте POST без CSRF-токена:
 
-**Ограничение интерпретации:** успешный POST без CSRF-токена подтверждает отсутствие проверки middleware. Для полноценной браузерной CSRF-эксплуатации дополнительно анализируются SameSite, Secure, домен cookie и контекст отправки запроса. В этой конфигурации SameSite=Lax может ограничивать часть cross-site POST-сценариев.
+   ```javascript
+   fetch("/_lab/csrf/change-state/", {
+     method: "POST",
+     headers: {"Content-Type": "application/x-www-form-urlencoded"},
+     body: new URLSearchParams({value: "csrf-state-was-changed"})
+   }).then(r => r.json()).then(console.log);
+   ```
+
+4. Ожидается HTTP 200 и JSON `{"changed":true,"value":"csrf-state-was-changed"}`. Это подтверждает, что сервер принял изменение состояния без CSRF-токена.
+5. Для автоматической проверки выполните:
+
+   ```powershell
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCsrfTests
+   ```
+
+
+**Ограничение интерпретации:** успешный POST без CSRF-токена подтверждает отсутствие проверки middleware. Этот тест подтверждает отсутствие серверной CSRF-проверки, но сам по себе не доказывает успешную межсайтовую атаку из произвольного домена. Для оценки реальной эксплуатируемости отдельно проверяются SameSite, Secure, домен cookie, Origin/Referer и контекст отправки запроса. В этой конфигурации SameSite=Lax может ограничивать часть cross-site POST-сценариев.
 
 **Доказательство:** запрос без CSRF-токена, ответ и подтверждение изменения состояния на тестовых данных.
 

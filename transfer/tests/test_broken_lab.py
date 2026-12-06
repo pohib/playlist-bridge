@@ -71,6 +71,30 @@ class BrokenLabIdorTests(TestCase):
 
 
 @override_settings(ROOT_URLCONF="config.vulnerable_urls")
+class BrokenLabCsrfTests(TestCase):
+    def test_post_without_csrf_token_changes_session_state(self):
+        from django.test import Client
+
+        user = get_user_model().objects.create_user(
+            username="lab-csrf-user",
+            password="test-password",
+        )
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(user)
+
+        response = client.post(
+            "/_lab/csrf/change-state/",
+            {"value": "csrf-state-was-changed"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["value"], "csrf-state-was-changed")
+        self.assertEqual(
+            client.session["lab_csrf_value"],
+            "csrf-state-was-changed",
+        )
+
+
 class BrokenLabRceTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(

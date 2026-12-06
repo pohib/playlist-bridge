@@ -118,3 +118,17 @@ def insecure_requests_redirect_probe(request):
         "proxy_authorization_forwarded": leaked_header is not None,
         "captured_header": leaked_header,
     })
+
+
+
+@login_required
+@never_cache
+@require_POST
+def insecure_csrf_state_change(request):
+    """Change per-session state without a CSRF token (intentional CSRF lab)."""
+    value = request.POST.get("value", "")
+    if not value or len(value) > 80:
+        return JsonResponse({"error": "value is required (max 80 chars)"}, status=400)
+    request.session["lab_csrf_value"] = value
+    request.session.modified = True
+    return JsonResponse({"changed": True, "value": value})
