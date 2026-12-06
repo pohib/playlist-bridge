@@ -1,0 +1,108 @@
+# Матрица покрытия SAST / DAST и анализ пропусков
+
+## 1. Назначение и текущая граница
+
+Этот документ фиксирует, что именно сканируют CI-инструменты, какие поверхности они не покрывают автоматически и какие ручные проверки обязательны. Наличие правила в конфигурации сканера не означает, что оно было исполнено на каждом endpoint или что соответствующая уязвимость присутствует.
+
+Ключевое различие текущего workflow:
+
+- **SAST/SCA job** проверяет исходный код ветки, включая лабораторные handlers, зависимости и Git history.
+- **DAST job** поднимает обычный `compose.yaml` и сканирует защищённую конфигурацию приложения. Он не использует `compose.vulnerable.yaml`, поэтому намеренно уязвимые `/_lab/*` маршруты не входят в этот DAST scope.
+- **LAB regression tests** проверяют отдельные уязвимые handlers тест-клиентом, но не заменяют сетевое сканирование работающего vulnerable overlay.
+- **OpenAPI DAST** сканирует `/api/v1/openapi.json`; лабораторные маршруты не являются частью штатной OpenAPI схемы.
+
+Следовательно, отсутствие находки в ZAP на текущем production-like stack не доказывает отсутствие уязвимости в isolated vulnerable routes.
+
+## 2. Состав CI и пределы обнаружения
+
+| Инструмент | Scope | Что может обнаружить | Типичные слепые зоны |
+|---|---|---|---|
+| Ruff | Python source | ошибки качества/стиля | не security scanner |
+| Bandit | `config`, `transfer` | известные опасные Python API и patterns | ограниченный data-flow; Django business authorization и межпроцедурный taint |
+| Semgrep `p/security-audit`, `p/owasp-top-ten` | Python source | правила по source/sink и небезопасным шаблонам | custom framework flows, данные из БД/внешнего API, динамические маршруты |
+| CodeQL `security-extended` | Python source | taint/data-flow queries и известные классы | неизвестные источники/санитайзеры, зависимости/динамическая конфигурация, runtime-only flaws |
+| pip-audit | runtime/dev manifests | опубликованные advisories версий пакетов | логика приложения, неполные/транзитивные runtime inventory при неверном manifest |
+| Trivy FS | репозиторий и manifests | известные CVE, misconfiguration/secrets по включённым scanners | runtime-only behavior и недоступные внешние сервисы |
+| Gitleaks | Git history | похожие на секреты строки | фиктивные токены не обязательно являются секретами; semantic secrets могут не распознаться |
+| OWASP ZAP full scan | защищённый Compose URL scope | HTTP misconfig, XSS, SQLi, redirects, SSRF rules при достижимом параметре и наблюдаемом sink | не знает скрытые маршруты, не создаёт корректные бизнес-объекты, не моделирует произвольные taint paths |
+| OWASP ZAP API scan | OpenAPI | проверки описанных API endpoints | неописанные URL и HTML-only/admin/lab endpoints |
+
+## 3. Почему SSRF не появился в отчётах
+
+В `.zap/rules.tsv` включено правило 40046 (Server-side request forgery) со статусом FAIL. Это означает только, что найденная SSRF alert будет считаться блокирующей. Это не заставляет ZAP автоматически создать подходящий source→sink path.
+
+Для подтверждения SSRF должны одновременно существовать:
+
+1. доступный атакующему источник URL/host/path;
+2. серверный компонент, который выполняет запрос к этому значению;
+3. достижимый endpoint и подходящая роль;
+4. наблюдаемое обращение к адресу, который должен быть недоступен из внешнего контекста;
+5. исключение легитимных provider allowlists и внешних redirect-only операций.
+
+### 3.1 Обнаруженные исходящие HTTP-поверхности
+
+| Компонент | Источник адреса | Контроль в коде | Текущий вывод |
+|---|---|---|---|
+| `library_artwork_proxy.fetch_provider_artwork` | `LibraryTrack.cover_url` из принадлежащего пользователю трека | HTTPS, allowlist доменов, порт 443, нет userinfo, redirect проверяется вручную, лимит размера | server-side fetch существует, но произвольный host не принимается. DNS/IP destination enforcement отдельно не подтверждён |
+| `YandexMusicClient._request_yandex_url` | download URL от Yandex API | HTTPS и suffix allowlist `yandex.net/yandex.ru`, redirects проверяются вручную | fetch ограничен доменами провайдера; DNS/IP enforcement отдельно не подтверждён |
+| `open_vk_track_audio` | URL из ответа VK API | timeout, redirects выключены, но в этой функции нет отдельной host allowlist | требует отдельного runtime/whitebox доказательства доверенности источника и проверки допустимых адресов; пока не классифицировать как подтверждённый SSRF |
+| `free_music_catalog_search` | URL константы iTunes/Deezer API | фиксированные HTTPS origins | пользователь управляет query, но не host назначения |
+| `safe_provider_source_url` | URL из модели | provider host allowlist | только внешний redirect пользователя; не server-side fetch и сам по себе не SSRF |
+
+### 3.2 Почему автоматический сканер мог пропустить эти пути
+
+- ZAP сканирует защищённую конфигурацию, а не vulnerable overlay.
+- Cover proxy требует аутентификации, валидный UUID трека и принадлежность трека текущему профилю. Без созданного объекта с валидным provider URL сканер не доходит до upstream fetch.
+- URL для VK/Yandex playback формируются ответом API провайдера, а не произвольным query-параметром. ZAP не знает, как получить валидный provider track и авторизованный токен.
+- CodeQL/Semgrep могут не считать ответ стороннего SDK/БД tainted source, если соответствующий flow не моделируется.
+- Правило SSRF не подтверждает DNS rebinding, IP-literal или redirect policy без фактического сетевого теста.
+- Отсутствие alert означает «не обнаружено в данном scope», а не «SSRF отсутствует».
+
+### 3.3 Обязательные ручные проверки SSRF boundary
+
+1. Для cover proxy проверить владельца объекта, provider host allowlist, IP literals, userinfo, нестандартные порты, trailing dot, смешанный регистр, IPv6 и redirect chain.
+2. Проверить DNS A/AAAA resolution allowlisted host и запрет private, loopback, link-local, multicast, unspecified и reserved ranges; оценить DNS rebinding/TOCTOU. Не направлять запросы на реальные metadata endpoints.
+3. Для Yandex/VK playback сохранить только безопасный hostname из ответа провайдера, проверить redirect и конечный hostname на каждом переходе.
+4. В тестах использовать локальный HTTP mock server и зарезервированные адреса RFC 5737; не делать запросы к реальным cloud metadata endpoints.
+5. Если будет доказан user-controlled URL → arbitrary server-side request или обход allowlist, создать отдельный SSRF LAB с воспроизводимым PoC и регрессией. До этого не маркировать SSRF как confirmed finding.
+
+## 4. Почему не обнаружились остальные LAB
+
+| LAB / класс | SAST/DAST причина возможного пропуска | Обязательное подтверждение |
+|---|---|---|
+| DEBUG information disclosure | нужен exception/404 path с DEBUG settings; DAST использует DEBUG=false | отдельный запрос к несуществующему URL в vulnerable overlay |
+| Weak SECRET_KEY/static secrets | фиктивные строки могут не выглядеть как реальные credentials; Bandit/ZAP не оценивают entropy/usage | конфигурационный diff, поиск использования и тест подписи/сессии только на фиктивных данных |
+| CSRF disabled | ZAP может не знать state-changing route и валидный бизнес-flow; API scan проверяет только OpenAPI | browser-based CSRF flow, token/cookie/origin matrix |
+| IDOR | требует двух пользователей и синтетического объекта, правильного UUID и сравнения ответов | два независимых cookie jars и owner/foreign request |
+| Python eval RCE | статический sink может быть найден, но HTTP reachability/authz требует runtime | локальный marker-only POST; CodeQL/Semgrep findings + test |
+| NLTK/Requests CVE | dependency scanners видят версии, но не подтверждают вызов уязвимого sink | lock/version evidence + безопасный marker PoC |
+| SQLi | параметр должен достигнуть SQL query; ORM/DB backend влияет на поведение | PostgreSQL integration test, ручной Repeater, reference ORM comparison |
+| Upload validation | нужен multipart с точными extension/MIME/magic bytes и последующим использованием файла | тест upload pipeline; отдельно доказать/не заявлять RCE |
+| Open Redirect | нужен контролируемый `next` parameter и redirect response | Location header tests и allowlist behavior |
+| Admin authorization | скрытые admin routes и role matrix не выводятся из стартовой страницы; нужен staff/superuser context | LAB-11, U1/S1/SU role matrix, прямые запросы |
+
+## 5. Исправление покрытия в CI
+
+Основные pytest tests запускаются на PostgreSQL 17 и Redis 8. Это делает SQLi tests диалектно-репрезентативными для production Compose. SQLite не является базовым backend CI для security tests.
+
+Для DAST необходимо разделять два профиля:
+
+- **Protected DAST:** обычный Compose deployment, ожидаемая безопасная конфигурация, blocking policy.
+- **Broken DAST:** только loopback isolated vulnerable overlay, синтетические учётные записи и отдельный отчёт. Ожидаемые LAB alerts должны быть перечислены в отдельной baseline policy; новые/неожиданные alerts должны оставаться видимыми. Не смешивать результаты с protected DAST и не публиковать vulnerable стенд.
+
+До включения Broken DAST требуется подготовить seed script для объектов, которые нужны сканерам: два пользователя, приватные playlists/tracks, upload test object и admin-role fixtures. Для каждого скрытого LAB URL задавать явный scan seed; не полагаться только на spider discovery. Для POST endpoints задавать безопасные тестовые параметры и ограниченные marker payloads.
+
+## 6. Формат вывода сканера
+
+Для каждого запуска сохранять:
+
+- commit SHA, workflow run ID, Docker image digest и настройки;
+- scope URL и role/session;
+- версии scanner/ruleset;
+- количество проверенных URL/parameters и spider coverage;
+- alerts с rule ID, risk, confidence и evidence;
+- исключённые URL и причины;
+- false positive/false negative disposition с владельцем и датой;
+- ручные подтверждения, request/response и SHA-256 артефактов.
+
+Не сравнивать число Critical alerts разных scanners как показатель полноты. Severity зависит от rule mapping, confidence, scope, данных и доступности endpoint.
