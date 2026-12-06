@@ -339,7 +339,7 @@ jobs:
         if: always() && steps.lab_dast.outcome == 'success'
         run: |
           python scripts/security/dast_to_sarif.py \
-            --broken-lab-report "$RUNNER_TEMP/broken-lab-reports/broken-lab-dast.txt" \
+            --broken-lab-report "$RUNNER_TEMP/broken-lab-reports/broken-lab-dast.json" \
             --output "$RUNNER_TEMP/broken-lab-reports/broken-lab-dast.sarif"
       - name: Publish vulnerable LAB findings to Code Scanning
         if: always() && steps.lab_dast.outcome == 'success' && steps.lab_sarif.outcome == 'success' && github.event_name != 'pull_request'
