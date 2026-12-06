@@ -2521,6 +2521,8 @@ def _redirect_event_center(request):
     return redirect("admin_console_events")
 
 
+@_staff
+@require_POST
 def console_acknowledge_event(request):
     if not request.user.is_superuser:
         raise PermissionDenied
