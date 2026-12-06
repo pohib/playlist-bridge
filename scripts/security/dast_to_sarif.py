@@ -7,7 +7,6 @@ It does not invent an HTTP finding for LAB-02 (static configuration/secrets).
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -127,9 +126,6 @@ def _security_score(severity: str) -> str | None:
 def _level(severity: str) -> str:
     return {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}.get(severity.lower(), "warning")
 
-def _stable_fingerprint(rule_id: str, uri: str, message: str) -> str:
-    return hashlib.sha256(f"{rule_id}|{uri}|{message}".encode()).hexdigest()
-
 def _result(rule_id: str, title: str, description: str, severity: str, artifact_uri: str,
             cwe: str | None = None, evidence: str | None = None,
             properties: dict[str, Any] | None = None, start_line: int = 1) -> dict[str, Any]:
@@ -144,9 +140,6 @@ def _result(rule_id: str, title: str, description: str, severity: str, artifact_
                 "region": {"startLine": start_line},
             }
         }],
-        "partialFingerprints": {
-            "primaryLocationLineHash": _stable_fingerprint(rule_id, artifact_uri, message)
-        },
         "properties": {"severity": severity, **(properties or {})},
     }
     if cwe:
