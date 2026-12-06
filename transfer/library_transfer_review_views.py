@@ -21,6 +21,7 @@ from .services.library_transfer_review import (
     select_transfer_candidate as apply_transfer_candidate,
 )
 from .services.library_transfer_review import (
+    skip_all_pending_transfer_items,
     skip_transfer_item as skip_pending_transfer_item,
 )
 from .services.library_transfer_review_queries import (
@@ -242,6 +243,25 @@ def skip_transfer_item(request, transfer_id, item_id):
         return redirect("transfer_review", transfer_id=transfer_id)
 
     message = f"«{item.source_track.title}» пропущен."
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"ok": True, "message": message})
+    messages.info(request, message)
+    return redirect("transfer_review", transfer_id=review.pk)
+
+
+@require_POST
+def skip_all_transfer_items(request, transfer_id):
+    try:
+        review, items = skip_all_pending_transfer_items(
+            profile=_profile(request),
+            transfer_id=transfer_id,
+        )
+    except TransferError as exc:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": str(exc)}, status=400)
+        messages.error(request, str(exc))
+        return redirect("transfer_review", transfer_id=transfer_id)
+    message = f"Пропущено композиций: {len(items)}. Ручная проверка завершена."
     if request.headers.get("Accept") == "application/json":
         return JsonResponse({"ok": True, "message": message})
     messages.info(request, message)
