@@ -102,7 +102,7 @@
   const csrf = document.querySelector("#transfer-ajax-csrf [name=csrfmiddlewaretoken]")?.value || "";
   const names = {queued: "В очереди", running: "Выполняется", review: "Требует проверки", completed: "Завершён", failed: "Ошибка"};
   const stageNames = {queued: "Ожидает запуска", preparing: "Подготовка подключения", matching: "Поиск совпадений", publishing: "Создание плейлиста и добавление треков", review: "Ожидает ручной проверки", completed: "Завершено", failed: "Ошибка"};
-  let stopped = false, inFlight = false, failures = 0, timer = null;
+  let stopped = false, inFlight = false, failures = 0, timer = null, pollCount = 0;
   let lastItemsSignature = "", lastItemsCursor = "";
   let liveItems = new Map();
   const text = (node, value) => { if (node) node.textContent = String(value ?? ""); };
@@ -208,13 +208,14 @@
   };
   const refresh = async () => {
     const url = new URL(endpoint, window.location.href);
-    if (lastItemsCursor && ["running", "review"].includes(panel.dataset.transferStatus)) {
+    const forceFullSnapshot = ++pollCount % 10 === 0;
+    if (!forceFullSnapshot && lastItemsCursor && ["running", "review"].includes(panel.dataset.transferStatus)) {
       url.searchParams.set("items_since", lastItemsCursor);
     }
     const response = await fetch(url.toString(), {headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store"});
     if (!response.ok) throw new Error("status request failed");
     const data = await response.json();
-    if (["running", "review"].includes(data.status) && lastItemsCursor) {
+    if (!forceFullSnapshot && ["running", "review"].includes(data.status) && lastItemsCursor) {
       (data.items || []).forEach(item => liveItems.set(item.id, item));
       data.items = [...liveItems.values()].sort((a, b) => a.position - b.position);
     } else {
