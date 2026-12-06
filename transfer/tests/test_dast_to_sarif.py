@@ -93,3 +93,68 @@ def test_all_lab_sarif_anchors_resolve_to_real_source_lines():
     for spec in LAB_RULES.values():
         line_number = _source_line(spec["source"], spec["source_needle"])
         assert line_number > 0
+
+
+def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_path):
+    full_report = tmp_path / "zap-full.json"
+    api_report = tmp_path / "zap-api.json"
+    full_report.write_text(
+        json.dumps({
+            "site": [{
+                "@name": "http://127.0.0.1:8000",
+                "alerts": [{
+                    "pluginid": "100001",
+                    "alert": "Unexpected Content-Type",
+                    "riskcode": "1",
+                    "riskdesc": "Low",
+                    "desc": "Unexpected content type.",
+                    "solution": "Set the correct content type.",
+                    "instances": [
+                        {"uri": "http://127.0.0.1:8000/api/a", "method": "GET"},
+                        {"uri": "http://127.0.0.1:8000/api/b", "method": "POST"},
+                    ],
+                }],
+            }],
+        }),
+        encoding="utf-8",
+    )
+    api_report.write_text(
+        json.dumps({
+            "site": [{
+                "@name": "http://127.0.0.1:8000",
+                "alerts": [
+                    {
+                        "pluginid": "100001",
+                        "alert": "Unexpected Content-Type",
+                        "riskcode": "1",
+                        "riskdesc": "Low",
+                        "desc": "Unexpected content type.",
+                        "solution": "Set the correct content type.",
+                        "instances": [{"uri": "http://127.0.0.1:8000/api/c", "method": "GET"}],
+                    },
+                    {
+                        "pluginid": "100000",
+                        "alert": "Client Error response",
+                        "riskcode": "0",
+                        "riskdesc": "Informational",
+                        "instances": [{"uri": "http://127.0.0.1:8000/api/missing"}],
+                    },
+                ],
+            }],
+        }),
+        encoding="utf-8",
+    )
+
+    sarif = build_sarif([full_report, api_report], None)
+    results = sarif["runs"][0]["results"]
+
+    assert len(results) == 1
+    finding = results[0]
+    assert finding["ruleId"] == "ZAP-100001"
+    assert finding["properties"]["instance_count"] == 3
+    assert finding["properties"]["endpoints"] == [
+        "http://127.0.0.1:8000/api/a",
+        "http://127.0.0.1:8000/api/b",
+        "http://127.0.0.1:8000/api/c",
+    ]
+    assert "Affected endpoints (3)" in finding["message"]["text"]
