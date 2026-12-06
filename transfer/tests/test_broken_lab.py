@@ -1,7 +1,28 @@
+from importlib import import_module
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
+
+
+class BrokenLabConfigurationTests(TestCase):
+    def test_vulnerable_settings_expose_the_documented_misconfigurations(self):
+        vulnerable = import_module("config.settings_vulnerable")
+
+        self.assertTrue(vulnerable.DEBUG)
+        self.assertEqual(
+            vulnerable.SECRET_KEY,
+            "playlist-bridge-broken-lab-insecure-secret-key",
+        )
+        self.assertEqual(
+            vulnerable.DEMO_INTERNAL_API_TOKEN,
+            "pb-demo-static-token-do-not-reuse",
+        )
+        self.assertNotIn(
+            "django.middleware.csrf.CsrfViewMiddleware",
+            vulnerable.MIDDLEWARE,
+        )
 
 
 @override_settings(ROOT_URLCONF="config.vulnerable_urls")
