@@ -32,7 +32,7 @@
 ## 5. Оценка риска
 
 - **CWE-200:** Exposure of Sensitive Information to an Unauthorized Actor.
-- **CVE-2023-32681:** указывать только при подтверждённой версии и соответствии сценарию advisory.
+- **CVE-2023-32681:** affected Requests `>=2.3.0,<2.31.0`; patched начиная с `2.31.0`. Официальный advisory: [GHSA-j8r2-6x86-q33q](https://github.com/psf/requests/security/advisories/GHSA-j8r2-6x86-q33q).
 - Подтверждено offline: формирование заголовка с фиктивными credentials.
 - Не подтверждено: сетевой эксфильтрационный запрос, утечка настоящих credentials, достижимость сценария из бизнес-функции.
 - Для полноценного вывода об уязвимости приложения требуется доказать реальный контролируемый redirect path.
@@ -57,7 +57,7 @@
 | Методика | Blackbox → Whitebox → dependency fix → retest |
 | Точка входа / метод | POST /_lab/cve/requests-redirect/; offline probe |
 | CWE / CVE | CWE-200 / CVE-2023-32681 |
-| CVSS | [официальный advisory score и применимость к реальному call path] |
+| CVSS | Upstream CVSS 3.1: 6.1, `CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:N/A:N`; app-level оценка зависит от доказанной достижимости redirect path |
 | Актив / CIA | Proxy credentials и HTTP-запросы; фактическое влияние на конфиденциальность |
 | Предусловия / роль | [доступ к функции, конфигурация proxy, контролируемый redirect path] |
 | Инструменты и версии | [Python, Requests, Burp, Docker и версии] |
@@ -80,4 +80,4 @@
 
 **Шаблон описания результата:** «В LAB-07 исследовано поведение Requests [версия] при обработке redirect и proxy credentials. Offline-проверка сформировала [результат] с фиктивными учётными данными. Whitebox-анализ [подтвердил/не подтвердил] достижимость соответствующего механизма из бизнес-функции приложения. Результат сопоставлен с CVE-2023-32681. Сетевой запрос не выполнялся. После обновления [версия] результат retest [факт]».
 
-**Приложения:** E-01 offline request/response; E-02 версия Requests; E-03 call-path analysis; E-04 advisory; E-05 diff и retest. Не включать реальные proxy credentials.
+**Приложения:** E-01 offline request/response; E-02 версия Requests; E-03 call-path analysis; E-04 официальный GHSA advisory; E-05 diff и retest. Не включать реальные proxy credentials.
