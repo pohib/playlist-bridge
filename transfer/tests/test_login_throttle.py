@@ -47,7 +47,8 @@ class LoginThrottleTests(TestCase):
     def test_login_does_not_reflect_untrusted_next_query_parameter(self):
         payload = '"><svg/onload=alert(1)>'
 
-        response = self.client.get(reverse("login"), {"next": payload})
+        with patch("transfer.auth_views.render", side_effect=self._render_login):
+            response = self.client.get(reverse("login"), {"next": payload})
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, payload)
