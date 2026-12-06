@@ -279,6 +279,131 @@ class LibraryTransferCreationServiceTests(TestCase):
         client.create_playlist.assert_not_called()
         client.add_items.assert_not_called()
 
+    def test_confirmed_publish_rejects_malformed_matching_snapshots(self):
+        malformed_snapshots = (
+            {
+                str(self.first.pk): {
+                    "matched": "not-an-object",
+                    "candidates": [],
+                }
+            },
+            {
+                str(self.first.pk): {
+                    "matched": {
+                        "id": "A" * 22,
+                        "uri": "spotify:track:" + "B" * 22,
+                        "url": "",
+                    },
+                    "candidates": [],
+                }
+            },
+            {
+                str(self.first.pk): {
+                    "matched": None,
+                    "candidates": {"not": "a-list"},
+                }
+            },
+            {
+                str(self.first.pk): {
+                    "matched": None,
+                    "candidates": ["not-an-object"],
+                }
+            },
+        )
+        for snapshot in malformed_snapshots:
+            with self.subTest(snapshot=snapshot):
+                review = LibraryTransfer.objects.create(
+                    profile=self.profile,
+                    source_playlist=self.playlist,
+                    target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                    provider_playlist_id="",
+                    status=LibraryTransfer.Status.RUNNING,
+                    stage="publishing",
+                )
+                LibraryTransferOperation.objects.create(
+                    transfer=review,
+                    operation_key="initial-publish",
+                    operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+                    status=LibraryTransferOperation.Status.SUCCEEDED,
+                    result={
+                        "provider": LibraryPlaylist.Provider.SPOTIFY,
+                        "intended_track_ids": [],
+                        "provider_result": "B" * 22,
+                        "matching_snapshot": snapshot,
+                    },
+                )
+                client = Mock()
+                client.search.return_value = [{
+                    "id": "A" * 22,
+                    "uri": "spotify:track:" + "A" * 22,
+                    "name": "Matched track",
+                    "artists": [{"name": "Artist"}],
+                    "duration_ms": 180000,
+                    "external_urls": {
+                        "spotify": "https://open.spotify.com/track/" + "A" * 22,
+                    },
+                }]
+
+                with self.assertRaises(TransferError):
+                    create_library_transfer(
+                        playlist=self.playlist,
+                        target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                        tracks=[self.first],
+                        client=client,
+                        token="access-token",
+                        safe_candidate_url=self.safe_url,
+                        review=review,
+                    )
+
+                client.create_playlist.assert_not_called()
+                client.add_items.assert_not_called()
+
+    def test_confirmed_legacy_publish_without_snapshot_is_blocked(self):
+        review = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=self.playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="",
+            status=LibraryTransfer.Status.RUNNING,
+            stage="publishing",
+        )
+        LibraryTransferOperation.objects.create(
+            transfer=review,
+            operation_key="initial-publish",
+            operation_type=LibraryTransferOperation.Type.INITIAL_PUBLISH,
+            status=LibraryTransferOperation.Status.SUCCEEDED,
+            result={
+                "provider": LibraryPlaylist.Provider.SPOTIFY,
+                "intended_track_ids": ["spotify:track:" + "A" * 22],
+                "provider_result": "B" * 22,
+            },
+        )
+        client = Mock()
+        client.search.return_value = [{
+            "id": "A" * 22,
+            "uri": "spotify:track:" + "A" * 22,
+            "name": "Matched track",
+            "artists": [{"name": "Artist"}],
+            "duration_ms": 180000,
+            "external_urls": {
+                "spotify": "https://open.spotify.com/track/" + "A" * 22,
+            },
+        }]
+
+        with self.assertRaisesMessage(TransferError, "снимка сопоставлений"):
+            create_library_transfer(
+                playlist=self.playlist,
+                target_provider=LibraryPlaylist.Provider.SPOTIFY,
+                tracks=[self.first],
+                client=client,
+                token="access-token",
+                safe_candidate_url=self.safe_url,
+                review=review,
+            )
+
+        client.create_playlist.assert_not_called()
+        client.add_items.assert_not_called()
+
     def test_uncertain_initial_publish_is_not_replayed(self):
         client = Mock()
         client.search.return_value = [{
