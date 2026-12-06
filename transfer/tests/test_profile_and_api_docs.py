@@ -108,6 +108,7 @@ class PlayerAndProfileStyleRegressionTests(TestCase):
             "transfer/styles/main-player-equalizer.css",
             "transfer/styles/main-yandex.css",
             "transfer/styles/main-transfers.css",
+            "transfer/styles/main-transfer-review.css",
         )
         stylesheets = []
         for stylesheet_path in stylesheet_paths:
