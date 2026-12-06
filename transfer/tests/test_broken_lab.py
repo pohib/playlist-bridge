@@ -102,7 +102,8 @@ class BrokenLabCsrfTests(TestCase):
 
     def test_restoring_csrf_middleware_rejects_missing_token_and_accepts_valid_token(self):
         from django.conf import settings
-        from django.test import Client, override_settings as local_override_settings
+        from django.test import Client
+        from django.test import override_settings as local_override_settings
 
         middleware = list(settings.MIDDLEWARE)
         auth_index = middleware.index("django.contrib.auth.middleware.AuthenticationMiddleware")
