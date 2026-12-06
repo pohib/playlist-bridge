@@ -17,7 +17,7 @@
 
     export BASE=http://127.0.0.1:8001
     mkdir -p evidence/lab05
-    nmap -n -Pn -sT -sV -p 8000 127.0.0.1 -oN evidence/lab05/nmap.txt
+    bash scripts/security/kali_recon.sh "$BASE" evidence/lab05/recon
     whatweb -a 1 "$BASE/" | tee evidence/lab05/whatweb.txt
 
 Через браузер Kali + Burp Proxy пройти доступные функции, формы, инструменты импорта/поиска и AJAX операции. В HTTP history выделить POST endpoints, записать поля, Content-Type, требуемую роль, ограничения длины и формат ответа. Затем выполнить ZAP Spider в scope BASE. Только после пассивного обхода допускается низкоскоростной ffuf common.txt discovery на loopback.
