@@ -53,7 +53,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "cve": "CVE-2026-78683",
         "severity": "critical",
         "description": "The synthetic pickle marker was processed by the vulnerable NLTK model-loading path.",
-        "remediation": "Upgrade NLTK to a maintained patched release (at least 3.10.3 for the documented advisory set), reject untrusted pickle artifacts, verify provenance and integrity, and isolate model-loading workers.",
+        "remediation": "Upgrade NLTK to 3.10.0 or later (3.10.0 is the first fixed release for CVE-2026-78683); prefer the latest maintained release, recheck subsequent advisories, reject untrusted pickle artifacts, verify provenance and integrity, and isolate model-loading workers.",
     },
     "08": {
         "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 248},
