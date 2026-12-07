@@ -2,6 +2,17 @@
 
 Общий этап подготовки. Он не заменяет профильный гайд: после настройки стенда вернитесь к конкретной LAB.
 
+## 0. Инструменты Kali
+
+Если нужные CLI-инструменты отсутствуют, установите их один раз:
+
+```bash
+sudo apt update
+sudo apt install -y nmap whatweb curl ffuf nikto seclists
+```
+
+`apt update` обновляет индекс пакетов; `apt install` устанавливает перечисленные пакеты; `-y` автоматически подтверждает установку. Burp Suite и OWASP ZAP — отдельные GUI-инструменты; используйте их только при наличии установленного и настроенного экземпляра.
+
 ## 1. Границы и схема
 
 - Цель — только собственный Playlist Bridge на ветке `broken`, запущенный через `compose.yaml` + `compose.vulnerable.yaml`.
@@ -20,7 +31,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
-Для запуска на том же компьютере оставьте `LAB_BIND_ADDRESS=127.0.0.1`. Для Kali VM укажите host-only IPv4 хоста вместо loopback и разреши входящий TCP 8001 только на host-only интерфейсе в локальном firewall.
+Для запуска на том же компьютере оставьте `LAB_BIND_ADDRESS=127.0.0.1`. Если Kali находится в отдельной VM, укажите host-only IPv4 хоста в двух переменных `.env`: `LAB_BIND_ADDRESS=<HOST_ONLY_IP>` и `DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost,<HOST_ONLY_IP>`. Иначе Django может отклонить запрос из-за проверки Host. Разрешите входящий TCP 8001 только на host-only интерфейсе в локальном firewall; не добавляйте публичный/WAN IP.
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml config --quiet
@@ -89,7 +100,29 @@ Cookie jars содержат действующие session IDs. Не комми
 rm -f owner.cookies reader.cookies staff.cookies
 ```
 
-## 5. Общие флаги CLI
+## 5. Работа с Burp Suite и OWASP ZAP
+
+### Burp Suite
+
+1. Запустите Burp Suite и откройте Proxy → Proxy settings. Убедитесь, что локальный listener работает на `127.0.0.1:8080`.
+2. В браузере Kali задайте HTTP и HTTPS proxy `127.0.0.1`, порт `8080`. Для текущих LAB используется HTTP loopback; не направляйте через этот listener посторонний трафик.
+3. В Proxy → Intercept установите `Intercept is off`, чтобы браузер не останавливался на каждом запросе. Запросы продолжат отображаться в Proxy → HTTP history.
+4. В HTTP history отфильтруйте host `127.0.0.1:8001`. Найдите запрос, возникший после конкретного действия в интерфейсе; не угадывайте endpoint.
+5. Нажмите правой кнопкой по запросу → Send to Repeater. В Repeater измените только проверяемое поле/ID/параметр, сохраните метод и остальные заголовки, затем нажмите Send.
+6. Сравните исходный и изменённый response: status, Location, Content-Type, JSON fields и синтетические маркеры. Для каждой роли используйте отдельный browser profile/session: важна реальная session cookie, а не только username в теле запроса.
+7. Перед сохранением доказательства замаскируйте Cookie, Set-Cookie, Authorization, CSRF tokens и пароли.
+
+Для HTTP loopback-сценариев сертификат Burp не нужен. Если браузер неожиданно обращается к внешнему адресу, остановите проверку и проверьте proxy settings/scope.
+
+### OWASP ZAP
+
+1. Создайте Context с единственным включением `http://127.0.0.1:8001/.*`; для host-only VM укажите её host-only адрес и порт 8001.
+2. Выполните Spider только в этом Context. Просмотрите Sites tree и найденные URL.
+3. Запустите Passive Scan и изучите Alerts. Сканерные alerts — гипотезы, а не подтверждение уязвимости.
+4. Не запускайте Active Scan по всему сайту. Если активная проверка нужна, ограничьте её точным маршрутом и тестовым аккаунтом из соответствующей LAB; не сканируйте OAuth callbacks и реальные внешние интеграции.
+5. Повторите значимый запрос вручную в Burp Repeater/curl и проверьте фактическое тело/изменение состояния.
+
+## 6. Общие флаги CLI
 
 | Флаг | Значение |
 |---|---|
@@ -109,10 +142,23 @@ rm -f owner.cookies reader.cookies staff.cookies
 | `curl -D -` | Напечатать response headers в stdout |
 | `curl -o /dev/null` | Отбросить response body |
 | `curl -L` | Следовать redirect; в LAB-10 намеренно не использовать |
+| `docker compose -f FILE` | Объединить Compose-файлы; порядок важен, последующие переопределяют предыдущие |
+| `config --quiet` | Проверить итоговую конфигурацию без печати полного config |
+| `up -d --build` | Пересобрать образы (`--build`) и запустить сервисы в фоне (`-d`) |
+| `ps` | Показать состояние сервисов текущего Compose project |
+| `exec -T` | Выполнить команду в контейнере без псевдотерминала; удобно для скриптов/CI |
+| `exec -e NAME=value` | Передать переменную окружения только запускаемой команде в контейнере |
+| `down` | Остановить контейнеры/сеть Compose project, сохранив named volumes |
+| `down -v` | Дополнительно удалить named volumes и данные БД/Redis; использовать только для полного сброса |
+| `logs --tail=100` | Показать последние 100 строк логов указанных сервисов |
+| `exec web COMMAND` | Запустить COMMAND внутри работающего сервиса web |
+| `python manage.py shell -c CODE` | Выполнить Python CODE в контексте Django settings/app и завершить shell |
+| `python manage.py test LABEL` | Запустить указанный Django test module/class |
+| `python3 SCRIPT.py` | Запустить локальный Python-скрипт; относительные пути считаются от текущего каталога |
 
 Профильный LAB объясняет точные поля формы, роль, baseline, ожидаемый ответ, контрольный сценарий и retest. Не считайте HTTP 200 доказательством без проверки тела ответа и фактического изменения/раскрытия синтетических данных.
 
-## 6. Остановка и очистка
+## 7. Остановка и очистка
 
 На хосте остановите этот Compose project:
 
