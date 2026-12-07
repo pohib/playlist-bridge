@@ -30,7 +30,7 @@ INFORMAL_SECOND_PERSON = re.compile(
     r"подготовь|удостоверься|обратись|проследи|называй|заявляй|отслеживай|"
     r"подними|собери|выведи|определи|измерь|посчитай|объясни|разберись|"
     r"подтверди|пометь|ограничь|выдели|сверь|коммить|расширяй|приравнивай|"
-    r"хочешь|проверил|переиспользуй|можешь|сможешь|видишь|знаешь|нажимаешь|получаешь|открываешь|переходишь|проверяешь|запускаешь|выполняешь|создаёшь|сохраняешь|удаляешь|отправляешь|сравниваешь|выбираешь|меняешь|добавляешь|помнишь|понимаешь|используешь|делаешь|читаешь|смотришь|пишешь|готовишь|находишь|следуешь)\b",
+    r"хочешь|проверил|переиспользуй|можешь|сможешь|видишь|знаешь|нажимаешь|получаешь|открываешь|переходишь|проверяешь|запускаешь|выполняешь|создаёшь|сохраняешь|удаляешь|отправляешь|сравниваешь|выбираешь|меняешь|добавляешь|помнишь|понимаешь|используешь|делаешь|читаешь|смотришь|пишешь|готовишь|находишь|следуешь|обнаружишь|преувеличивай|исследуй|отправляй|разделяй|перехвати|перехватывай|подставляй|неиспользуй|несчитай|неделай|неотправляй|неисследуй|несохраняй|некопируй|неоткрывай|незапускай|непроверяй|не меняй|не добавляй)\b",
     re.IGNORECASE,
 )
 
@@ -100,6 +100,20 @@ def validate_guides(errors: list[str]) -> None:
                     "or a sourced score/vector"
                 )
 
+        if "Burp" in text and not re.search(
+            r"Burp[^\n]{0,100}(?:необязательн|альтернатив)|"
+            r"(?:необязательн|альтернатив)[^\n]{0,100}Burp",
+            text,
+            re.IGNORECASE,
+        ):
+            errors.append(f"{path.name}: Burp must be documented as optional, not required")
+        if not re.search(r"\bcurl\b", text, re.IGNORECASE):
+            errors.append(f"{path.name}: missing CLI-first curl workflow")
+        if path.name == "LAB-08-sqli-playlist-search.md":
+            for required in ("sqlmap -u", "--risk=1", "--technique=BE"):
+                if required not in text:
+                    errors.append(f"{path.name}: missing constrained sqlmap check {required}")
+
         if checks["remediation section"]:
             match = re.search(
                 r"^#{1,4} .*?(?:рекомендац.*устран|remediat).*?$([\s\S]*?)(?=^#{1,4} |\Z)",
@@ -108,6 +122,19 @@ def validate_guides(errors: list[str]) -> None:
             )
             if not match or len(re.sub(r"[\s|*_>#-]", "", match.group(1))) < 100:
                 errors.append(f"{path.name}: remediation section is too short or empty")
+
+
+    quickstart = LAB_DIR / "KALI-QUICKSTART.md"
+    if not quickstart.is_file():
+        errors.append("Missing Kali Quickstart: docs/security/labs/KALI-QUICKSTART.md")
+    else:
+        quickstart_text = quickstart.read_text(encoding="utf-8")
+        quickstart_prose = re.sub(r"```[\s\S]*?```", "", quickstart_text)
+        if INFORMAL_SECOND_PERSON.search(quickstart_prose):
+            errors.append("KALI-QUICKSTART.md: use formal second-person address (вы)")
+        for required in ("CLI-first", "sqlmap", "ffuf", "Nikto", "curl", "Burp Suite не является обязательной"):
+            if required.casefold() not in quickstart_text.casefold():
+                errors.append(f"KALI-QUICKSTART.md: missing {required} section")
 
 
 def validate_matrix(errors: list[str]) -> None:

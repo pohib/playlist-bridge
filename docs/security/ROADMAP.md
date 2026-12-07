@@ -123,3 +123,13 @@
 - [x] `validate_lab_guides.py` дополнен проверкой неформальных местоимений и повелительных форм вне fenced code blocks; проверка запускается в `broken-lab-dast` до старта стенда.
 - [x] LAB-07 разделяет offline PreparedRequest probe в приложении, loopback network harness Requests с фиктивными credentials и неподтверждённую эксплуатационную цепочку через бизнес-функцию Playlist Bridge.
 - [ ] Подтвердить validator и все jobs на актуальном commit; не считать CI успешным по частичным результатам.
+
+
+### CLI-first модель для LAB-01…LAB-11 (2026-12-08)
+
+- [x] Убрана зависимость методических сценариев от Burp Suite: разведка маршрутов выполняется через браузерные DevTools Network, а воспроизведение — командами `curl` и профильными CLI-инструментами.
+- [x] LAB-08 дополнен ограниченным запуском `sqlmap`: только GET-параметр `title`, cookie jar тестовой роли, PostgreSQL, `--technique=BE`, `--risk=1`, `--level=1`, один поток и без перечисления/выгрузки БД.
+- [x] В Quickstart добавлены `sqlmap`, Python Requests и `jq`, а также матрица инструмента по каждому LAB. Burp Repeater и ZAP оставлены необязательными дополнительными средствами.
+- [x] LAB-07 сохраняет самостоятельный Python Requests loopback harness; LAB-09 и LAB-10 используют прямые `curl` команды; LAB-11 — `ffuf`, `Nikto` и ролевые `curl` запросы.
+- [x] Validator расширен проверкой CLI-first curl в каждом LAB, необязательного статуса Burp, команды sqlmap в LAB-08 и формального стиля общего Quickstart.
+- [ ] Подтвердить документационный validator и все шесть CI jobs на новом commit; после CI отдельно провести ручной прогон команд из Kali VM.

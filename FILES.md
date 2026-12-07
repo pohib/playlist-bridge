@@ -138,7 +138,7 @@
 | `README.md` | Основная документация: возможности, запуск разработки, production deployment, API и эксплуатация. |
 | `FILES.md` | Этот справочник: назначение всех отслеживаемых файлов проекта, включая сам документ. |
 | `TESTING.md` | Инструкции по тестам, фаззингу, покрытию, CI и тестовым границам. |
-| `docs/security/labs/KALI-QUICKSTART.md` | Общий запуск loopback/host-only vulnerable Compose, создание synthetic fixtures, подготовка независимых cookie sessions и разбор общих CLI-флагов для LAB. |
+| `docs/security/labs/KALI-QUICKSTART.md` | CLI-first запуск loopback/host-only vulnerable Compose, synthetic fixtures, cookie sessions, карта инструментов по LAB, разбор curl/sqlmap/ffuf/Nikto и необязательные инструкции Burp/ZAP. |
 | `docs/security/labs/LAB-01…LAB-11.md` | Отдельные сценарии разведки, безопасного подтверждения, Whitebox root cause, remediation и retest; точные имена файлов находятся в каталоге `docs/security/labs/`. |
 | `compose.dev.yaml` | Development overlay: DEBUG, runserver, bind mounts и изолированный Compose project. |
 | `compose.yaml` | Основной production-like Docker Compose стек: Django, Nginx, Celery, PostgreSQL и Redis. |
