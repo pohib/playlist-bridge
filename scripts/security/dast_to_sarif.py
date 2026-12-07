@@ -80,7 +80,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Accept only relative local destinations or an explicit trusted-host allowlist; reject scheme-relative and external URLs and retest redirect chains.",
     },
     "11": {
-        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 303},
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 294},
         "title": "Administrative authorization boundary failure",
         "cwe": "CWE-862",
         "severity": "high",
