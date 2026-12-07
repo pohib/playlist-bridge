@@ -43,14 +43,15 @@ curl -sS -i http://127.0.0.1:8001/sitemap.xml
 
 ### 3.2 Baseline и гипотеза
 
-1. Загрузить небольшой безвредный тестовый MP3 и сохранить baseline.
-2. Через Burp Repeater повторить запрос с копией файла и изменить только filename/MIME, сохраняя остальные поля и сессию.
-3. Для лабораторного теста подготовить marker bytes, начинающиеся с MZ, но не являющиеся исполняемым файлом; filename — двойное расширение, MIME — audio/mpeg.
-4. Не загружать настоящий PE/EXE, не пытаться открыть/запустить загруженное содержимое и не проверять публичную выдачу файла.
+1. В DevTools → Network найдите штатный POST загрузки и зафиксируйте фактические URL, multipart field name, cookie и ответ. Поле `audio_file` и маршрут `/_lab/upload/mime/` ниже соответствуют текущему LAB-стенду; используйте их только после подтверждения в HTTP history.
+2. Выполните baseline-загрузку небольшого допустимого MP3 через `curl -F` из Приложения A. Сохраните статус и JSON-ответ; ожидается `accepted: true` для валидного файла.
+3. Повторите тот же запрос с benign marker-файлом, меняя только передаваемое имя на `proof.exe.mp3` и MIME на `audio/mpeg`. Для replay используйте curl; Burp Repeater — только необязательная альтернатива.
+4. Выполните negative control: отправьте тот же marker с запрещённым суффиксом `.exe` и MIME `application/octet-stream`; ожидается HTTP 415.
+5. Не загружайте настоящий PE/EXE, не пытайтесь открыть/запустить загруженное содержимое и не проверяйте публичную выдачу файла.
 
 ### 3.3 Подтверждение
 
-Положительное доказательство — сервер принимает и сохраняет безвредный marker-файл, полагаясь на заявленные filename/MIME, а ответ показывает фактический MZ header; поле execution_performed должно оставаться false. Контрольный запрос с запрещённым расширением/MIME должен быть отклонён. Сохранить request/response, SHA-256 файла и synthetic storage identifier.
+Положительное доказательство — сервер принимает и сохраняет безвредный marker-файл, полагаясь на заявленные filename/MIME, а ответ показывает фактический MZ header; поле execution_performed должно оставаться false. Одновременно подтвердите два контроля: валидный MP3 принимается, а запрос с запрещённым суффиксом/MIME отклоняется (HTTP 415). Сравнивайте ответы и storage metadata; один статус 200/400/415 без проверки JSON и факта сохранения недостаточен. Сохраните обезличенные request/response, SHA-256 файла и synthetic storage identifier.
 
 ## 4. Blackbox-гипотеза
 
@@ -124,9 +125,33 @@ curl -sS -i http://127.0.0.1:8001/sitemap.xml
 Nmap -n отключает DNS, -Pn пропускает host discovery, -sT делает TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — мягкий fingerprint; curl -sS -i показывает заголовки и тело. Найдите реальную форму загрузки через интерфейс и DevTools → Network; зафиксируйте фактический multipart field name. Повторите запрос через curl из этого приложения. Burp Repeater — необязательная альтернатива. В curl -b передаётся сессия; -F формирует multipart; @ прикладывает локальный файл; filename задаёт передаваемое имя; type — заявленный MIME. Используйте только короткий текстовый marker с MZ-префиксом, который не является исполняемым PE. Успех ограничен accepted=true и execution_performed=false. Это доказывает приём содержимого по метаданным, но не выполнение файла и не RCE. Ретест должен отклонить marker и сохранить загрузку допустимого MP3.
 
 
-### A.1 Команды безопасного upload-теста
+### A.1 Baseline, positive probe и negative control через curl
 
-    printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > proof.bin
-    curl -sS -i -b reader.cookies -F 'audio_file=@proof.bin;filename=proof.exe.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
+Сначала отправьте валидный MP3, который вы используете только как тестовый файл:
 
-printf создаёт короткий текстовый marker с MZ-префиксом, не являющийся исполняемым PE. В curl -b передаёт сессию; -F формирует multipart; audio_file — точное имя поля; @ прикладывает локальный файл; filename задаёт двойное расширение; type — заявленный MIME. Положительный результат ограничен accepted=true и execution_performed=false. Это подтверждает приём содержимого по метаданным, но не выполнение файла и не RCE. Не запускайте загруженный файл. После фиксации ответа очистите загруженный объект: скопируйте точное значение `stored_name` из JSON и на хосте выполните `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.core.files.storage import default_storage; default_storage.delete('PASTE_EXACT_STORED_NAME_HERE')"`. Замените placeholder полным `stored_name` из ответа, включая `lab_uploads/`; не удаляйте весь каталог. Команда выполняется в контексте Django storage и удаляет только один созданный тестом файл.
+\`\`\`bash
+curl -sS -i -b reader.cookies \
+  -F 'audio_file=@sample.mp3;type=audio/mpeg' \
+  http://127.0.0.1:8001/_lab/upload/mime/
+\`\`\`
+
+Замените \`sample.mp3\` на путь к вашему небольшому тестовому MP3. Ожидается HTTP 200 и \`"accepted": true\`. Затем выполните положительную проверку обхода метаданных:
+
+\`\`\`bash
+printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > proof.bin
+curl -sS -i -b reader.cookies \
+  -F 'audio_file=@proof.bin;filename=proof.exe.mp3;type=audio/mpeg' \
+  http://127.0.0.1:8001/_lab/upload/mime/
+\`\`\`
+
+И negative control с запрещёнными метаданными:
+
+\`\`\`bash
+curl -sS -i -b reader.cookies \
+  -F 'audio_file=@proof.bin;filename=proof.exe;type=application/octet-stream' \
+  http://127.0.0.1:8001/_lab/upload/mime/
+\`\`\`
+
+\`printf\` создаёт короткий текстовый marker с MZ-префиксом, не являющийся исполняемым PE. В curl \`-b\` передаёт сессию; \`-F\` формирует multipart; \`audio_file\` — имя поля, которое необходимо сверить с фактическим запросом в DevTools; \`@\` прикладывает локальный файл; \`filename\` задаёт передаваемое имя; \`type\` задаёт заявленный MIME. Ожидаемые результаты: валидный MP3 принимается; marker с двойным расширением и audio/mpeg принимается уязвимым handler и возвращает \`"content_starts_with_mz": true\`, \`"execution_performed": false\`; negative control отклоняется с HTTP 415. Это подтверждает только обход проверки метаданных, но не выполнение файла и не RCE. Не запускайте загруженный файл.
+
+После фиксации ответов очистите оба загруженных объекта по отдельности: для каждого скопируйте точное значение \`stored_name\` из JSON и на хосте выполните \`docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.core.files.storage import default_storage; default_storage.delete('PASTE_EXACT_STORED_NAME_HERE')"\`. Замените placeholder полным \`stored_name\` из ответа, включая \`lab_uploads/\`; не удаляйте весь каталог. Команда выполняется в контексте Django storage и удаляет только один созданный тестом файл.
