@@ -102,7 +102,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 | Методика | Blackbox → Whitebox → dependency fix → retest |
 | Точка входа / метод | POST /_lab/cve/nltk-model/; multipart model |
 | CWE / CVE | CWE-502 / CVE-2026-78683 |
-| OWASP WSTG | OWASP WSTG latest (2026): WSTG-INJT-22 — Insecure Deserialization; зафиксировать редакцию руководства при оформлении результата. |
+| OWASP WSTG | OWASP WSTG latest (рабочая редакция 2026): WSTG-INJT-20 — Insecure Deserialization; при оформлении результата зафиксировать дату и редакцию каталога, поскольку latest может изменяться. |
 | MITRE ATT&CK | Не назначается автоматически: локальный PoC и CWE/CVE сами по себе не доказывают конкретную технику ATT&CK; указывать технику только при совпадении с фактически наблюдавшимся поведением. |
 | CVSS | Upstream CVSS 3.1: 9.6 и CVSS 4.0: 9.4; app-level score пересчитать с учётом обязательной аутентификации endpoint и фактического пути загрузки |
 | Актив / CIA | Процесс web-контейнера, модельный артефакт и доступные процессу ресурсы |
