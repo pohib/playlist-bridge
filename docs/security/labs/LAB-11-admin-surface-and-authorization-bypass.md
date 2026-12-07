@@ -138,7 +138,7 @@ curl -sS http://127.0.0.1:8001/ | grep -Eo 'src="[^"]+\.js[^"]*"'
 Корневой `common.txt` не гарантирует обнаружение вложенного пути `/_lab/admin/`: словарь проверяется только на позиции `FUZZ`. Если предыдущий внешний ответ DEBUG действительно раскрыл префикс `/_lab/`, дополнительно проверьте только этот уже обнаруженный префикс:
 
 ```bash
-ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \\
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
   -u "http://127.0.0.1:8001/_lab/FUZZ" -mc all -fc 404 -rate 5 -t 5
 ```
 
