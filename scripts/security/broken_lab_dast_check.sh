@@ -58,7 +58,7 @@ import sys
 report_path, response_path = map(pathlib.Path, sys.argv[1:])
 report = json.loads(report_path.read_text(encoding="utf-8"))
 response = json.loads(response_path.read_text(encoding="utf-8"))
-if response.get("proxy_authorization_forwarded") is not True:
+if response.get("proxy_authorization_prepared") is not True:
     raise SystemExit("LAB-07 offline probe did not observe the expected prepared header")
 if response.get("redirect_destination") != "https://lab-destination.invalid/collect":
     raise SystemExit("LAB-07 redirect destination is not the fixed .invalid sink")
@@ -189,7 +189,7 @@ record_finding "06" "$BASE_URL/_lab/cve/nltk-model/" "POST multipart" "Authentic
 status="$(curl --silent --show-error --output "$TMP_DIR/requests.json" --write-out '%{http_code}' \
   --cookie "$READER_JAR" --request POST "$BASE_URL/_lab/cve/requests-redirect/")"
 [[ "$status" == "200" ]]
-grep -q '"proxy_authorization_forwarded": true' "$TMP_DIR/requests.json"
+grep -q '"proxy_authorization_prepared": true' "$TMP_DIR/requests.json"
 printf 'PASS LAB-07 offline Proxy-Authorization marker (HTTP %s)\n' "$status" >> "$REPORT"
 printf 'INFO LAB-07 offline component probe only; no network request sent\n' >> "$REPORT"
 record_offline_component_probe "$TMP_DIR/requests.json"
