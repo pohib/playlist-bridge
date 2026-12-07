@@ -88,7 +88,7 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
         "BROKEN-LAB-08": ("transfer/vulnerable_views.py", 248),
         "BROKEN-LAB-09": ("transfer/vulnerable_views.py", 39),
         "BROKEN-LAB-10": ("transfer/vulnerable_views.py", 206),
-        "BROKEN-LAB-11": ("transfer/vulnerable_views.py", 303),
+        "BROKEN-LAB-11": ("transfer/vulnerable_views.py", 294),
     }
     for result in run["results"]:
         physical = result["locations"][0]["physicalLocation"]
