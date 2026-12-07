@@ -15,6 +15,7 @@ from typing import Any
 SARIF_VERSION = "2.1.0"
 LAB_METADATA: dict[str, dict[str, Any]] = {
     "01": {
+        "source_location": {"uri": "config/settings_vulnerable.py", "start_line": 7},
         "title": "Django DEBUG error page disclosure",
         "cwe": "CWE-215",
         "severity": "high",
@@ -22,6 +23,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Disable DEBUG outside local development, use a generic error handler, and verify that 404/500 responses disclose no settings, paths, or route internals.",
     },
     "03": {
+        "source_location": {"uri": "config/settings_vulnerable.py", "start_line": 21},
         "title": "CSRF protection disabled",
         "cwe": "CWE-352",
         "severity": "medium",
@@ -29,6 +31,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Enable Django CsrfViewMiddleware, retain CSRF protection on state-changing views, and validate Origin/Referer and CSRF tokens in an authenticated retest.",
     },
     "04": {
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 60},
         "title": "Insecure direct object reference",
         "cwe": "CWE-639",
         "severity": "high",
@@ -36,6 +39,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Scope every object lookup to the authenticated user or an explicit authorization policy; test cross-user read and write attempts.",
     },
     "05": {
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 89},
         "title": "Python eval code injection",
         "cwe": "CWE-95",
         "severity": "critical",
@@ -43,6 +47,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Remove eval/exec on untrusted input; use a strict allowlisted parser or typed operations, isolate workers, and retest with harmless markers.",
     },
     "06": {
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 123},
         "title": "Unsafe NLTK pickle deserialization",
         "cwe": "CWE-502",
         "cve": "CVE-2026-78683",
@@ -51,6 +56,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Upgrade NLTK to a maintained patched release (at least 3.10.3 for the documented advisory set), reject untrusted pickle artifacts, verify provenance and integrity, and isolate model-loading workers.",
     },
     "08": {
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 248},
         "title": "SQL injection in playlist search",
         "cwe": "CWE-89",
         "severity": "critical",
@@ -58,6 +64,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Replace string-built SQL with Django ORM or parameterized queries, validate input by type/length, and retest with cross-account fixtures.",
     },
     "09": {
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 34},
         "title": "Upload validation bypass",
         "cwe": "CWE-434",
         "severity": "high",
@@ -65,6 +72,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Allowlist extensions, verify content using server-side parsers/signatures, generate storage names, store uploads outside executable/public paths, and enforce size limits.",
     },
     "10": {
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 206},
         "title": "Open redirect",
         "cwe": "CWE-601",
         "severity": "medium",
@@ -72,6 +80,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Accept only relative local destinations or an explicit trusted-host allowlist; reject scheme-relative and external URLs and retest redirect chains.",
     },
     "11": {
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 303},
         "title": "Administrative authorization boundary failure",
         "cwe": "CWE-862",
         "severity": "high",
@@ -287,6 +296,19 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         if not proof:
             raise ValueError(f"LAB-{lab_id}: proof description is empty")
 
+        source_location = spec.get("source_location") or {}
+        artifact_uri = str(source_location.get("uri", ""))
+        start_line = source_location.get("start_line")
+        source_path = Path(artifact_uri)
+        if (
+            not artifact_uri
+            or not source_path.is_file()
+            or not isinstance(start_line, int)
+            or start_line < 1
+            or start_line > len(source_path.read_text(encoding="utf-8").splitlines())
+        ):
+            raise ValueError(f"LAB-{lab_id}: invalid SARIF source location {artifact_uri!r}:{start_line!r}")
+
         rule_id = f"BROKEN-LAB-{lab_id}"
         title = f"LAB-{lab_id}: {spec['title']}"
         description = (
@@ -324,9 +346,9 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             properties["cve"] = spec["cve"]
         results.append(_result(
             rule_id, title, description, spec["severity"],
-            "docs/security/dast-findings.md", spec["cwe"],
+            artifact_uri, spec["cwe"],
             f"Request: {request['description']} | Response: {body[:1500]}",
-            properties, 1,
+            properties, start_line,
         ))
     if seen != set(expected):
         missing = sorted(set(expected) - seen)
