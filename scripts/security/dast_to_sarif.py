@@ -64,7 +64,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Replace string-built SQL with Django ORM or parameterized queries, validate input by type/length, and retest with cross-account fixtures.",
     },
     "09": {
-        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 34},
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 39},
         "title": "Upload validation bypass",
         "cwe": "CWE-434",
         "severity": "high",
