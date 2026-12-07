@@ -166,4 +166,4 @@ rm -f owner.cookies reader.cookies staff.cookies
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
 ```
 
-Не добавляйте `-v`, если хочешь сохранить volumes. Для полного удаления лабораторной БД и Redis data можно отдельно выполнить `down -v`, предварительно убедившись, что в volumes нет нужных данных. Удалите cookie jars в Kali. Не оставляйте vulnerable overlay запущенным.
+Не добавляйте `-v`, если хотите сохранить volumes. Для полного удаления лабораторной БД и Redis data можно отдельно выполнить `down -v`, предварительно убедившись, что в volumes нет нужных данных. Удалите cookie jars в Kali. Не оставляйте vulnerable overlay запущенным.

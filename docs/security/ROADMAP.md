@@ -4,7 +4,7 @@
 
 ## Текущее состояние
 
-Текущий проверяемый commit: `083d9d0a27325406f38d11cb4ae6585661b9ddb2`, запуск [#2555](https://github.com/pohib/playlist-bridge/actions/runs/47719188070). `container`, `SAST/SCA/secrets` и `CodeQL` завершились успешно; `tests` выполнялся при последней проверке, DAST jobs ещё не стартовали. Полный CI не считать зелёным до завершения tests и обоих DAST jobs. Предыдущий запуск #2554 отменён новым commit при включённом `cancel-in-progress`.
+Проверяемый CI для предыдущего commit `726bbc8b43435557c0d9c7516985ac57609f04b4`: запуск [#2557](https://github.com/pohib/playlist-bridge/actions/runs/47719822160). `container`, `SAST/SCA/secrets` и `CodeQL` завершились успешно; `tests` выполнялся при последней проверке, DAST jobs ещё не стартовали. Полный CI не считать зелёным до завершения tests и обоих DAST jobs. Предыдущие запуски отменялись новыми коммитами при включённом `cancel-in-progress`.
 
 ## Покрытие LAB
 
