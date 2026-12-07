@@ -221,7 +221,7 @@ class BrokenLabCveTests(TestCase):
 
         response = self.client.post("/_lab/cve/requests-redirect/")
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()["proxy_authorization_forwarded"])
+        self.assertTrue(response.json()["proxy_authorization_prepared"])
         self.assertEqual(response.json()["captured_header"], header)
 
 
