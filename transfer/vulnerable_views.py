@@ -189,7 +189,7 @@ def insecure_requests_redirect_probe(request):
     return JsonResponse({
         "requests_version": requests.__version__,
         "redirect_destination": "https://lab-destination.invalid/collect",
-        "proxy_authorization_forwarded": leaked_header is not None,
+        "proxy_authorization_prepared": leaked_header is not None,
         "captured_header": leaked_header,
     })
 
