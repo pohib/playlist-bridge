@@ -136,11 +136,18 @@ docker compose -f compose.yaml -f compose.dev.yaml down
 
 ### 3. Production без Cloudflare Tunnel (Linux + собственный домен + Nginx)
 
-Для постоянного публичного запуска используйте Linux-сервер с публичным IP, DNS-доменом и Nginx на хосте. TLS завершается на host Nginx; контейнерный Nginx остаётся внутренним reverse proxy перед Django. Caddy и Cloudflare Tunnel для этого сценария не требуются.
+Для постоянного публичного запуска используйте Linux-сервер с публичным IP, DNS-доменом и Nginx на хосте. TLS завершается на host Nginx; контейнерный Nginx остаётся внутренним reverse proxy перед Django. Cloudflare Tunnel для этого сценария не требуется.
 
 **Схема:** Интернет → host Nginx (80/443, TLS) → container Nginx (127.0.0.1:8000) → Django/Gunicorn → PostgreSQL/Redis.
 
-1. Подготовьте Ubuntu Server (рекомендуется актуальный LTS), установите Docker Engine + Compose plugin, Nginx и Certbot с плагином Nginx. Настройте DNS A-запись домена на публичный IPv4 сервера; если публикуете AAAA, он тоже должен вести на этот сервер.
+1. Подготовьте Ubuntu Server (рекомендуется актуальный LTS), установите Docker Engine + Compose plugin по официальной инструкции, затем установите host Nginx и Certbot:
+
+~~~bash
+sudo apt update
+sudo apt install -y nginx certbot python3-certbot-nginx
+~~~
+
+Настройте DNS A-запись домена на публичный IPv4 сервера; если публикуете AAAA, он тоже должен вести на этот сервер.
 2. Откройте входящие TCP 80 и 443 в firewall/security group. Не открывайте наружу 8000, 5432 или 6379. Compose публикует контейнерный Nginx только на `127.0.0.1:8000`; PostgreSQL и Redis наружу не публикуются.
 3. Разместите проект на сервере и подготовьте окружение:
 
@@ -200,7 +207,7 @@ sudo nginx -t
 sudo systemctl reload nginx
 ~~~
 
-В примере host Nginx проксирует запросы на `127.0.0.1:8000`, передаёт исходный Host, адрес клиента и `X-Forwarded-Proto`. Затем получите сертификат и настройте HTTP → HTTPS redirect через Certbot:
+В примере host Nginx проксирует запросы на `127.0.0.1:8000`, передаёт Host из настроенного `server_name` (а не произвольное значение клиентского заголовка), адрес клиента и `X-Forwarded-Proto`. Затем получите сертификат и настройте HTTP → HTTPS redirect через Certbot:
 
 ~~~bash
 sudo certbot --nginx --redirect -d music.example.com

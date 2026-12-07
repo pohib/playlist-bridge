@@ -31,6 +31,8 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
+`git branch --show-current` выводит активную ветку: продолжайте только при значении `broken`. `Test-Path .env` проверяет наличие файла, `Copy-Item` копирует шаблон только при его отсутствии, а `notepad .env` открывает файл для редактирования. Сохраните изменения и закройте редактор.
+
 Для запуска на том же компьютере оставьте `LAB_BIND_ADDRESS=127.0.0.1`. Если Kali находится в отдельной VM, укажите host-only IPv4 хоста в двух переменных `.env`: `LAB_BIND_ADDRESS=<HOST_ONLY_IP>` и `DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost,<HOST_ONLY_IP>`. Иначе Django может отклонить запрос из-за проверки Host. Разрешите входящий TCP 8001 только на host-only интерфейсе в локальном firewall; не добавляйте публичный/WAN IP.
 
 ```powershell
@@ -53,11 +55,16 @@ $env:DAST_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(24))
 Write-Host "Временный пароль (скопируйте в Kali): $env:DAST_PASSWORD"
 ```
 
+`python -c` выполняет Python-код из аргумента командной строки; `secrets.token_urlsafe(24)` создаёт случайный URL-safe пароль; `$env:DAST_PASSWORD` хранит его в текущем процессе PowerShell; `Write-Host` выводит значение для переноса в Kali. Не сохраняйте этот пароль в файл проекта или Git.
+
 Затем выполните bootstrap:
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T -e "DAST_PASSWORD=$env:DAST_PASSWORD" web python scripts/security/broken_lab_dast_bootstrap.py
+Remove-Item Env:DAST_PASSWORD
 ```
+
+`exec` запускает команду внутри работающего контейнера `web`; `-T` отключает псевдотерминал, а `-e` передаёт переменную только процессу bootstrap. После копирования пароля в Kali `Remove-Item Env:DAST_PASSWORD` очищает временную переменную из текущего PowerShell.
 
 | Username | Роль | Synthetic data |
 |---|---|---|
@@ -65,7 +72,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T -e "DAST_PASSW
 | `lab_dast_reader` | Обычный пользователь | Плейлист `40000000-0000-4000-8000-000000000002` |
 | `lab_dast_staff` | Staff, не superuser | Субъект для сравнения привилегий |
 
-У всех трёх аккаунтов общий временный пароль `DAST_PASSWORD). Bootstrap создаёт профили и синтетические плейлисты/треки. Фиксированные UUID действительны только для этой тестовой базы; не используйте их в production или другой базе.
+У всех трёх аккаунтов общий временный пароль, значение которого хранится в переменной `DAST_PASSWORD` на хосте. Bootstrap создаёт профили и синтетические плейлисты/треки. Фиксированные UUID действительны только для этой тестовой базы; не используйте их в production или другой базе.
 
 ## 4. Отдельные cookie-сессии в Kali
 
@@ -92,13 +99,15 @@ curl -sS -i -b staff.cookies -c staff.cookies \
 unset LAB_PASSWORD
 ```
 
-`-c FILE` сохраняет cookies в jar, `-b FILE` отправляет cookies, `--data-urlencode` кодирует поля формы. Первый GET получает начальную cookie; POST отправляет форму входа. В vulnerable overlay CSRF middleware отключён, поэтому login POST в этом изолированном сценарии не требует CSRF-токена. Каждый POST должен вернуть redirect (HTTP 302). Если статус другой — не продолжайте тест с этой сессией: проверьте пароль и ответ login. Не добавляйте `-L`, пока не проверил Location.
+`read -r` считывает ввод без обработки backslash escapes, `-s` отключает отображение вводимого пароля, `-p` задаёт приглашение; `printf '\n'` переводит курсор на новую строку. `unset` удаляет пароль из переменных текущей shell. `-c FILE` сохраняет cookies в jar, `-b FILE` отправляет cookies, `--data-urlencode` кодирует поля формы. Первый GET получает начальную cookie; POST отправляет форму входа. В vulnerable overlay CSRF middleware отключён, поэтому login POST в этом изолированном сценарии не требует CSRF-токена. Каждый POST должен вернуть redirect (HTTP 302). Если статус другой — не продолжайте тест с этой сессией: проверьте пароль и ответ login. Не добавляйте `-L`, пока не проверили Location.
 
-Cookie jars содержат действующие session IDs. Не коммить их, не прикладывайте к отчёту и удалите после завершения:
+Cookie jars содержат действующие session IDs. Не добавляйте cookie jars в коммиты, не прикладывайте их к отчёту и удалите после завершения:
 
 ```bash
 rm -f owner.cookies reader.cookies staff.cookies
 ```
+
+`rm -f` удаляет перечисленные файлы без дополнительного подтверждения; выполняйте команду только в каталоге, где созданы эти три cookie jar.
 
 ## 5. Работа с Burp Suite и OWASP ZAP
 

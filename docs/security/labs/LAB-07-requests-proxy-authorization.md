@@ -160,20 +160,20 @@ CI запускает обе версии раздельно: уязвимую �
 | Регрессия | [исходящие запросы к доверенным провайдерам продолжают работать] |
 | Итог | [dependency-level / app-level подтверждение] |
 
-**Шаблон описания результата:** «В LAB-07 исследовано поведение Requests [версия] при обработке redirect и proxy credentials. Offline-проверка сформировала [результат] с фиктивными учётными данными. Whitebox-анализ [подтвердил/не подтвердил] достижимость соответствующего механизма из бизнес-функции приложения. Результат сопоставлен с CVE-2023-32681. Сетевой запрос не выполнялся. После обновления [версия] результат retest [факт]».
+**Шаблон описания результата:** «В LAB-07 исследовано поведение Requests [версия] при обработке redirect и proxy credentials. Offline-проверка сформировала [результат] с фиктивными учётными данными. Whitebox-анализ [подтвердил/не подтвердил] достижимость соответствующего механизма из бизнес-функции приложения. Результат сопоставлен с CVE-2023-32681. Offline endpoint не выполняет сетевой запрос; отдельный loopback harness [подтвердил/не подтвердил] передачу фиктивного заголовка. После обновления [версия] результат retest [факт]».
 
 **Приложения:** E-01 offline request/response; E-02 версия Requests; E-03 call-path analysis; E-04 официальный GHSA advisory; E-05 diff и retest. Не включать реальные proxy credentials.
 
 ## Приложение A. Разбор команд и пределы подтверждения
 
-Nmap -n отключает DNS, -Pn пропускает host discovery, -sT делает TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — низкоинтенсивный fingerprint; curl -sS -i показывает headers/body. Далее проследи исходящий HTTP call path, версию Requests, настройки proxy и контролируемость redirect. Наличие Requests в requirements не доказывает достижимость уязвимого сценария. Текущий HTTP endpoint подготавливает redirected request локально: он не открывает socket. Поэтому proxy_authorization_forwarded подтверждает только состояние объекта в памяти. Не называй это сетевой утечкой; receiver-side доказательство требует фактического получения запроса loopback receiver с фиктивными credentials.
+Nmap -n отключает DNS, -Pn пропускает host discovery, -sT делает TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — низкоинтенсивный fingerprint; curl -sS -i показывает headers/body. Далее проследите исходящий HTTP call path, версию Requests, настройки proxy и контролируемость redirect. Наличие Requests в requirements не доказывает достижимость уязвимого сценария. Текущий HTTP endpoint подготавливает redirected request локально: он не открывает socket. Поэтому proxy_authorization_forwarded подтверждает только состояние объекта в памяти. Не называйте offline endpoint сетевой утечкой: он не открывает socket. Отдельный `lab07_proxy_auth_harness.py` доказывает передачу фиктивного заголовка локальному HTTPS sink на loopback, но не достижимость цепочки из пользовательского workflow Playlist Bridge.
 
 
 ### A.1 Команда запуска offline probe
 
     curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
 
--b прикрепляет cookie jar тестового пользователя; -X POST задаёт метод; -i показывает заголовки и тело; -sS скрывает progress meter и сохраняет ошибки. Текущий endpoint подготавливает redirected request в памяти и не открывает сетевое соединение. Поэтому proxy_authorization_forwarded подтверждает только наличие заголовка в объекте запроса. Для утверждения о сетевой утечке нужен отдельный loopback receiver, реально получивший запрос с фиктивными credentials; до этого сохраняйте статус offline-component.
+-b прикрепляет cookie jar тестового пользователя; -X POST задаёт метод; -i показывает заголовки и тело; -sS скрывает progress meter и сохраняет ошибки. Текущий endpoint подготавливает redirected request в памяти и не открывает сетевое соединение. Поэтому proxy_authorization_forwarded подтверждает только наличие заголовка в объекте запроса. Этот endpoint остаётся `offline-component`. Отдельный `lab07_proxy_auth_harness.py` проверяет receiver-side network behavior на loopback; не переносите результат harness на бизнес-функцию приложения.
 
 
 ### A.2 Точный offline probe и граница доказательства

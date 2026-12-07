@@ -18,6 +18,21 @@ REQUIRED_MATRIX_SECTIONS = {
     *(f"2.{number}" for number in range(1, 13)),
     *(f"3.{number}" for number in range(1, 10)),
 }
+INFORMAL_SECOND_PERSON = re.compile(
+    r"\b(?:ты|тебе|тебя|твой|твоя|твои|твоё|твоего|твоей|твоим|твоих|"
+    r"используй|проверь|проверяй|создай|запусти|запускай|выполни|выполняй|"
+    r"открой|перейди|сравни|сравнивай|зафиксируй|сохрани|сохраняй|удали|"
+    r"укажи|замени|повтори|отправь|убедись|посмотри|получи|добавь|запиши|"
+    r"скопируй|вернись|остановись|останови|сгенерируй|введи|попробуй|изучи|"
+    r"установи|найди|проведи|перезапусти|сформируй|запроси|помести|ожидай|"
+    r"войди|подставь|включи|включай|перехвати|сопоставь|выбери|меняй|"
+    r"изменяй|смотри|анализируй|задавай|задай|оставь|прочитай|напиши|"
+    r"подготовь|удостоверься|обратись|проследи|называй|заявляй|отслеживай|"
+    r"подними|собери|выведи|определи|измерь|посчитай|объясни|разберись|"
+    r"подтверди|пометь|ограничь|выдели|сверь|коммить|расширяй|приравнивай|"
+    r"хочешь|проверил|переиспользуй|можешь|сможешь|видишь|знаешь|нажимаешь|получаешь|открываешь|переходишь|проверяешь|запускаешь|выполняешь|создаёшь|сохраняешь|удаляешь|отправляешь|сравниваешь|выбираешь|меняешь|добавляешь|помнишь|понимаешь|используешь|делаешь|читаешь|смотришь|пишешь|готовишь|находишь|следуешь)\b",
+    re.IGNORECASE,
+)
 
 
 def validate_guides(errors: list[str]) -> None:
@@ -27,6 +42,9 @@ def validate_guides(errors: list[str]) -> None:
 
     for path in files:
         text = path.read_text(encoding="utf-8")
+        prose = re.sub(r"```[\s\S]*?```", "", text)
+        if INFORMAL_SECOND_PERSON.search(prose):
+            errors.append(f"{path.name}: use formal second-person address (вы), not informal ты/imperatives")
         checks = {
             "CWE classification": re.search(r"CWE-\d+", text, re.IGNORECASE),
             "CVE or explicit non-applicability": re.search(
@@ -37,6 +55,11 @@ def validate_guides(errors: list[str]) -> None:
             "CVSS assessment": re.search(r"CVSS", text, re.IGNORECASE),
             "preconditions": re.search(r"предуслов|precondition", text, re.IGNORECASE),
             "tools": re.search(r"инструмент|tooling|Burp|Nmap|WhatWeb|curl", text, re.IGNORECASE),
+            "CLI walkthrough": re.search(
+                r"^#{1,4} .*?(?:Приложение A|разбор команд|command walkthrough)",
+                text,
+                re.IGNORECASE | re.MULTILINE,
+            ),
             "reconnaissance": re.search(r"разведк|reconnaissance|blackbox", text, re.IGNORECASE),
             "evidence": re.search(r"доказательств|evidence", text, re.IGNORECASE),
             "impact": re.search(r"влияние|impact|CIA", text, re.IGNORECASE),

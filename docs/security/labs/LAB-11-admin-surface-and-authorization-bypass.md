@@ -36,7 +36,7 @@
 
 ## 3. Модель тестовых субъектов и данных
 
-Для обычных reader/staff используйте независимые cookie jars из [KALI-QUICKSTART.md](KALI-QUICKSTART.md). Superuser создаётся отдельно через `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py createsuperuser`; войдите им в отдельном профиле браузера и не переиспользуй reader/staff cookies.
+Для обычных reader/staff используйте независимые cookie jars из [KALI-QUICKSTART.md](KALI-QUICKSTART.md). Superuser создаётся отдельно через `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py createsuperuser`; войдите им в отдельном профиле браузера и не переиспользуйте reader/staff cookies.
 
 Создать четыре изолированные учётные записи:
 
@@ -359,4 +359,4 @@ curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/
 curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
 ```
 
-Первая команда должна вернуть HTTP 200 и JSON с `is_staff: false`, именем reader и списком staff usernames: это подтверждает missing staff authorization на lab endpoint. Вторая команда должна вернуть HTTP 302 на login, потому что обычный пользователь не проходит `staff_member_required` на защищённой панели. Третья проверяет staff-субъект из bootstrap; ожидайте доступ к защищённой панели, но не приравнивай staff к superuser. `-b` выбирает отдельную cookie session. Для анонимного контроля выполните первый запрос без `-b`: ожидается redirect на login. Ни один из этих запросов сам по себе не подтверждает слабую парольную политику или обход login throttle.
+Первая команда должна вернуть HTTP 200 и JSON с `is_staff: false`, именем reader и списком staff usernames: это подтверждает missing staff authorization на lab endpoint. Вторая команда должна вернуть HTTP 302 на login, потому что обычный пользователь не проходит `staff_member_required` на защищённой панели. Третья проверяет staff-субъект из bootstrap; ожидайте доступ к защищённой панели, но не приравнивайте staff к superuser. `-b` выбирает отдельную cookie session. Для анонимного контроля выполните первый запрос без `-b`: ожидается redirect на login. Ни один из этих запросов сам по себе не подтверждает слабую парольную политику или обход login throttle.
