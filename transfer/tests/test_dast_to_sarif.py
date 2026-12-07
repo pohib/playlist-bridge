@@ -79,10 +79,23 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
         "BROKEN-LAB-05", "BROKEN-LAB-06", "BROKEN-LAB-08",
         "BROKEN-LAB-09", "BROKEN-LAB-10", "BROKEN-LAB-11",
     }
+    expected_locations = {
+        "BROKEN-LAB-01": ("config/settings_vulnerable.py", 7),
+        "BROKEN-LAB-03": ("config/settings_vulnerable.py", 21),
+        "BROKEN-LAB-04": ("transfer/vulnerable_views.py", 60),
+        "BROKEN-LAB-05": ("transfer/vulnerable_views.py", 89),
+        "BROKEN-LAB-06": ("transfer/vulnerable_views.py", 123),
+        "BROKEN-LAB-08": ("transfer/vulnerable_views.py", 248),
+        "BROKEN-LAB-09": ("transfer/vulnerable_views.py", 34),
+        "BROKEN-LAB-10": ("transfer/vulnerable_views.py", 206),
+        "BROKEN-LAB-11": ("transfer/vulnerable_views.py", 303),
+    }
+    for result in run["results"]:
+        physical = result["locations"][0]["physicalLocation"]
+        assert physical["artifactLocation"]["uri"] == expected_locations[result["ruleId"]][0]
+        assert physical["region"]["startLine"] == expected_locations[result["ruleId"]][1]
+
     first = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-01")
-    assert first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == (
-        "docs/security/dast-findings.md"
-    )
     assert "partialFingerprints" not in first
     assert first["properties"]["verification"] == "live-http"
     assert first["properties"]["http_status"] == 404
