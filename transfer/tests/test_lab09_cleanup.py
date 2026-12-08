@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from scripts.security.cleanup_lab09_upload import cleanup_upload
 
 
@@ -43,7 +45,10 @@ def test_cleanup_does_not_follow_symlinked_upload_directory(tmp_path):
     name = "b" * 32 + "_proof.exe.mp3"
     target = outside / name
     target.write_bytes(b"must remain")
-    (media / "lab_uploads").symlink_to(outside, target_is_directory=True)
+    try:
+        (media / "lab_uploads").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"symlink creation is unavailable: {exc}")
     response = tmp_path / "upload.json"
     _write_response(response, f"lab_uploads/{name}")
 
@@ -58,7 +63,10 @@ def test_cleanup_does_not_follow_symlinked_target_file(tmp_path):
     name = "c" * 32 + "_proof.exe.mp3"
     unrelated = uploads / "unrelated.mp3"
     unrelated.write_bytes(b"must remain")
-    (uploads / name).symlink_to(unrelated)
+    try:
+        (uploads / name).symlink_to(unrelated)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"symlink creation is unavailable: {exc}")
     response = tmp_path / "upload.json"
     _write_response(response, f"lab_uploads/{name}")
 
@@ -73,7 +81,10 @@ def test_cleanup_does_not_follow_symlinked_media_root(tmp_path):
     target = uploads / name
     target.write_bytes(b"must remain")
     media_link = tmp_path / "media"
-    media_link.symlink_to(actual_media, target_is_directory=True)
+    try:
+        media_link.symlink_to(actual_media, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"symlink creation is unavailable: {exc}")
     response = tmp_path / "upload.json"
     _write_response(response, f"lab_uploads/{name}")
 
