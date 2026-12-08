@@ -162,12 +162,12 @@ def validate_guides(errors: list[str]) -> None:
                 if required not in text:
                     errors.append(f"{path.name}: missing reproducible redirect check {required}")
             if not re.search(
-                r"\`\`\`bash[\s\S]*?next=https://redirect-target\\.invalid/lab-proof[\s\S]*?\`\`\`",
+                r"```bash[^\n]*\n(?:(?!```)[\s\S])*?next=https://redirect-target[.]invalid/lab-proof(?:(?!```)[\s\S])*?```",
                 text,
             ):
                 errors.append(f"{path.name}: external redirect request must be in a fenced Bash block")
             if not re.search(
-                r"\`\`\`bash[\s\S]*?next=/accounts/login/[\s\S]*?\`\`\`",
+                r"```bash[^\n]*\n(?:(?!```)[\s\S])*?next=/accounts/login/(?:(?!```)[\s\S])*?```",
                 text,
             ):
                 errors.append(f"{path.name}: internal redirect control must be in a fenced Bash block")

@@ -379,10 +379,20 @@ jobs:
           retention-days: 30
       - name: Show vulnerable stack logs on failure
         if: failure()
-        run: docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
+        run: |
+          if [ -f .env ]; then
+            docker compose -f compose.yaml -f compose.vulnerable.yaml logs --no-color
+          else
+            echo "Compose cleanup skipped: the environment was not created."
+          fi
       - name: Stop vulnerable stack
         if: always()
-        run: docker compose -f compose.yaml -f compose.vulnerable.yaml down -v
+        run: |
+          if [ -f .env ]; then
+            docker compose -f compose.yaml -f compose.vulnerable.yaml down -v
+          else
+            echo "Compose teardown skipped: the environment was not created."
+          fi
 
   dast:
     permissions:
