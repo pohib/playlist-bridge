@@ -123,3 +123,24 @@ curl -sS -i -b reader.cookies --data-urlencode "expression=__import__('subproces
 ```
 
 Так как передан `--data-urlencode`, curl автоматически использует POST. `-b reader.cookies` прикрепляет аутентифицированную сессию; `expression` — точное имя поля обработчика; `subprocess.run` запускает только `printf` с фиксированной строкой; `capture_output=True` возвращает stdout, `text=True` декодирует его как текст. Ожидается HTTP 200 и JSON `result` со значением `LAB-RCE-MANUAL-MARKER`. Это подтверждает выполнение кода в web-процессе, но не проверяет чтение файлов/секретов, сеть или escape из контейнера. Negative control: `expression=1+1` возвращает `2`, но сам по себе не доказывает RCE.
+
+### A.3 Проверка ошибки и безопасный retest
+
+Для проверки обработки некорректного ввода отправьте пустое значение и значение, превышающее лимит 512 символов. Эти запросы не запускают команду ОС:
+
+```bash
+curl -sS -i -b reader.cookies --data-urlencode 'expression=' http://127.0.0.1:8001/_lab/rce/evaluate/
+python3 -c 'print("A"*513)' | wc -c
+curl -sS -i -b reader.cookies --data-urlencode "expression=$(python3 -c 'print("1"*513)')" http://127.0.0.1:8001/_lab/rce/evaluate/
+```
+
+Первый запрос должен вернуть HTTP 400 из-за пустого expression. Вторая команда показывает размер сформированной строки вместе с переводом строки. Третий передаёт строку длиной 513 символов и также должен вернуть HTTP 400. Не используйте эти проверки как доказательство исправления eval: они подтверждают только валидацию длины.
+
+Для ретеста после удаления eval выполните из PowerShell на Windows-хосте в checkout исправленного состояния:
+
+```powershell
+docker compose exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests
+docker compose exec web python -c "import ast; print('safe parser available')"
+```
+
+Первый тест должен проверять, что benign expression больше не приводит к исполнению произвольного Python-кода, а разрешённое выражение по-прежнему обрабатывается. Второй — только проверяет доступность Python AST parser и сам по себе не доказывает безопасность. Повторите в Kali тот же запрос A.2 к исправленному deployment: маркер не должен появиться, а обработчик должен вернуть контролируемый отказ (обычно HTTP 400/403). Уязвимая ветка broken намеренно сохраняет sink, поэтому её тестовый результат не является retest исправления. Зафиксируйте SHA исправленного checkout, версию образа и фактический HTTP status.

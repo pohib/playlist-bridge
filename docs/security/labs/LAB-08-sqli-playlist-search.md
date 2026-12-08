@@ -173,3 +173,25 @@ sqlmap -u 'http://127.0.0.1:8001/_lab/sqli/playlists/?title=LAB%20DAST%20reader%
 ```
 
 Разбор флагов: `-u` задаёт точный URL; `-p title` ограничивает проверку параметром `title`; `--load-cookies` передаёт отдельную reader-сессию из cookie jar; `--dbms=PostgreSQL` учитывает фактический backend стенда; `--technique=BE` ограничивает проверки Boolean-based и Error-based техниками; UNION/time-based проверки не запускаются; `--risk=1 --level=1` оставляют минимальные риск и глубину; `--batch` отключает интерактивные вопросы; `--threads=1` исключает параллельную нагрузку; `--delay=0.2` задаёт паузу между запросами; `--timeout=5 --retries=0` ограничивают ожидание и повторы; `--string` задаёт маркер, который должен появиться в ответе при успешном Boolean-based сравнении. Не добавляйте перечисление БД/таблиц, извлечение данных, stacked queries или shell/file access. Результат sqlmap — дополнительное подтверждение, а не замена ручного сравнения двух синтетических записей и ORM negative control. Sqlmap может не классифицировать каждый вариант инъекции; отсутствие finding не отменяет проверку фактического HTTP-ответа.
+
+### A.4 Повторная проверка после исправления и сбор доказательств
+
+Ветка broken намеренно содержит небезопасную конкатенацию SQL. Для retest используйте checkout с исправленным обработчиком, где запрос выполняется параметризованно либо через ORM. Из Kali повторите baseline и injection payload на том же endpoint, а также оставьте ORM reference как независимый negative control:
+
+```bash
+export RETEST_BASE='http://127.0.0.1:8000'
+curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' "$RETEST_BASE/_lab/sqli/playlists/"
+curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " "$RETEST_BASE/_lab/sqli/playlists/"
+curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " "$RETEST_BASE/_lab/reference/sqli/playlists/"
+```
+
+После исправления baseline должен вернуть только reader playlist; инъекционный ввод должен рассматриваться как буквальная строка и не возвращать owner playlist; ORM reference должен продолжать возвращать ноль совпадений для такого payload. Сверьте JSON result_count и titles, не ограничивайтесь HTTP 200.
+
+Whitebox и unit regression checks выполняются в PowerShell на хосте:
+
+```powershell
+rg -n "insecure_playlist_search_sql|cursor.execute|LibraryPlaylist.objects.filter|secure_playlist_search_reference" transfer
+docker compose exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabSqlInjectionTests
+```
+
+rg помогает проверить, что пользовательский ввод больше не конкатенируется в SQL; unit test должен включать payload из A.2 и проверять, что чужие записи не возвращаются. Уточните имя test class по актуальному файлу transfer/tests/test_broken_lab.py, если оно изменилось. На broken тест подтверждает намеренно уязвимое поведение, а не успешное устранение. Не запускайте sqlmap против production или внешних адресов.

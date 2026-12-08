@@ -130,3 +130,25 @@ curl -sS -i -b reader.cookies -F 'model=@lab-model.pkl;filename=lab-model.pkl;ty
 ```
 
 Python heredoc запускается непосредственно в Kali и создаёт `lab-model.pkl` в текущем каталоге, поэтому отдельный checkout/копирование файла с Windows не требуется. `pickle.dumps` сериализует объект; `__reduce__` задаёт единственное фиксированное действие на целевой стороне — `printf` записывает маркер в `/tmp`, который обработчик читает и удаляет. В curl `-b` передаёт тестовую сессию; `-F` создаёт multipart/form-data; `model=` — точное имя поля обработчика; `@` прикладывает локальный файл; `filename` задаёт имя в multipart; `type` задаёт заявленный MIME. Ожидайте marker и подтверждение `TransitionParser.parse()`. Это доказательство относится к намеренно уязвимому обработчику и не означает, что пользовательские модели загружаются таким образом в обычной бизнес-логике. После теста удалите локальный payload командой `rm -f lab-model.pkl`. Не отправляйте случайный файл и не заменяйте фиксированную команду payload на чтение файлов, секретов или сетевые действия.
+
+### A.2 Negative control, версия зависимости, retest и очистка
+
+Проверьте, что некорректный обычный файл не создаёт marker и отклоняется обработчиком. Затем выполните контрольную загрузку из Kali:
+
+```bash
+printf 'not-a-pickle' > invalid-model.bin
+curl -sS -i -b reader.cookies -F 'model=@invalid-model.bin;filename=invalid-model.bin;type=application/octet-stream' http://127.0.0.1:8001/_lab/cve/nltk-model/
+rm -f invalid-model.bin lab-model.pkl
+```
+
+Ожидается HTTP 400 и JSON с ошибкой типа исключения; отсутствие marker обязательно, но не является самостоятельным доказательством исправления. Удалите локальные файлы только после сохранения их SHA-256 и обезличенных ответов.
+
+Команды ниже выполняются в PowerShell на Windows-хосте:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print('NLTK=', nltk.__version__)"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show nltk
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabNltkTests
+```
+
+Первая команда показывает реально импортируемую версию NLTK; вторая — metadata пакета и место установки; третья запускает regression tests лабораторного vulnerable path. Для исправленного checkout пересоберите образ без cache, повторите version check и тот же benign payload A.1: исправленная версия должна отклонить pickle до появления marker. Не выполняйте этот retest на broken: ветка сохраняет уязвимый метод для воспроизведения. В отчёте отдельно укажите, что подтверждён upstream sink на isolated endpoint, а не использование NLTK штатным workflow приложения.
