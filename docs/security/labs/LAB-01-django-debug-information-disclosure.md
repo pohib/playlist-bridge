@@ -28,11 +28,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 ## 3. Blackbox — разведка из Kali Linux до проверки DEBUG
 
-### Общая подготовка и границы разведки
-
-Общие команды проверки scope, доступности стенда и fingerprint описаны в [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1, 5 и 6. Не повторяйте их здесь. Ниже выполняйте только проверки, специфичные для обработки ошибок Django; все запросы остаются в пределах локального vulnerable overlay.
-
-### 3.3 Обнаружение error handling
+### 3.1 Обнаружение error handling
 
 1. Сформировать уникальный случайный несуществующий путь и запросить его из Kali:
 
@@ -44,7 +40,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 3. Сравнить ответ с baseline 404: status, заголовки, размер, HTML title, наличие traceback, абсолютных путей, Django settings и имён модулей.
 4. Если traceback не возвращается, зафиксировать «DEBUG information disclosure через проверенные внешние ошибки не подтверждён». Не создавать исключение искусственным повреждением БД.
 
-### 3.4 Подтверждение
+### 3.2 Подтверждение
 
 Положительный результат — ответ содержит подробную Django debug page с внутренними деталями. Сохранить минимальный обезличенный фрагмент, замаскировать SECRET_KEY, tokens, cookies и пользовательские данные. Только после этого переходить к Whitebox и проверять DEBUG/configuration.
 
