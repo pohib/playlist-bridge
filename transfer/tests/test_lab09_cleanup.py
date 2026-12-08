@@ -64,3 +64,18 @@ def test_cleanup_does_not_follow_symlinked_target_file(tmp_path):
 
     assert cleanup_upload(response, media) is False
     assert unrelated.read_bytes() == b"must remain"
+
+def test_cleanup_does_not_follow_symlinked_media_root(tmp_path):
+    actual_media = tmp_path / "actual-media"
+    uploads = actual_media / "lab_uploads"
+    uploads.mkdir(parents=True)
+    name = "d" * 32 + "_proof.exe.mp3"
+    target = uploads / name
+    target.write_bytes(b"must remain")
+    media_link = tmp_path / "media"
+    media_link.symlink_to(actual_media, target_is_directory=True)
+    response = tmp_path / "upload.json"
+    _write_response(response, f"lab_uploads/{name}")
+
+    assert cleanup_upload(response, media_link) is False
+    assert target.read_bytes() == b"must remain"

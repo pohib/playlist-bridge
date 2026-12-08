@@ -21,7 +21,10 @@ def cleanup_upload(payload_path: Path, media_root: Path) -> bool:
         if match is None:
             return False
 
-        root = Path(media_root).resolve(strict=True)
+        media_path = Path(media_root)
+        if media_path.is_symlink():
+            return False
+        root = media_path.resolve(strict=True)
         upload_dir = root / "lab_uploads"
         # Do not follow a symlinked upload directory or a symlinked target file.
         if upload_dir.is_symlink():
