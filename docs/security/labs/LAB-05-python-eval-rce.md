@@ -139,6 +139,8 @@ curl -sS -i -b reader.cookies --data-urlencode "expression=$(python3 -c 'print("
 Для ретеста после удаления eval выполните из PowerShell на Windows-хосте в checkout исправленного состояния:
 
 ```powershell
+docker compose up -d --build
+docker compose ps
 docker compose exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests
 docker compose exec web python -c "import ast; print('safe parser available')"
 ```
