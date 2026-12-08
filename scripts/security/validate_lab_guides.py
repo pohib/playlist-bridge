@@ -125,7 +125,7 @@ def validate_guides(errors: list[str]) -> None:
             )
 
         repeated_fingerprint_explanation = re.search(
-            r"Nmap\\s+-n\\s+отключает DNS.{0,220}?WhatWeb\\s+-a\\s+1",
+            r"Nmap\s+-n\s+отключает DNS.{0,220}?WhatWeb\s+-a\s+1",
             prose,
             re.IGNORECASE | re.DOTALL,
         )
