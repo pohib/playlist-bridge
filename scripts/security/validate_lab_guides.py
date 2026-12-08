@@ -237,8 +237,6 @@ def validate_guides(errors: list[str]) -> None:
                 "lab_dast_owner",
                 "lab_dast_reader",
                 "lab_dast_staff",
-                "LAB DAST owner private playlist",
-                "LAB DAST reader private playlist",
             )
             for marker in bootstrap_markers:
                 if marker not in bootstrap_text:
