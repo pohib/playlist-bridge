@@ -216,6 +216,56 @@ def validate_guides(errors: list[str]) -> None:
             if required.casefold() not in quickstart_text.casefold():
                 errors.append(f"KALI-QUICKSTART.md: missing {required} section")
 
+        # Keep manual instructions synchronized with executable synthetic fixtures.
+        bootstrap_path = ROOT / "scripts/security/broken_lab_dast_bootstrap.py"
+        if not bootstrap_path.is_file():
+            errors.append("Missing synthetic LAB bootstrap: scripts/security/broken_lab_dast_bootstrap.py")
+        else:
+            bootstrap_text = bootstrap_path.read_text(encoding="utf-8")
+            fixture_contract = (
+                'uuid.UUID("30000000-0000-4000-8000-000000000001")',
+                'uuid.UUID("40000000-0000-4000-8000-000000000002")',
+                '"lab_dast_owner"',
+                '"lab_dast_reader"',
+                '"lab_dast_staff"',
+                '"LAB DAST owner private playlist"',
+                '"LAB DAST reader private playlist"',
+            )
+            for marker in fixture_contract:
+                if marker not in bootstrap_text:
+                    errors.append(f"broken_lab_dast_bootstrap.py: missing fixture marker {marker}")
+                if marker not in quickstart_text:
+                    errors.append(f"KALI-QUICKSTART.md: fixture contract drift, missing {marker}")
+
+            lab_contracts = {
+                "LAB-03-csrf-middleware-disabled.md": ("reader.cookies",),
+                "LAB-04-idor-playlist-read.md": (
+                    "30000000-0000-4000-8000-000000000001",
+                    "40000000-0000-4000-8000-000000000002",
+                    "owner.cookies",
+                    "reader.cookies",
+                ),
+                "LAB-08-sqli-playlist-search.md": (
+                    "LAB DAST owner private playlist",
+                    "LAB DAST reader private playlist",
+                    "reader.cookies",
+                ),
+                "LAB-11-admin-surface-and-authorization-bypass.md": (
+                    "lab_dast_staff",
+                    "staff.cookies",
+                    "reader.cookies",
+                ),
+            }
+            for filename, markers in lab_contracts.items():
+                guide_path = LAB_DIR / filename
+                if not guide_path.is_file():
+                    errors.append(f"Missing fixture-dependent guide: {filename}")
+                    continue
+                guide_text = guide_path.read_text(encoding="utf-8")
+                for marker in markers:
+                    if marker not in guide_text:
+                        errors.append(f"{filename}: fixture contract drift, missing {marker}")
+
 
 def validate_matrix(errors: list[str]) -> None:
     if not MATRIX.is_file():
