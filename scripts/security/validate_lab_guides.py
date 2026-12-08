@@ -109,6 +109,20 @@ def validate_guides(errors: list[str]) -> None:
             errors.append(f"{path.name}: Burp must be documented as optional, not required")
         if not re.search(r"\bcurl\b", text, re.IGNORECASE):
             errors.append(f"{path.name}: missing CLI-first curl workflow")
+
+        # Shared scope/fingerprint commands belong in KALI-QUICKSTART, not in
+        # every LAB. Keep each guide focused on its vulnerability-specific flow.
+        duplicated_baseline = re.compile(
+            r"^\s*(?:nmap\s+-n\s+-Pn\s+-sT\s+-sV\s+-p\s+8001\s+127\.0\.0\.1|"
+            r"whatweb\s+-a\s+1\s+[\"']?https?://127\.0\.0\.1:8001/|"
+            r"curl\s+-sS\s+-i\s+http://127\.0\.0\.1:8001/(?:robots\.txt|sitemap\.xml))",
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if duplicated_baseline.search(text):
+            errors.append(
+                f"{path.name}: duplicated generic scope/fingerprint command; "
+                "use KALI-QUICKSTART.md and keep only LAB-specific requests"
+            )
         if path.name == "LAB-08-sqli-playlist-search.md":
             for required in ("sqlmap -u", "--risk=1", "--technique=BE"):
                 if required not in text:

@@ -139,13 +139,11 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 ## Приложение A. Разбор команд и воспроизведение из Kali
 
-    nmap -n -Pn -sT -sV -p 8001 127.0.0.1
-    whatweb -a 1 http://127.0.0.1:8001/
-    curl -sS -i http://127.0.0.1:8001/
-    curl -sS -i http://127.0.0.1:8001/robots.txt
-    curl -sS -i http://127.0.0.1:8001/sitemap.xml
+Общий scope/fingerprint и проверка robots.txt/sitemap.xml приведены в KALI-QUICKSTART.md. Для этой LAB выполните только запрос к приложению и диагностический маршрут, найденный на предыдущем этапе:
 
-Nmap: -n отключает DNS; -Pn пропускает host discovery; -sT использует TCP connect; -sV определяет сервис/версию; -p 8001 ограничивает проверку портом стенда. WhatWeb -a 1 — низкоинтенсивный fingerprint. В curl -s скрывает progress meter, -S сохраняет сообщения об ошибках, -i добавляет HTTP-заголовки. Сравните status, Server, Content-Type и штатную 404.
+    curl -sS -i http://127.0.0.1:8001/
+
+В curl -s скрывает progress meter, -S сохраняет сообщения об ошибках, -i добавляет HTTP-заголовки. Сравните status, Server, Content-Type и диагностическое содержимое ответа; наличие debug-страницы подтверждайте по раскрытым настройкам/traceback, а не только по HTTP status.
 
     PATH_MISSING="/__recon_missing_$(date +%s)_not_found__"
     printf 'Путь: %s\n' "$PATH_MISSING"
