@@ -236,8 +236,80 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
 ### 7.3 Контролируемая проверка password policy и throttling
 
 1. Для login/throttle использовать только подготовленный одноразовый username. Для password policy создать отдельного disposable-пользователя через фактическую форму регистрации/смены пароля; не устанавливать проверяемый пароль через ORM. Не проверять пароли реальных пользователей и не импортировать утечки/компрометированные базы.
-2. Для password policy отправьте одну заранее выбранную слабую комбинацию через фактическую форму регистрации/смены пароля с корректным CSRF; зафиксируйте, принял ли её валидатор. Не подменяйте этот шаг отправкой пароля в login form: login проверяет только возможность аутентификации. Для login/throttle используйте отдельную временную SU-fixture из A.3.
-3. Для проверки ограничителя выполнить ровно пять заранее выбранных неверных попыток с одним тестовым username и одного IP. После них отправить одну корректную проверочную попытку: ожидается отказ с сообщением о временной блокировке. В текущей реализации порог `PAIR_FAILURE_LIMIT=5` означает, что блокируется следующая попытка после регистрации пятого отказа. На этом проверку немедленно прекратить.
+2. Для password policy отправьте одну заранее выбранную слабую комбинацию через фактическую форму регистрации/смены пароля; зафиксируйте, принял ли её валидатор. Не подменяйте этот шаг отправкой пароля в login form: login проверяет только возможность аутентификации. В текущем приложении форма регистрации — POST /accounts/register/ с полями username, email, password1, password2. Для проверки используйте одноразовый username и локальный vulnerable overlay:
+
+```bash
+python3 - <<'PY'
+from getpass import getpass
+import time
+import requests
+
+base = "http://127.0.0.1:8001"
+username = f"lab11-policy-{int(time.time())}"
+email = f"{username}@example.invalid"
+weak = getpass("One deliberately weak test password (e.g. 12345): ")
+s = requests.Session()
+s.get(f"{base}/accounts/register/", timeout=5)
+r = s.post(
+    f"{base}/accounts/register/",
+    data={"username": username, "email": email, "password1": weak, "password2": weak},
+    allow_redirects=False,
+    timeout=5,
+)
+print("temporary_username=", username)
+print("registration_status=", r.status_code)
+print("registration_redirect=", r.headers.get("Location", ""))
+print("password_error_present=", any(x in r.text.lower() for x in ("парол", "password", "слишком корот", "слишком распростран")))
+print("account_created=", r.status_code in (301, 302) and r.headers.get("Location", "").startswith("/app/"))
+PY
+```
+
+Команда вводит пароль без отображения и не печатает его. Если форма отклонила пароль, зафиксируйте фактическое сообщение/ошибку и убедитесь, что пользователь не создан. Если пароль принят, удалите только выведенный username с префиксом lab11-policy- из локальной БД командой ниже (PowerShell на Windows-хосте); не используйте этот аккаунт повторно:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; U=get_user_model(); name=input('Exact lab11-policy-* username to delete: ').strip(); assert name.startswith('lab11-policy-') and len(name) > len('lab11-policy-'), 'Refusing username outside lab11-policy-* namespace'; print('Deleted rows:', U.objects.filter(username=name).delete()[0])"
+```
+
+Для login/throttle используйте отдельную временную SU-fixture из A.3.
+3. Для проверки ограничителя выполните ровно пять заранее выбранных неверных попыток с одним тестовым username и одного IP. После них отправьте одну корректную проверочную попытку. В текущей реализации порог PAIR_FAILURE_LIMIT=5 означает, что блокируется следующая попытка после регистрации пятого отказа. Используйте только временную учётную запись lab11-temp-* из A.3:
+
+```bash
+python3 - <<'PY'
+from getpass import getpass
+import requests
+
+base = "http://127.0.0.1:8001"
+username = input("Exact lab11-temp-* username created in A.3: ").strip()
+if not username.startswith("lab11-temp-"):
+    raise SystemExit("Refusing: username must be in lab11-temp-* namespace")
+wrong = getpass("One intentionally wrong password: ")
+correct = getpass("Correct password for this disposable fixture: ")
+s = requests.Session()
+s.get(f"{base}/accounts/login/", timeout=5)
+for attempt in range(1, 6):
+    r = s.post(
+        f"{base}/accounts/login/",
+        data={"username": username, "password": wrong},
+        allow_redirects=False,
+        timeout=5,
+    )
+    print(f"failed_attempt_{attempt}_status=", r.status_code)
+    if "15 минут" in r.text.lower() or "слишком много" in r.text.lower():
+        raise SystemExit("Lockout occurred earlier than documented; stop immediately")
+r = s.post(
+    f"{base}/accounts/login/",
+    data={"username": username, "password": correct},
+    allow_redirects=False,
+    timeout=5,
+)
+print("sixth_attempt_status=", r.status_code)
+print("sixth_attempt_redirect=", r.headers.get("Location", ""))
+print("lockout_message_present=", "15 минут" in r.text.lower() or "слишком много" in r.text.lower())
+print("Stopped after the single post-threshold attempt.")
+PY
+```
+
+Ожидается, что после пяти отказов шестая корректная попытка будет заблокирована сообщением о временном ограничении. Если ответ отличается, зафиксируйте фактический результат и остановитесь — не повторяйте попытки и не меняйте IP. После истечения окна lockout удалите fixture штатным способом из A.3; не обходите ограничение.
 4. Не использовать Intruder, словари, параллельные запросы, прокси, смену IP, обход rate limit или повторные попытки после lockout.
 5. Зафиксировать статус и текст ответа пяти неверных попыток и одной заблокированной корректной попытки, задержку, audit event и время начала блокировки. Не сохранять значение password в экспортируемой HTTP history.
 6. Если lockout сработал — остановиться и дождаться истечения периода либо сбросить тестовую запись штатным способом на хосте. Не пытаться обходить блокировку.
