@@ -3,6 +3,9 @@
 **Контрольный маршрут (ориентир для Whitebox после discovery):** `POST /_lab/cve/requests-redirect/`. В Blackbox сначала выявить исходящие HTTP-интеграции и redirect workflow; путь не является начальной точкой разведки.
 **Модель подтверждения:** два независимых уровня: `offline-component` проверяет подготовку `PreparedRequest` без сети; `loopback-network` проверяет фактическую передачу синтетического заголовка между локальными proxy и HTTPS origin. Ни один из этих компонентных тестов сам по себе не доказывает достижимость атакуемого redirect из бизнес-функции Playlist Bridge.
 
+
+Offline endpoint не выполняет сетевой запрос и не открывает socket: он проверяет только объект `PreparedRequest` в памяти. Отдельный `lab07_proxy_auth_harness.py` поднимает локальные HTTP proxy и HTTPS sink и выполняет loopback-обмен только между `127.0.0.1` и `localhost`. В JSON-отчёте `origin_received_proxy_authorization` отражает получение синтетического заголовка локальным origin, а `external_network_used: false` и `real_credentials_used: false` фиксируют границы теста. Это доказывает сетевое поведение конкретной версии Requests в изолированном harness, но не достижимость цепочки из пользовательского workflow приложения.
+
 ## 1. Цель
 
 Проверить поведение конкретной версии Requests при rebuild proxy headers для HTTPS redirect и определить, применим ли сценарий к реальному HTTP flow приложения. Наличие старой зависимости само по себе не доказывает эксплуатационную уязвимость Playlist Bridge.

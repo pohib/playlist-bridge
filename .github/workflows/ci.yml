@@ -451,7 +451,7 @@ jobs:
         id: zap_api
         continue-on-error: true
         run: |
-          docker run --rm --network=host -v "$PWD/.zap:/zap/config:ro" -v "$RUNNER_TEMP/zap-reports:/zap/wrk/:rw" ghcr.io/zaproxy/zaproxy:2.17.0 zap-api-scan.py -t http://127.0.0.1:8000/api/v1/openapi.json -f openapi -c /zap/config/rules.tsv -I -J zap-api-report.json -r zap-api-report.html -w zap-api-report.md -z "-configfile /zap/wrk/zap-auth.conf"
+          docker run --rm --network=host -v "$PWD/.zap:/zap/config:ro" -v "$RUNNER_TEMP/zap-reports:/zap/wrk/:rw" ghcr.io/zaproxy/zaproxy:2.17.0 zap-api-scan.py -t http://127.0.0.1:8000/api/v1/openapi.json -f openapi -c /zap/config/rules.tsv -I -P 8091 -J zap-api-report.json -r zap-api-report.html -w zap-api-report.md -z "-configfile /zap/wrk/zap-auth.conf -port 8091"
       - name: Convert OWASP ZAP reports to SARIF
         id: zap_sarif
         if: always() && steps.zap_full.outcome == 'success' && steps.zap_api.outcome == 'success'

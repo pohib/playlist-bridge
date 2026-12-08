@@ -152,7 +152,10 @@ def validate_guides(errors: list[str]) -> None:
                 "`loopback-network`",
                 "не доказывает достижимость атакуемого redirect",
                 "origin_received_proxy_authorization",
-                "не выполняет сетевой запрос",
+                "external_network_used",
+                "не открывает socket",
+                "loopback harness",
+                "external_network_used: false",
             ):
                 if required not in text:
                     errors.append(
