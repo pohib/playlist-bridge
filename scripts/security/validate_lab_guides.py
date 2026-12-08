@@ -110,6 +110,23 @@ def validate_guides(errors: list[str]) -> None:
         if not re.search(r"\bcurl\b", text, re.IGNORECASE):
             errors.append(f"{path.name}: missing CLI-first curl workflow")
 
+        appendix_match = re.search(
+            r"^## Приложение A\b[\s\S]*?(?=^## |\Z)",
+            text,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        appendix_text = appendix_match.group(0) if appendix_match else ""
+        if not re.search(r"\`\`\`bash\s*\n[\s\S]*?\`\`\`", appendix_text):
+            errors.append(
+                f"{path.name}: Appendix A must contain a fenced, directly executable Bash walkthrough"
+            )
+        elif not re.search(
+            r"^\s*(?:curl|python3|sqlmap|ffuf|nmap|whatweb|nikto|git|sha256sum|file)\b",
+            appendix_text,
+            re.IGNORECASE | re.MULTILINE,
+        ):
+            errors.append(f"{path.name}: Appendix A Bash block has no executable CLI command")
+
         # Shared scope/fingerprint commands belong in KALI-QUICKSTART, not in
         # every LAB. Keep each guide focused on its vulnerability-specific flow.
         duplicated_baseline = re.compile(

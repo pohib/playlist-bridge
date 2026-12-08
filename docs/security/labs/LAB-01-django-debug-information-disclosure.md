@@ -152,9 +152,10 @@ date +%s формирует уникальный суффикс; присваи�
 Ниже приведён самостоятельный вариант без Burp. Команды выполняются в Kali. Если Kali запущена в отдельной VM, замените адрес на host-only IP машины с Docker; не используйте localhost Kali для сервиса, запущенного на Windows-хосте.
 
 ```bash
-export LAB_BASE='http://127.0.0.1:8001'
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
 curl -sS -i "$LAB_BASE/"
-nmap -n -Pn -sT -sV -p 8001 127.0.0.1
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
 whatweb -a 1 "$LAB_BASE/"
 ```
 
