@@ -36,17 +36,12 @@ Offline endpoint не выполняет сетевой запрос и не о�
 
 `POST /api/v1/library/tracks/search/` → `transfer.library_search_views.search_library_sources` → `library_source_search_service.search_library_sources` → `free_music_catalog_search.search_free_music_catalogs` → `_itunes_search()` / `_deezer_search()` → `requests.get()`.
 
-В Kali сначала войдите тестовой учётной записью, откройте поиск источников в интерфейсе библиотеки и зафиксируйте штатный POST в DevTools Network. В теле запроса находятся `title`, `artist` и список допустимых `providers`; произвольный URL назначения не принимается. Для отдельного воспроизведения API используйте отдельную cookie-сессию reader из KALI-QUICKSTART. Получите CSRF cookie штатным GET, не выводя её значение:
+В Kali сначала войдите тестовой учётной записью, откройте поиск источников в интерфейсе библиотеки и зафиксируйте штатный POST в DevTools Network. В теле запроса находятся `title`, `artist` и список допустимых `providers`; произвольный URL назначения не принимается. Для отдельного воспроизведения API используйте cookie-сессию reader из KALI-QUICKSTART. В vulnerable overlay CSRF middleware отключён, а этот view не имеет отдельного csrf_protect decorator; поэтому для данного лабораторного POST достаточно аутентификационной cookie. Не добавляйте несуществующий CSRF token:
 
 ```bash
 export LAB_BASE='http://127.0.0.1:8001'
-COOKIE_JAR='reader.cookies'
-curl -sS -b "$COOKIE_JAR" -c "$COOKIE_JAR" "$LAB_BASE/library/" >/dev/null
-CSRF_TOKEN="$(awk '$6=="csrftoken" {print $7}' "$COOKIE_JAR")"
-test -n "$CSRF_TOKEN" || { printf 'CSRF cookie отсутствует; проверьте фактический запрос в DevTools и требования endpoint\\n' >&2; exit 1; }
-curl -sS -i -b "$COOKIE_JAR" \
+curl -sS -i -b reader.cookies \
   -H "Content-Type: application/json" \
-  -H "X-CSRFToken: $CSRF_TOKEN" \
   --data '{"title":"LAB07 test","artist":"Synthetic artist","providers":["itunes"]}' \
   "$LAB_BASE/api/v1/library/tracks/search/"
 ```
