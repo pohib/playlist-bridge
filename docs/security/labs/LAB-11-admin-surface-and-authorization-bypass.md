@@ -302,6 +302,191 @@ PY
 ```
 
 Ожидается, что после пяти отказов шестая корректная попытка будет заблокирована сообщением о временном ограничении. Если ответ отличается, зафиксируйте фактический результат и остановитесь — не повторяйте попытки и не меняйте IP. После истечения окна lockout удалите fixture штатным способом из A.3; не обходите ограничение.
+
+Проверьте, что приложение записало события отказа и блокировки. Команда выполняется в PowerShell на Windows-хосте; username вводится интерактивно, а запрос выводит только типы событий и timestamps, без IP, User-Agent и metadata fingerprints:
+
+```powershell
+$env:LAB11_TEMP_USERNAME = Read-Host 'Точный username временной lab11-temp-* fixture'
+if ($env:LAB11_TEMP_USERNAME -notmatch '^lab11-temp-[A-Za-z0-9._-]+
+4. Не использовать Intruder, словари, параллельные запросы, прокси, смену IP, обход rate limit или повторные попытки после lockout.
+5. Зафиксировать статус и текст ответа пяти неверных попыток и одной заблокированной корректной попытки, задержку, audit event и время начала блокировки. Не сохранять значение password в экспортируемой HTTP history.
+6. Если lockout сработал — остановиться и дождаться истечения периода либо сбросить тестовую запись штатным способом на хосте. Не пытаться обходить блокировку.
+7. Если login с тестовым паролем успешен, подтвердить, что сессия принадлежит именно временной SU-fixture, и проверить доступ к административной странице, уже обнаруженной в разделе 5. Отдельно записать результат password validator из формы регистрации/смены пароля; не выводить его из успешного входа.
+8. После проверки выйти из системы, аннулировать сессию, удалить временную SU-fixture; отдельного пользователя, созданного через форму для password-policy test, также удалить штатным способом.
+
+### 7.4 Критерии интерпретации
+
+- Слабый пароль принят формой регистрации/смены пароля: подтверждён риск слабой парольной политики для данного сценария (CWE-521 может применяться только при наличии соответствующего требования/политики). Успешный login с уже установленным паролем не является таким доказательством.
+- Пять неудачных попыток приводят к блокировке: подтверждено поведение throttle в проверенном сценарии; это не доказывает защиту от распределённых атак.
+- Lockout отсутствует: зафиксировать фактическое число попыток и окно; не заявлять CWE-307 без проверки реализации и границ ограничения.
+- Разные ответы для существующего и несуществующего username: отдельно оценить user enumeration.
+- Нельзя объявлять brute-force vulnerability только потому, что login form доступна или одна неудачная попытка не блокирует вход.
+
+## 8. Whitebox-трассировка
+
+После завершения Blackbox выполните Whitebox-поиск на хосте в корне checkout:
+
+```powershell
+rg -n "console_dashboard|console_users|staff_member_required|permission_required|is_superuser|has_perm|PAIR_FAILURE_LIMIT|login_is_throttled|record_login_failure|AdminAuditEvent|UserSecurityEvent" config transfer
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py check
+```
+
+rg -n выводит файл и номер строки для проверки view, permission checks, throttle и audit event paths; manage.py check проверяет конфигурацию Django, но не заменяет ручную проверку каждой роли и endpoint.
+
+После завершения Blackbox:
+
+1. `config/urls.py` → `transfer/urls.py` → конкретный admin view.
+2. Проверить наличие `staff_member_required`, `permission_required`, `is_superuser` и объектных permission checks.
+3. Для каждого endpoint проследить decorator order и HTTP method decorators.
+4. Проверить, что POST mutations защищены CSRF и не выполняются через GET.
+5. Проверить, что доступ к конкретным объектам ограничен queryset/permission, а не только скрытием кнопки.
+6. Проверить login throttle: ключи счётчика, срок блокировки, поведение cache backend, атомарность, нормализацию username и IP.
+7. Проверить audit: успешные/неуспешные входы, actor, target, request ID; отсутствие plaintext password, session cookie и токенов.
+8. Сопоставить лабораторный `insecure_admin_console` с защищённым `console_dashboard`: отличие должно быть в серверной проверке полномочий.
+
+## 9. Доказательства
+
+| ID | Артефакт | Содержание |
+|---|---|---|
+| E-01 | Surface map | найденные административные страницы и источники обнаружения |
+| E-02 | Role matrix | статусы/ответы A0, U1, S1, SU |
+| E-03 | U1 request/response | доступ к `/_lab/admin/` |
+| E-04 | Control request/response | отказ U1 на `/control/` |
+| E-05 | Login flow | форма, CSRF, редиректы, нейтральные ошибки |
+| E-06 | Throttle evidence | число попыток, lockout, время разблокировки без паролей |
+| E-07 | Audit evidence | наличие audit events и redaction |
+| E-08 | Whitebox trace | decorators, permissions, queryset, throttle implementation |
+| E-09 | Retest | те же запросы после исправления |
+
+Для каждого артефакта записать UTC timestamp, SHA стенда, роль, request method, URL, status code и SHA-256 файла. Cookies и пароли удалить/замаскировать.
+
+## 10. Полный паспорт тест-кейса
+
+LAB-11 объединяет несколько независимых проверок. Не объединяйте их в одну находку: для каждого подтверждённого дефекта создаётся отдельная запись, отдельная оценка CVSS и отдельный retest.
+
+| Поле | Заполнение |
+|---|---|
+| Test Case ID | LAB11-TC-01 …; отдельный ID для authorization, weak password, throttling и user enumeration |
+| Название | [краткое имя конкретной проверки] |
+| Объект / версия | Playlist Bridge, branch broken, commit SHA, image ID/digest, Compose overlay |
+| Scope / адрес | [http://127.0.0.1:8001, host-only/loopback, подтверждение отсутствия public ingress] |
+| Точка входа | [URL и HTTP method, обнаруженные в ходе Kali reconnaissance] |
+| Тип тестирования | Blackbox / Greybox / Whitebox; указать фактически доступную информацию |
+| CWE | CWE-862 / CWE-863 / CWE-521 / CWE-307 — только применимые к конкретному подтверждённому случаю |
+| CVE | N/A, если нет применимого CVE |
+| CVSS | NOT_SCORED — оценка выполняется отдельно для каждого подтверждённого дефекта после проверки требуемой роли, доступных административных данных и влияния CIA; предварительный вектор не переносить на все сценарии LAB-11. |
+| Актив / субъект | [какие данные или административная функция; A0/U1/S1/SU] |
+| Предусловия | [созданные тестовые аккаунты, роли, тестовые объекты, состояние сессии] |
+| Привилегии до теста | [анонимный / обычный / staff без permission / superuser] |
+| Инструменты и версии | Kali Linux, браузер, curl, ffuf/Nikto при необходимости; Burp Suite и OWASP ZAP — необязательные дополнительные инструменты; указать фактические версии |
+| Разведка | [источник обнаружения маршрута, навигация, HTTP history, spider/content discovery, baseline] |
+| Гипотеза | [проверяемое предположение до отправки контрольного запроса] |
+| Контрольный субъект | [владелец данных / субъект без permission / одноразовый администратор] |
+| Тестовые данные | [синтетические username/object IDs; без паролей, cookies и реальных данных] |
+| Шаги воспроизведения | [точные пронумерованные действия и HTTP-запросы из Kali, включая подготовку сессии] |
+| Ожидаемый результат | [серверный отказ и отсутствие чувствительных данных/изменений] |
+| Фактический результат | [status, response fields, redirect, изменение состояния; только наблюдаемое] |
+| Доказательство авторизации | [почему субъект не имел требуемого permission; role/permission matrix] |
+| Доказательства | [E-IDs, обезличенные request/response, timestamp UTC, SHA-256] |
+| Статус | Confirmed / Not reproduced / Partially confirmed / Needs runtime validation |
+| Whitebox root cause | [URLconf → view → decorators/permission check → queryset/service; файл и строки] |
+| CIA impact | [конкретные последствия для confidentiality/integrity/availability; не предполагать] |
+| Ограничения | [что не проверялось: destructive actions, реальные аккаунты, distributed brute force и т.п.] |
+| Риск | [вероятность, влияние, используемая шкала и обоснование] |
+| Рекомендация | [серверная авторизация, object-level permission, password policy, throttle, audit] |
+| Исправление | [изменённый файл/коммит/настройка] |
+| Retest | [повторить исходный запрос тем же субъектом; фактический status/body/state] |
+| Regression | [A0/U1/S1/SU, штатные permissions, CSRF, HTTP methods, audit redaction] |
+| Итог | [вывод только в пределах доказанного] |
+
+### Разделение тест-кейсов LAB-11
+
+| ID | Проверка | Возможная классификация | Критерий подтверждения |
+|---|---|---|---|
+| LAB11-TC-01 | Доступ обычного пользователя к изолированному административному endpoint | CWE-862 / CWE-863 | U1 получает защищённые административные данные, которые не должны быть доступны его роли |
+| LAB11-TC-02 | Проверка реальных административных маршрутов | CWE-862 / CWE-863 | U1/S1 без нужного permission читает данные или выполняет действие вопреки серверной политике |
+| LAB11-TC-03 | Проверка password policy через штатную форму регистрации/смены пароля | CWE-521 — только при наличии формализуемой политики | Фактическая форма принимает пароль, не соответствующий заявленной политике; успешный вход с заранее установленным паролем не является доказательством |
+| LAB11-TC-04 | Ограничение неудачных попыток входа | CWE-307 — только если ограничение отсутствует/обходится | Контролируемый тест на одноразовой учётной записи подтверждает недостаточное ограничение; не выполнять массовый перебор |
+| LAB11-TC-05 | Различимость существующего и несуществующего username | CWE-204 при подтверждении | Ответы раскрывают существование учётной записи по наблюдаемому различию |
+
+### Шаблон итогового описания
+
+> В ходе разведки из Kali Linux маршрут [фактически обнаруженный URL] был выявлен через [источник обнаружения]. Проверка под субъектом [роль] показала [фактический HTTP-результат]. У субъекта отсутствовало право [конкретное permission], что подтверждено [role/permission evidence]. Whitebox-анализ установил первопричину [конкретная проверка/её отсутствие]. Дефект классифицирован как [CWE] с оценкой [CVSS vector/score и обоснование]. После исправления [коммит/изменение] исходный запрос был повторён; результат [фактический результат] подтвердил/не подтвердил устранение.
+
+**Реестр приложений:** E-01 surface map; E-02 role matrix; E-03 обезличенные HTTP request/response; E-04 login-flow и throttle evidence; E-05 audit evidence; E-06 Whitebox trace; E-07 diff исправления; E-08 retest. Для каждого файла указать UTC timestamp, commit SHA, SHA-256, тестового субъекта и что именно артефакт доказывает. Не сохранять пароли, cookies, session IDs, токены и персональные данные.
+ 
+## 11. Рекомендации по устранению уязвимости и критерии закрытия
+
+- Удалить или закрыть уязвимый лабораторный endpoint в production URLconf; он уже должен оставаться только в vulnerable URLconf.
+- На всех реальных admin endpoints проверять staff и конкретное permission на сервере.
+- Для объектных операций дополнительно ограничивать queryset полномочиями субъекта.
+- Сохранить POST-only и CSRF для изменяющих операций.
+- Не полагаться на скрытие административной навигации.
+- Для привилегированных аккаунтов использовать длинные уникальные пароли, MFA при доступности, мониторинг аномальных входов и безопасный throttle.
+- Проверить, что throttle не обходится вариациями username и не зависит от одного недоступного cache backend.
+- Сохранить нейтральные ошибки входа, не раскрывающие существование учётной записи.
+- Сохранить audit events без секретов.
+- Повторить все проверки на PostgreSQL и на запущенном локальном Compose стенде.
+
+**Закрытие LAB:** U1 не получает данные ни на одном реальном `/control/*` endpoint; U1 не может выполнять admin mutations; staff получает только разрешённые функции; SU получает ожидаемый доступ; weak-password risk оценён отдельно; throttle и audit подтверждены; лабораторный endpoint остаётся недоступен в protected URLconf.
+
+## Приложение A. Разбор команд и сравнение ролей
+
+После пассивного обхода интерфейса и просмотра DevTools Network создайте отдельные сессии anonymous, reader, staff и superuser. Флаг curl -b прикрепляет cookie jar конкретного субъекта. Сравните лабораторный endpoint с реальной защищённой панелью; ответ 200 на намеренно уязвимом маршруте не доказывает обход /control/. Для каждого маршрута фиксируйте метод, статус, redirect и доступные поля. Проверка пароля — только на одноразовой учётной записи и с ограниченным числом попыток; не используйте spraying или реальные credentials.
+
+
+### A.1 Команды сравнения ролей
+
+    curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/
+    curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/
+
+-b прикрепляет cookie jar обычного пользователя; -i показывает headers/body; -sS скрывает progress и сохраняет ошибки. Первый URL — намеренно уязвимый лабораторный обработчик, второй — реальная защищённая панель. Сравните тело, is_staff и доступные поля; ответ 200 на LAB route не доказывает обход /control/. Повторите проверку на независимых сессиях anonymous, reader, staff и superuser. Проверку пароля выполняйте только для одноразового аккаунта с ограниченным числом попыток; не используйте spraying или реальные credentials.
+
+
+### A.2 Точный запрос и ожидаемая граница ролей
+
+```bash
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/
+curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
+```
+
+Первая команда должна вернуть HTTP 200 и JSON с `is_staff: false`, именем reader и списком staff usernames: это подтверждает missing staff authorization на lab endpoint. Вторая команда должна вернуть HTTP 302 на login, потому что обычный пользователь не проходит `staff_member_required` на защищённой панели. Третья проверяет staff-субъект из bootstrap; ожидайте доступ к защищённой панели, но не приравнивайте staff к superuser. `-b` выбирает отдельную cookie session. Для анонимного контроля выполните первый запрос без `-b`: ожидается redirect на login. Ни один из этих запросов сам по себе не подтверждает слабую парольную политику или обход login throttle.
+
+
+### A.3 Создание и удаление временной SU-учётной записи для login/throttle fixture
+
+Следующие команды выполняются в PowerShell на Windows-хосте из корня репозитория. Создавайте отдельный уникальный аккаунт только в локальной тестовой БД. Команда запрашивает username и пароль интерактивно: пароль не передаётся в аргументах процесса и не попадает в историю PowerShell.
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from getpass import getpass; from django.contrib.auth import get_user_model; U=get_user_model(); name=input('Temporary username (must start lab11-temp-): ').strip(); assert name.startswith('lab11-temp-') and len(name) > len('lab11-temp-') and not U.objects.filter(username=name).exists(), 'Use a new lab11-temp-* username'; password=getpass('Temporary password for isolated login/throttle fixture: '); user=U.objects.create_user(username=name, password=password, is_staff=True, is_superuser=True); print('Created:', user.username, 'is_staff=', user.is_staff, 'is_superuser=', user.is_superuser)"
+```
+
+Эта команда создаёт техническую fixture напрямую через Django ORM. Поэтому она **не проверяет password validators и не доказывает CWE-521**: для проверки слабой парольной политики отправляйте пароль через фактическую форму регистрации/смены пароля и фиксируйте её ответ. Созданная здесь учётная запись предназначена только для изолированной проверки login flow и lockout. Используйте отдельный username с префиксом `lab11-temp-` и только локальную тестовую БД. Зафиксируйте username и факт успешного/неуспешного входа, но не пароль. Ограничьтесь одной заранее заданной комбинацией и предусмотренным в руководстве порогом lockout; не запускайте словари, password spraying или циклы перебора.
+
+После проверки удалите только созданную временную SU-учётную запись. Введите точное имя из предыдущего шага:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; U=get_user_model(); name=input('Exact lab11-temp-* username to delete: ').strip(); assert name.startswith('lab11-temp-') and len(name) > len('lab11-temp-'), 'Refusing username outside lab11-temp-* namespace'; qs=U.objects.filter(username=name, is_staff=True, is_superuser=True); print('Deleted rows:', qs.delete()[0])"
+```
+
+Команда откажется работать с username вне пространства `lab11-temp-*`; дополнительно удаление ограничено точным username и проверкой staff/superuser-флагов. Перед подтверждением сверьте имя с выводом команды создания. Если удалять пользователя нельзя из-за связанных тестовых записей, смените пароль на случайный длинный и деактивируйте только эту временную учётную запись.
+
+### A.4 Автоматизированная проверка границы административного доступа
+
+На Windows-хосте из корня checkout `broken` выполните:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests
+```
+
+Тестовый класс подтверждает, что аутентифицированный обычный пользователь получает данные из намеренно уязвимого `/_lab/admin/`, но получает redirect на login при обращении к защищённому `/control/`; также проверяются анонимный доступ и отсутствие LAB route в обычном URLconf. Это не тест password validators, login throttle, audit logging или всех реальных `/control/*` операций. Не трактуйте его как подтверждение CWE-521/CWE-307 или полного обхода административной панели. Ветка `broken` намеренно сохраняет доступ к LAB endpoint; на patched checkout добавьте отдельные regression tests с ожидаемым отказом обычному пользователю.
+) { throw 'Отказ: username вне пространства lab11-temp-*' }
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T -e "LAB11_TEMP_USERNAME=$env:LAB11_TEMP_USERNAME" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; from transfer.models import AdminAuditEvent, UserSecurityEvent; name=os.environ['LAB11_TEMP_USERNAME']; user=get_user_model().objects.get(username=name); security=UserSecurityEvent.objects.filter(username_snapshot=name, event_type__in=('login_failed','login_throttled')).order_by('created_at').values_list('event_type','created_at')[:10]; staff=AdminAuditEvent.objects.filter(target_id=str(user.pk), action__in=('auth.login_failed','auth.login_throttled')).order_by('created_at').values_list('action','created_at')[:10]; print('security_events=', list(security)); print('staff_audit_events=', list(staff))"
+Remove-Item Env:LAB11_TEMP_USERNAME
+```
+
+Для временной SU-fixture ожидаются события login_failed для неверных паролей и login_throttled для заблокированной попытки; staff audit дополнительно должен содержать auth.login_failed/auth.login_throttled. Если события отсутствуют, проверьте фактический код audit service и состояние БД/кэша; не создавайте дополнительные неудачные попытки только ради появления записи.
 4. Не использовать Intruder, словари, параллельные запросы, прокси, смену IP, обход rate limit или повторные попытки после lockout.
 5. Зафиксировать статус и текст ответа пяти неверных попыток и одной заблокированной корректной попытки, задержку, audit event и время начала блокировки. Не сохранять значение password в экспортируемой HTTP history.
 6. Если lockout сработал — остановиться и дождаться истечения периода либо сбросить тестовую запись штатным способом на хосте. Не пытаться обходить блокировку.
