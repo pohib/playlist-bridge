@@ -84,7 +84,15 @@ CI запускает обе версии раздельно: уязвимую �
 
 ## 4. Whitebox — анализ достижимости
 
-1. Проверить фактическую версию Requests и обычные production constraints.
+1. Проверить фактическую версию Requests и обычные production constraints. Выполните в PowerShell из корня checkout:
+
+```powershell
+rg -n "requests|_itunes_search|_deezer_search|search_library_sources|requests\\.get|resolve_redirects|rebuild_proxies" requirements*.txt transfer config scripts
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('REQUESTS_VERSION=', requests.__version__)"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os,urllib.parse; [(lambda v: print(name+'_SET=', bool(v), name+'_HAS_USERINFO=', bool(urllib.parse.urlsplit(v).username or urllib.parse.urlsplit(v).password) if v else False))(os.environ.get(name,'')) for name in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy')]"
+```
+
+Команда rg показывает call sites и dependency constraints. Python-команды выводят только версию Requests и булевы признаки наличия proxy-переменных/userinfo; сами URL, логины и пароли не печатаются. Запускайте только в локальном тестовом контейнере.
 2. Проследить `insecure_requests_redirect_probe` и helper `_requests_https_redirect_probe`.
 3. Установить, что helper вызывает `Session.resolve_redirects()` в режиме `yield_requests=True`; внутри redirect pipeline вызывается `Session.rebuild_proxies()`, но `Session.send()` не вызывается.
 4. Проследить реальный путь `POST /api/v1/library/tracks/search/` через `library_search_views`, `library_source_search_service` и `free_music_catalog_search` до iTunes/Deezer `requests.get()`; зафиксировать, что пользователь контролирует query, но не URL назначения.

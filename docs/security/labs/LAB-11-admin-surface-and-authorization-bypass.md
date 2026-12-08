@@ -76,7 +76,24 @@ Burp Suite и OWASP ZAP не являются обязательными усл�
 
 ## 5. Blackbox-разведка административной поверхности из Kali
 
-Далее выполняется пассивное обнаружение административной поверхности и независимые способы поиска маршрутов. Общие границы стенда и правила использования инструментов уже определены в KALI-QUICKSTART.md.
+Далее выполняется пассивное обнаружение административной поверхности и независимые способы поиска маршрутов. Общие границы стенда и правила использования инструментов уже определены в KALI-QUICKSTART.md. CLI-команды для первичного этапа:
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS -i "$LAB_BASE/"
+curl -sS "$LAB_BASE/" | grep -Eo '(href|action)="[^"]+"' | sort -u
+curl -sS -i "$LAB_BASE/robots.txt"
+curl -sS -i "$LAB_BASE/sitemap.xml"
+curl -sS -i "$LAB_BASE/api/docs/"
+curl -sS -i "$LAB_BASE/api/v1/openapi.json"
+nmap -n -Pn -sT -sV -p 8001 127.0.0.1
+whatweb -a 1 "$LAB_BASE/"
+test -r /usr/share/seclists/Discovery/Web-Content/common.txt
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
+nikto -host "$LAB_BASE" -maxtime 2m
+```
+
+Все команды ограничены локальным стендом. ffuf и Nikto — discovery/конфигурационные вспомогательные проверки; каждый интересующий маршрут подтверждайте вручную curl -i и запросом с отдельной ролью. Не запускайте рекурсивный или высокоскоростной перебор.
 
 ### 5.1 Пассивный обход приложения и сбор HTTP-трафика
 
@@ -236,6 +253,15 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
 - Нельзя объявлять brute-force vulnerability только потому, что login form доступна или одна неудачная попытка не блокирует вход.
 
 ## 8. Whitebox-трассировка
+
+После завершения Blackbox выполните Whitebox-поиск на хосте в корне checkout:
+
+```powershell
+rg -n "console_dashboard|console_users|staff_member_required|permission_required|is_superuser|has_perm|PAIR_FAILURE_LIMIT|login_is_throttled|record_login_failure|AdminAuditEvent|UserSecurityEvent" config transfer
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py check
+```
+
+rg -n выводит файл и номер строки для проверки view, permission checks, throttle и audit event paths; manage.py check проверяет конфигурацию Django, но не заменяет ручную проверку каждой роли и endpoint.
 
 После завершения Blackbox:
 
