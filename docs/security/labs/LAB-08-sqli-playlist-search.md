@@ -13,7 +13,9 @@
 
 Используйте `lab_dast_owner` и `lab_dast_reader` и две приватные записи, которые создаёт bootstrap из KALI-QUICKSTART. В этой LAB нужен именно PostgreSQL 17. Версию СУБД проверяйте **на хосте, в PowerShell**, а не в терминале Kali: `docker compose -f compose.yaml -f compose.vulnerable.yaml exec db psql -U vktospotify -d vktospotify -c 'SELECT version();'`. Не используйте реальные данные.
 
-## 3. Blackbox — полноценная разведка из Kali Linux
+## 3. Blackbox — разведка SQL-поиска из Kali Linux
+
+Общие команды scope и fingerprint приведены в [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1, 5 и 6. Здесь разведка начинается с реального пользовательского workflow поиска, а не с повторного общего сканирования.
 
 ### Порядок первичной разведки
 

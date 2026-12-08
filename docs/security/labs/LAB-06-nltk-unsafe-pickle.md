@@ -45,13 +45,8 @@ curl -sS -i http://127.0.0.1:8001/sitemap.xml
 
 1. Загрузить маленький допустимый тестовый файл, затем маленький невалидный файл; сохранить status и сообщение ошибки.
 2. Сравнить ограничения расширения, MIME, размера и содержимого. Не загружать модели из интернета или неизвестные pickle.
-3. В Kali подготовить локальный маркерный артефакт из доверенного генератора проекта:
-
-    python3 tools/generate_nltk_cve_payload.py
-    sha256sum lab-model.pkl
-    file lab-model.pkl
-
-4. Перед отправкой вручную просмотреть исходник генератора: payload выполняет только фиксированную команду `printf`, создающую файл `/tmp/nltk-cve-78683-lab-proof.txt` в temp-каталоге процесса. Обработчик удаляет этот файл после чтения. Payload не читает другие файлы, секреты и не открывает сеть.
+3. В Kali создайте локальный benign marker payload inline-командой Python из Приложения A.1; отдельный checkout проекта и перенос генератора на Kali не требуются.
+4. Перед отправкой проверьте `__reduce__`: payload содержит только фиксированную команду `printf`, создающую marker-файл `/tmp/nltk-cve-78683-lab-proof.txt`. Обработчик читает и удаляет этот файл. Payload не читает другие файлы, секреты и не открывает сеть. После генерации выполните `sha256sum lab-model.pkl` и `file lab-model.pkl`.
 
 ### 3.3 Безопасное подтверждение CVE
 
@@ -131,7 +126,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 
 ## Приложение A. Разбор команд NLTK PoC
 
-Nmap -n отключает DNS, -Pn пропускает host discovery, -sT выполняет TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — мягкий fingerprint; curl -sS -i показывает HTTP headers/body. Найдите реальную upload-функцию через интерфейс и DevTools Network и зафиксируйте multipart field name. Benign payload генерируется непосредственно в Kali Python heredoc-командой из раздела A.1, поэтому перенос файла с Windows или отдельный checkout на Kali не требуется. Альтернативный `tools/generate_nltk_cve_payload.py` запускайте из корня репозитория только для этого изолированного стенда. В curl -b передаётся тестовая сессия; -F создаёт multipart/form-data; @ указывает локальный файл; filename задаёт имя в multipart; type задаёт заявленный MIME. Успех ограничен маркером и подтверждением TransitionParser.parse. Это не доказывает, что обычная бизнес-логика приложения загружает пользовательские модели, и не разрешает произвольные pickle-файлы.
+Nmap -n отключает DNS, -Pn пропускает host discovery, -sT выполняет TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — мягкий fingerprint; curl -sS -i показывает HTTP headers/body. Найдите реальную upload-функцию через интерфейс и DevTools Network и зафиксируйте multipart field name. Benign payload генерируется непосредственно в Kali Python heredoc-командой из раздела A.1, поэтому перенос файла с Windows или отдельный checkout на Kali не требуется. В `__reduce__` должен находиться только фиксированный `printf` marker; не добавляйте чтение файлов, секретов, сетевые вызовы или другие команды. В curl -b передаётся тестовая сессия; -F создаёт multipart/form-data; @ указывает локальный файл; filename задаёт имя в multipart; type задаёт заявленный MIME. Успех ограничен маркером и подтверждением TransitionParser.parse. Это не доказывает, что обычная бизнес-логика приложения загружает пользовательские модели, и не разрешает произвольные pickle-файлы.
 
 
 ### A.1 Генерация benign payload в Kali и отправка
@@ -150,6 +145,8 @@ with open("lab-model.pkl", "wb") as payload_file:
     payload_file.write(pickle.dumps(MarkerPayload()))
 print("Created lab-model.pkl")
 PY
+sha256sum lab-model.pkl
+file lab-model.pkl
 curl -sS -i -b reader.cookies -F 'model=@lab-model.pkl;filename=lab-model.pkl;type=application/octet-stream' http://127.0.0.1:8001/_lab/cve/nltk-model/
 ```
 
