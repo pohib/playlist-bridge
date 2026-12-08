@@ -204,7 +204,8 @@ deactivate
 
 ```bash
 cd ..
-rm -rf playlist-bridge/.venv-lab07-vulnerable playlist-bridge/.venv-lab07-fixed
+rm -rf playlist-bridge-lab/.venv-lab07-vulnerable playlist-bridge-lab/.venv-lab07-fixed
+# Выполняйте следующую строку только если clone был создан именно для этой LAB:
 rm -rf playlist-bridge-lab
 ```
 
