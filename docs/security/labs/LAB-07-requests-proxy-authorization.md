@@ -1,7 +1,7 @@
 # LAB-07 — Requests CVE-2023-32681: обработка Proxy-Authorization (CWE-200)
 
 **Контрольный маршрут (ориентир для Whitebox после discovery):** `POST /_lab/cve/requests-redirect/`. В Blackbox сначала выявить исходящие HTTP-интеграции и redirect workflow; путь не является начальной точкой разведки.
-**Ограничение:** offline probe; сетевой запрос не отправляется
+**Модель подтверждения:** два независимых уровня: `offline-component` проверяет подготовку `PreparedRequest` без сети; `loopback-network` проверяет фактическую передачу синтетического заголовка между локальными proxy и HTTPS origin. Ни один из этих компонентных тестов сам по себе не доказывает достижимость атакуемого redirect из бизнес-функции Playlist Bridge.
 
 ## 1. Цель
 
@@ -49,7 +49,7 @@ curl -i -b "$COOKIE_JAR" \
 
 ### 3.4 Безопасное подтверждение
 
-Для LAB-07 использовать только изолированный offline probe с фиктивными proxy credentials и redirect destination в домене .invalid. Положительный результат — marker Proxy-Authorization появляется в подготовленном redirect request внутри локального процесса. DAST сохраняет отдельную запись `component_probes` (`verification=offline-component`), включая версию Requests, фиксированный `.invalid` destination и явные признаки отсутствия сетевого запроса/получения заголовка destination. Это подтверждает поведение библиотеки в заданной модели, но не доказывает фактическую передачу заголовка по сети. Конвертер SARIF валидирует запись, однако никогда не преобразует её в live-HTTP finding. Зафиксировать версию Requests и sanitized response.
+На первом уровне LAB-07 использует изолированный offline probe с фиктивными proxy credentials и redirect destination в домене .invalid. Положительный результат — marker Proxy-Authorization появляется в подготовленном redirect request внутри локального процесса. DAST сохраняет отдельную запись `component_probes` (`verification=offline-component`), включая версию Requests, фиксированный `.invalid` destination и явные признаки отсутствия сетевого запроса/получения заголовка destination. Это подтверждает поведение библиотеки в заданной модели, но не доказывает фактическую передачу заголовка по сети. Конвертер SARIF валидирует запись, однако никогда не преобразует её в live-HTTP finding. Зафиксировать версию Requests и sanitized response.
 
 ### 3.5 Сетевой PoC только на loopback
 
@@ -73,7 +73,7 @@ deactivate
 
 Ожидаемая матрица: Requests 2.30.0 — proxy получает синтетический Basic auth, а локальный HTTPS origin после redirect получает Proxy-Authorization; Requests 2.31.0 — proxy по-прежнему получает синтетическую авторизацию, но origin не получает этот заголовок. Это проверка сетевого поведения библиотеки на loopback, а не доказательство того, что бизнес-функция Playlist Bridge позволяет атакующему управлять upstream redirect или что рабочее окружение использует proxy URL с userinfo.
 
-CI запускает обе версии раздельно: уязвимую из `requirements-vulnerable.txt` и исправленную в изолированном target-каталоге. До завершения этого CI шага не считать сетевой результат подтверждённым. Не добавлять LAB-07 в live-HTTP SARIF: сетевой harness — отдельная компонентная проверка, не запрос к приложению и не подтверждение app-level exploitability.
+CI запускает обе версии раздельно: уязвимую из `requirements-vulnerable.txt` и исправленную в изолированном target-каталоге. Успешный прогон обеих версий подтверждает компонентную регрессию в пределах loopback harness; он не подтверждает наличие уязвимой конфигурации или контролируемого redirect в рабочем приложении. Не добавлять LAB-07 в live-HTTP SARIF: сетевой harness — отдельная компонентная проверка, не запрос к приложению и не подтверждение app-level exploitability.
 
 Условия применимости CVE должны проверяться отдельно: Requests от 2.3.0 включительно до 2.31.0 (2.31.0 исправляет дефект); запрос действительно использует proxy; proxy credentials заданы в userinfo прокси-URL (`scheme://user:password@proxy:port`); redirect ведёт на HTTPS origin. По advisory, HTTP→HTTPS и HTTPS→HTTPS — затронутые переходы; HTTP→HTTP и HTTPS→HTTP — нет. Без proxy или без credentials в userinfo этот конкретный сценарий не подтверждён. Источники: [GitHub Security Advisory GHSA-j8r2-6x86-q33q](https://github.com/advisories/GHSA-j8r2-6x86-q33q), [NVD CVE-2023-32681](https://nvd.nist.gov/vuln/detail/CVE-2023-32681).
 
@@ -93,7 +93,7 @@ CI запускает обе версии раздельно: уязвимую �
 
 - **CWE-200:** Exposure of Sensitive Information to an Unauthorized Actor.
 - **CVE-2023-32681:** affected Requests `>=2.3.0,<2.31.0`; patched начиная с `2.31.0`. Официальный advisory: [GHSA-j8r2-6x86-q33q](https://github.com/psf/requests/security/advisories/GHSA-j8r2-6x86-q33q).
-- Подтверждено offline: формирование заголовка с фиктивными credentials в подготовленном HTTPS redirect request.
+- Подтверждено offline: формирование заголовка с фиктивными credentials в подготовленном HTTPS redirect request. Подтверждено отдельно на loopback: получение синтетического заголовка локальным HTTPS sink на Requests 2.30.0 и отсутствие заголовка на 2.31.0.
 - Не подтверждено: сетевой эксфильтрационный запрос, утечка настоящих credentials, достижимость сценария из бизнес-функции.
 - Для полноценного вывода об уязвимости приложения требуется доказать реальный контролируемый redirect path.
 
@@ -103,9 +103,9 @@ CI запускает обе версии раздельно: уязвимую �
 
 ## 7. Материалы для отчётной документации
 
-Сохранить фактическую версию, offline request/response, dummy header, результаты поиска call paths, advisory, diff dependency constraints и вывод ретеста.
+Сохранить фактическую версию, offline request/response, dummy header, JSON-результаты loopback harness для обеих версий, результаты поиска call paths, advisory, diff dependency constraints и вывод ретеста.
 
-> В Blackbox был исследован [реальный HTTP flow/лабораторный endpoint]. Whitebox-анализ установил [фактический call path]. Offline probe показал [результат], при этом сетевой запрос не выполнялся. Применимость CVE к бизнес-функции оценена как [подтверждена/не подтверждена].
+> В Blackbox был исследован [реальный HTTP flow/лабораторный endpoint]. Whitebox-анализ установил [фактический call path]. Offline probe показал [результат] без сетевого запроса; отдельный loopback harness показал [результат получения заголовка локальным sink]. Применимость CVE к бизнес-функции оценена как [подтверждена/не подтверждена].
 
 ## полный паспорт тест-кейса
 
@@ -139,7 +139,7 @@ CI запускает обе версии раздельно: уязвимую �
 | Регрессия | [исходящие запросы к доверенным провайдерам продолжают работать] |
 | Итог | [dependency-level / app-level подтверждение] |
 
-**Шаблон описания результата:** «В LAB-07 исследовано поведение Requests [версия] при обработке redirect и proxy credentials. Offline-проверка сформировала [результат] с фиктивными учётными данными. Whitebox-анализ [подтвердил/не подтвердил] достижимость соответствующего механизма из бизнес-функции приложения. Результат сопоставлен с CVE-2023-32681. Offline endpoint не выполняет сетевой запрос; отдельный loopback harness [подтвердил/не подтвердил] передачу фиктивного заголовка. После обновления [версия] результат retest [факт]».
+**Шаблон описания результата:** «В LAB-07 исследовано поведение Requests [версия] при обработке redirect и proxy credentials. Offline-проверка сформировала [результат] с фиктивными учётными данными без сетевого запроса. Отдельный loopback harness [подтвердил/не подтвердил] получение фиктивного заголовка локальным HTTPS sink. Whitebox-анализ [подтвердил/не подтвердил] достижимость соответствующего механизма из бизнес-функции приложения. Результат сопоставлен с CVE-2023-32681. После обновления [версия] результат retest [факт]».
 
 **Приложения:** E-01 offline request/response; E-02 версия Requests; E-03 call-path analysis; E-04 официальный GHSA advisory; E-05 diff и retest. Не включать реальные proxy credentials.
 

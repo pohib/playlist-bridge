@@ -146,6 +146,23 @@ def validate_guides(errors: list[str]) -> None:
                 f"{path.name}: repeated generic reconnaissance preamble; "
                 "keep common setup in KALI-QUICKSTART.md"
             )
+        if path.name == "LAB-07-requests-proxy-authorization.md":
+            for required in (
+                "`offline-component`",
+                "`loopback-network`",
+                "не доказывает достижимость атакуемого redirect",
+                "origin_received_proxy_authorization",
+                "не выполняет сетевой запрос",
+            ):
+                if required not in text:
+                    errors.append(
+                        f"{path.name}: missing explicit distinction between offline and loopback evidence: {required}"
+                    )
+            if "**Ограничение:** offline probe; сетевой запрос не отправляется" in text:
+                errors.append(
+                    f"{path.name}: outdated header contradicts the loopback network harness"
+                )
+
         if path.name == "LAB-08-sqli-playlist-search.md":
             for required in ("sqlmap -u", "--risk=1", "--technique=BE"):
                 if required not in text:
