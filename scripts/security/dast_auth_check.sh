@@ -49,7 +49,7 @@ fi
 api_status_result="$(curl --silent --show-error --output "$ZAP_DIR/api-status.json" --write-out '%{http_code}|%{content_type}' --cookie "$JAR_ONE" "$BASE_URL/api/v1/status/")"
 api_openapi_result="$(curl --silent --show-error --output "$ZAP_DIR/api-openapi.json" --write-out '%{http_code}|%{content_type}' "$BASE_URL/api/v1/openapi.json")"
 if [[ "$api_status_result" != "200|application/json" || "$api_openapi_result" != "200|application/json" ]]; then
-  printf 'API JSON contract regression: status=%s openapi=%s\\n' "$api_status_result" "$api_openapi_result" >&2
+  printf 'API JSON contract regression: status=%s openapi=%s\n' "$api_status_result" "$api_openapi_result" >&2
   exit 1
 fi
 grep -q '"api_version": "1"' "$ZAP_DIR/api-status.json"

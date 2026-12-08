@@ -133,8 +133,6 @@ def test_broken_lab_sarif_rejects_missing_runtime_proof(tmp_path):
         build_sarif([], report)
 
 
-
-
 def test_zap_unexpected_content_type_script_heuristic_is_not_a_security_alert(tmp_path):
     report = tmp_path / "zap-api-report.json"
     report.write_text(json.dumps({
@@ -212,12 +210,12 @@ def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_p
             "site": [{
                 "@name": "http://127.0.0.1:8000",
                 "alerts": [{
-                    "pluginid": "100001",
-                    "alert": "Unexpected Content-Type",
-                    "riskcode": "1",
-                    "riskdesc": "Low",
-                    "desc": "Unexpected content type.",
-                    "solution": "Set the correct content type.",
+                    "pluginid": "10021",
+                    "alert": "X-Content-Type-Options Header Missing",
+                    "riskcode": "2",
+                    "riskdesc": "Medium",
+                    "desc": "The response is missing a security header.",
+                    "solution": "Set X-Content-Type-Options: nosniff.",
                     "instances": [
                         {"uri": "http://127.0.0.1:8000/api/a", "method": "GET"},
                         {"uri": "http://127.0.0.1:8000/api/b", "method": "POST"},
@@ -233,12 +231,12 @@ def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_p
                 "@name": "http://127.0.0.1:8000",
                 "alerts": [
                     {
-                        "pluginid": "100001",
-                        "alert": "Unexpected Content-Type",
-                        "riskcode": "1",
-                        "riskdesc": "Low",
-                        "desc": "Unexpected content type.",
-                        "solution": "Set the correct content type.",
+                        "pluginid": "10021",
+                        "alert": "X-Content-Type-Options Header Missing",
+                        "riskcode": "2",
+                        "riskdesc": "Medium",
+                        "desc": "The response is missing a security header.",
+                        "solution": "Set X-Content-Type-Options: nosniff.",
                         "instances": [{"uri": "http://127.0.0.1:8000/api/c", "method": "GET"}],
                     },
                     {
@@ -259,7 +257,7 @@ def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_p
 
     assert len(results) == 1
     finding = results[0]
-    assert finding["ruleId"] == "ZAP-100001"
+    assert finding["ruleId"] == "ZAP-10021"
     assert finding["properties"]["instance_count"] == 3
     assert "Evidence:" in finding["message"]["text"]
     assert finding["properties"]["endpoints"] == [
@@ -270,9 +268,8 @@ def test_zap_filters_informational_and_aggregates_instances_across_reports(tmp_p
     assert "Affected endpoints (3)" in finding["message"]["text"]
     assert "http://127.0.0.1:8000/api/c" in finding["message"]["text"]
     assert "\nAffected endpoints (3):\n" in finding["message"]["text"]
-    assert "Remediation: Set the correct content type." in finding["message"]["text"]
+    assert "Remediation: Set X-Content-Type-Options: nosniff." in finding["message"]["text"]
     assert "Evidence: Method: GET" in finding["message"]["text"]
-
 
 
 def test_lab07_offline_component_probe_is_validated_but_never_emitted_to_sarif(tmp_path):
