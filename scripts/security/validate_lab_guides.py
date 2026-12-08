@@ -259,9 +259,10 @@ def validate_guides(errors: list[str]) -> None:
                     "reader.cookies",
                 ),
                 "LAB-11-admin-surface-and-authorization-bypass.md": (
-                    "lab_dast_staff",
                     "staff.cookies",
                     "reader.cookies",
+                    "S1 без permissions",
+                    "is_staff",
                 ),
             }
             for filename, markers in lab_contracts.items():
