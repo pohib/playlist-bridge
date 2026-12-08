@@ -148,7 +148,7 @@ rm -f invalid-model.bin lab-model.pkl
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print('NLTK=', nltk.__version__)"
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show nltk
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabNltkTests
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests
 ```
 
 Первая команда показывает реально импортируемую версию NLTK; вторая — metadata пакета и место установки; третья запускает regression tests лабораторного vulnerable path. Для исправленного checkout пересоберите образ без cache, повторите version check и тот же benign payload A.1: исправленная версия должна отклонить pickle до появления marker. Не выполняйте этот retest на broken: ветка сохраняет уязвимый метод для воспроизведения. В отчёте отдельно укажите, что подтверждён upstream sink на isolated endpoint, а не использование NLTK штатным workflow приложения.
