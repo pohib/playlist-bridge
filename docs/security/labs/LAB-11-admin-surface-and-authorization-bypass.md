@@ -76,24 +76,16 @@ Burp Suite и OWASP ZAP не являются обязательными усл�
 
 ## 5. Blackbox-разведка административной поверхности из Kali
 
-Далее выполняется пассивное обнаружение административной поверхности и независимые способы поиска маршрутов. Общие границы стенда и правила использования инструментов уже определены в KALI-QUICKSTART.md. CLI-команды для первичного этапа:
+Далее выполняется пассивное обнаружение административной поверхности и независимые способы поиска маршрутов. Общие границы стенда и правила использования инструментов уже определены в KALI-QUICKSTART.md. После того как браузер/DevTools показал ссылки и формы, получите их HTML-эквивалент из Kali:
 
 ```bash
 export LAB_BASE='http://127.0.0.1:8001'
-curl -sS -i "$LAB_BASE/"
 curl -sS "$LAB_BASE/" | grep -Eo '(href|action)="[^"]+"' | sort -u
-curl -sS -i "$LAB_BASE/robots.txt"
-curl -sS -i "$LAB_BASE/sitemap.xml"
-curl -sS -i "$LAB_BASE/api/docs/"
-curl -sS -i "$LAB_BASE/api/v1/openapi.json"
-nmap -n -Pn -sT -sV -p 8001 127.0.0.1
-whatweb -a 1 "$LAB_BASE/"
-test -r /usr/share/seclists/Discovery/Web-Content/common.txt
-ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
-nikto -host "$LAB_BASE" -maxtime 2m
+curl -sS -i "$LAB_BASE/accounts/login/"
+curl -sS -i "$LAB_BASE/accounts/register/"
 ```
 
-Все команды ограничены локальным стендом. ffuf и Nikto — discovery/конфигурационные вспомогательные проверки; каждый интересующий маршрут подтверждайте вручную curl -i и запросом с отдельной ролью. Не запускайте рекурсивный или высокоскоростной перебор.
+Первая команда выводит только найденные ссылки и form actions; две следующие позволяют проверить форму входа и регистрации, если именно эти маршруты были обнаружены при обходе. Не считайте наличие формы доказательством слабой политики или обхода авторизации. Общий Nmap/WhatWeb fingerprint и первичную проверку scope повторно не запускайте: они описаны в KALI-QUICKSTART.md.
 
 ### 5.1 Пассивный обход приложения и сбор HTTP-трафика
 
