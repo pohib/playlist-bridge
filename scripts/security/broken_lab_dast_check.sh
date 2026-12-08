@@ -37,25 +37,47 @@ printf '{"schema_version":1,"target":"%s","findings":[],"component_probes":[]}\n
 
 record_finding() {
   local lab_id="$1" endpoint="$2" method="$3" request="$4" status="$5"
-  local response_file="$6" proof="$7" role="$8"
-  python3 - "$JSON_REPORT" "$lab_id" "$endpoint" "$method" "$request" "$status" "$response_file" "$proof" "$role" <<'PY'
+  local response_file="$6" proof="$7" role="$8" controls_file="${9:-}"
+  python3 - "$JSON_REPORT" "$lab_id" "$endpoint" "$method" "$request" "$status" "$response_file" "$proof" "$role" "$controls_file" <<'PY'
 import json
 import pathlib
 import sys
 
-path, lab_id, endpoint, method, request, status, response_file, proof, role = sys.argv[1:]
+path, lab_id, endpoint, method, request, status, response_file, proof, role, controls_file = sys.argv[1:]
 payload = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
 response = pathlib.Path(response_file).read_text(encoding="utf-8", errors="replace")
-payload["findings"].append({
-    "lab_id": lab_id,
-    "confirmed": True,
-    "verification": "live-http",
+finding = {
+    "lab_id": lab_id, "confirmed": True, "verification": "live-http",
     "endpoint": endpoint,
     "request": {"method": method, "description": request, "role": role},
     "response": {"status": int(status), "body_excerpt": response[:12000]},
     "proof": proof,
+}
+if controls_file:
+    finding["controls"] = json.loads(pathlib.Path(controls_file).read_text(encoding="utf-8"))
+payload["findings"].append(finding)
+pathlib.Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+PY
+}
+
+record_control() {
+  local output="$1" name="$2" endpoint="$3" method="$4" description="$5"
+  local role="$6" status="$7" response_file="$8"
+  python3 - "$output" "$name" "$endpoint" "$method" "$description" "$role" "$status" "$response_file" <<'PY'
+import json
+import pathlib
+import sys
+
+output, name, endpoint, method, description, role, status, response_file = sys.argv[1:]
+path = pathlib.Path(output)
+items = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+items.append({
+    "name": name, "endpoint": endpoint,
+    "request": {"method": method, "description": description, "role": role},
+    "response": {"status": int(status),
+                 "body_excerpt": pathlib.Path(response_file).read_text(encoding="utf-8", errors="replace")[:12000]},
 })
-pathlib.Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+path.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
 PY
 }
 
@@ -130,12 +152,13 @@ record_finding "01" "$BASE_URL/__broken_lab_dast_missing_route__/" "GET" "Unauth
 owner_status="$(curl --silent --show-error --output "$TMP_DIR/idor-owner.json" --write-out '%{http_code}' \
   --cookie "$OWNER_JAR" "$BASE_URL/_lab/idor/playlists/$OWNER_PLAYLIST/")"
 [[ "$owner_status" == "200" ]]
+record_control "$TMP_DIR/control-04.json" "owner-baseline" "$BASE_URL/_lab/idor/playlists/$OWNER_PLAYLIST/" "GET" "Owner session read its own private playlist" "lab_dast_owner" "$owner_status" "$TMP_DIR/idor-owner.json"
 status="$(curl --silent --show-error --output "$TMP_DIR/idor.json" --write-out '%{http_code}' \
   --cookie "$READER_JAR" "$BASE_URL/_lab/idor/playlists/$OWNER_PLAYLIST/")"
 [[ "$status" == "200" ]]
 grep -q 'LAB DAST owner private track' "$TMP_DIR/idor.json"
 printf 'PASS LAB-04 IDOR marker (HTTP %s)\n' "$status" >> "$REPORT"
-record_finding "04" "$BASE_URL/_lab/idor/playlists/$OWNER_PLAYLIST/" "GET" "Reader session requested another account private playlist ID" "$status" "$TMP_DIR/idor.json" "Response contained the owner private track marker" "lab_dast_reader"
+record_finding "04" "$BASE_URL/_lab/idor/playlists/$OWNER_PLAYLIST/" "GET" "Reader session requested another account private playlist ID" "$status" "$TMP_DIR/idor.json" "Response contained the owner private track marker" "lab_dast_reader" "$TMP_DIR/control-04.json"
 
 # SQL injection: prove the baseline is owner-scoped, then prove the payload breaks that boundary.
 baseline_status="$(curl --silent --show-error --get --output "$TMP_DIR/sqli-baseline.json" --write-out '%{http_code}' \
@@ -149,6 +172,7 @@ titles = {item["title"] for item in payload["playlists"]}
 if titles != {"LAB DAST reader private playlist"}:
     raise SystemExit(f"SQLi baseline is not owner-scoped: {titles}")
 PY
+record_control "$TMP_DIR/control-08.json" "reader-baseline" "$BASE_URL/_lab/sqli/playlists/" "GET" "Reader own-playlist baseline without injection predicate" "lab_dast_reader" "$baseline_status" "$TMP_DIR/sqli-baseline.json"
 status="$(curl --silent --show-error --get --output "$TMP_DIR/sqli.json" --write-out '%{http_code}' \
   --cookie "$READER_JAR" --data-urlencode "title=' OR 1=1 -- " "$BASE_URL/_lab/sqli/playlists/")"
 [[ "$status" == "200" ]]
@@ -161,7 +185,7 @@ if not {"LAB DAST owner private playlist", "LAB DAST reader private playlist"} <
     raise SystemExit("SQLi payload did not bypass the owner scope and expose both synthetic playlists")
 PY
 printf 'PASS LAB-08 SQL injection marker (HTTP %s)\n' "$status" >> "$REPORT"
-record_finding "08" "$BASE_URL/_lab/sqli/playlists/?title=%27%20OR%201%3D1%20--" "GET" "Reader submitted SQL predicate bypass and received owner plus reader private playlists" "$status" "$TMP_DIR/sqli.json" "JSON result contained both cross-account synthetic playlist titles" "lab_dast_reader"
+record_finding "08" "$BASE_URL/_lab/sqli/playlists/?title=%27%20OR%201%3D1%20--" "GET" "Reader submitted SQL predicate bypass and received owner plus reader private playlists" "$status" "$TMP_DIR/sqli.json" "JSON result contained both cross-account synthetic playlist titles" "lab_dast_reader" "$TMP_DIR/control-08.json"
 
 # CSRF: the deliberately CSRF-disabled lab handler accepts a state change without a token.
 status="$(curl --silent --show-error --output "$TMP_DIR/csrf.json" --write-out '%{http_code}' \
@@ -211,17 +235,19 @@ printf "ID3synthetic-baseline" > "$TMP_DIR/baseline.mp3"
 baseline_status="$(curl --silent --show-error --output "$TMP_DIR/baseline-upload.json" --write-out '%{http_code}' --cookie "$READER_JAR" -F "audio_file=@$TMP_DIR/baseline.mp3;filename=baseline.mp3;type=audio/mpeg" "$BASE_URL/_lab/upload/mime/")"
 [[ "$baseline_status" == "200" ]]
 grep -q '"accepted": true' "$TMP_DIR/baseline-upload.json"
+record_control "$TMP_DIR/control-09.json" "metadata-baseline" "$BASE_URL/_lab/upload/mime/" "POST multipart" "Synthetic baseline.mp3 with audio/mpeg metadata" "lab_dast_reader" "$baseline_status" "$TMP_DIR/baseline-upload.json"
 
 printf "MZLAB-DAST-NOT-AN-EXECUTABLE" > "$TMP_DIR/proof.bin"
 negative_status="$(curl --silent --show-error --output "$TMP_DIR/upload-negative.json" --write-out '%{http_code}' --cookie "$READER_JAR" -F "audio_file=@$TMP_DIR/proof.bin;filename=proof.exe;type=application/octet-stream" "$BASE_URL/_lab/upload/mime/")"
 [[ "$negative_status" == "415" ]]
+record_control "$TMP_DIR/control-09.json" "rejected-metadata-control" "$BASE_URL/_lab/upload/mime/" "POST multipart" "proof.exe with application/octet-stream metadata" "lab_dast_reader" "$negative_status" "$TMP_DIR/upload-negative.json"
 
 status="$(curl --silent --show-error --output "$TMP_DIR/upload.json" --write-out '%{http_code}' --cookie "$READER_JAR" -F "audio_file=@$TMP_DIR/proof.bin;filename=proof.exe.mp3;type=audio/mpeg" "$BASE_URL/_lab/upload/mime/")"
 [[ "$status" == "200" ]]
 grep -q '"accepted": true' "$TMP_DIR/upload.json"
 grep -q '"execution_performed": false' "$TMP_DIR/upload.json"
 printf "PASS LAB-09 baseline HTTP %s, negative control HTTP %s, vulnerable marker HTTP %s\n" "$baseline_status" "$negative_status" "$status" >> "$REPORT"
-record_finding "09" "$BASE_URL/_lab/upload/mime/" "POST multipart" "Authenticated MZ-prefixed non-audio bytes named proof.exe.mp3 with audio/mpeg were accepted after a baseline upload and rejected .exe/application-octet-stream control" "$status" "$TMP_DIR/upload.json" "Server accepted and stored MZ-prefixed bytes while execution_performed was false; baseline accepted and negative metadata control returned HTTP 415" "lab_dast_reader"
+record_finding "09" "$BASE_URL/_lab/upload/mime/" "POST multipart" "Authenticated MZ-prefixed non-audio bytes named proof.exe.mp3 with audio/mpeg were accepted after a baseline upload and rejected .exe/application-octet-stream control" "$status" "$TMP_DIR/upload.json" "Server accepted and stored MZ-prefixed bytes while execution_performed was false; baseline accepted and negative metadata control returned HTTP 415" "lab_dast_reader" "$TMP_DIR/control-09.json"
 # Open redirect: inspect Location only; never follow the .invalid destination.
 status="$(curl --silent --show-error --dump-header "$TMP_DIR/redirect.headers" --output /dev/null --write-out '%{http_code}' \
   --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' "$BASE_URL/_lab/redirect/")"
@@ -237,11 +263,12 @@ status="$(curl --silent --show-error --output "$TMP_DIR/admin.json" --write-out 
 [[ "$status" == "200" ]]
 grep -q '"is_staff": false' "$TMP_DIR/admin.json"
 grep -q 'lab_dast_staff' "$TMP_DIR/admin.json"
-control_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+control_status="$(curl --silent --show-error --output "$TMP_DIR/admin-control.txt" --write-out '%{http_code}' \
   --cookie "$READER_JAR" "$BASE_URL/control/")"
 [[ "$control_status" == "302" ]]
+record_control "$TMP_DIR/control-11.json" "protected-control-denial" "$BASE_URL/control/" "GET" "Same reader session attempted the protected control panel" "lab_dast_reader" "$control_status" "$TMP_DIR/admin-control.txt"
 printf 'PASS LAB-11 lab/protected admin boundary (lab HTTP %s, protected HTTP %s)\n' "$status" "$control_status" >> "$REPORT"
-record_finding "11" "$BASE_URL/_lab/admin/" "GET" "Ordinary authenticated user requested administrative data; protected /control/ denied access with HTTP $control_status" "$status" "$TMP_DIR/admin.json" "Response exposed staff account data to is_staff=false user; protected control panel denied the same session" "lab_dast_reader"
+record_finding "11" "$BASE_URL/_lab/admin/" "GET" "Ordinary authenticated user requested administrative data; protected /control/ denied access with HTTP $control_status" "$status" "$TMP_DIR/admin.json" "Response exposed staff account data to is_staff=false user; protected control panel denied the same session" "lab_dast_reader" "$TMP_DIR/control-11.json"
 
 printf 'Completed: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$REPORT"
 cat "$REPORT"

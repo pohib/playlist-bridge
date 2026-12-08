@@ -260,6 +260,54 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         "10": (302, "GET", "anonymous", "/_lab/redirect/", ("Location: https://redirect-target.invalid/lab-proof",)),
         "11": (200, "GET", "lab_dast_reader", "/_lab/admin/", ('"is_staff": false', "lab_dast_staff")),
     }
+    control_specs = {
+        "04": {"owner-baseline": (200, "GET", "lab_dast_owner", "/_lab/idor/playlists/", ("LAB DAST owner private track",))},
+        "08": {"reader-baseline": (200, "GET", "lab_dast_reader", "/_lab/sqli/playlists/", ("LAB DAST reader private playlist",))},
+        "09": {
+            "metadata-baseline": (200, "POST multipart", "lab_dast_reader", "/_lab/upload/mime/", ('"accepted": true',)),
+            "rejected-metadata-control": (415, "POST multipart", "lab_dast_reader", "/_lab/upload/mime/", ()),
+        },
+        "11": {"protected-control-denial": (302, "GET", "lab_dast_reader", "/control/", ())},
+    }
+
+    def validate_controls(lab_id: str, finding: dict[str, Any], target: str) -> list[dict[str, Any]]:
+        required = control_specs.get(lab_id)
+        controls = finding.get("controls")
+        if required is None:
+            if controls not in (None, []):
+                raise ValueError(f"LAB-{lab_id}: unexpected control evidence")
+            return []
+        if not isinstance(controls, list):
+            raise ValueError(f"LAB-{lab_id}: structured control evidence is missing")
+        by_name = {}
+        for control in controls:
+            if not isinstance(control, dict):
+                raise ValueError(f"LAB-{lab_id}: malformed control evidence")
+            name = str(control.get("name", ""))
+            if not name or name in by_name:
+                raise ValueError(f"LAB-{lab_id}: duplicate or unnamed control evidence")
+            by_name[name] = control
+        if set(by_name) != set(required):
+            raise ValueError(f"LAB-{lab_id}: control evidence set is incomplete or unexpected")
+        validated = []
+        for name, (status_expected, method_expected, role_expected, path_expected, fragments) in required.items():
+            control = by_name[name]
+            endpoint = str(control.get("endpoint", ""))
+            request = control.get("request") or {}
+            response = control.get("response") or {}
+            if not endpoint.startswith(target + path_expected):
+                raise ValueError(f"LAB-{lab_id}: {name} endpoint is unexpected")
+            if request.get("method") != method_expected or request.get("role") != role_expected or not request.get("description"):
+                raise ValueError(f"LAB-{lab_id}: {name} request context is invalid")
+            if response.get("status") != status_expected:
+                raise ValueError(f"LAB-{lab_id}: {name} unexpected HTTP status")
+            body = str(response.get("body_excerpt", ""))
+            if any(fragment not in body for fragment in fragments):
+                raise ValueError(f"LAB-{lab_id}: {name} response is missing proof fragments")
+            validated.append({"name": name, "endpoint": endpoint, "http_method": method_expected,
+                              "http_status": status_expected, "role": role_expected, "body_excerpt": body[:1000]})
+        return validated
+
     results: list[dict[str, Any]] = []
     rules: dict[str, dict[str, Any]] = {}
     seen: set[str] = set()
@@ -301,6 +349,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             raise ValueError(f"LAB-{lab_id}: response does not contain proof fragments: {missing}")
         if not proof:
             raise ValueError(f"LAB-{lab_id}: proof description is empty")
+        validated_controls = validate_controls(lab_id, finding, target)
 
         source_location = spec.get("source_location") or {}
         artifact_uri = str(source_location.get("uri", ""))
@@ -347,6 +396,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             "http_status": status,
             "verification": "live-http",
             "role": request["role"],
+            "controls": validated_controls,
         }
         if spec.get("cve"):
             properties["cve"] = spec["cve"]

@@ -8,7 +8,26 @@ from scripts.security.dast_to_sarif import build_sarif
 
 
 def _lab_finding(lab_id, endpoint, body, status=200, method="GET", role="lab_dast_reader"):
-    return {
+    control_data = {
+        "04": [{"name": "owner-baseline", "endpoint": "http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/",
+                "request": {"method": "GET", "description": "Owner baseline", "role": "lab_dast_owner"},
+                "response": {"status": 200, "body_excerpt": "LAB DAST owner private track"}}],
+        "08": [{"name": "reader-baseline", "endpoint": "http://127.0.0.1:8001/_lab/sqli/playlists/",
+                "request": {"method": "GET", "description": "Reader baseline", "role": "lab_dast_reader"},
+                "response": {"status": 200, "body_excerpt": "LAB DAST reader private playlist"}}],
+        "09": [
+            {"name": "metadata-baseline", "endpoint": "http://127.0.0.1:8001/_lab/upload/mime/",
+             "request": {"method": "POST multipart", "description": "MP3 metadata baseline", "role": "lab_dast_reader"},
+             "response": {"status": 200, "body_excerpt": '"accepted": true'}},
+            {"name": "rejected-metadata-control", "endpoint": "http://127.0.0.1:8001/_lab/upload/mime/",
+             "request": {"method": "POST multipart", "description": "Rejected generic MIME control", "role": "lab_dast_reader"},
+             "response": {"status": 415, "body_excerpt": "Unsupported media type"}},
+        ],
+        "11": [{"name": "protected-control-denial", "endpoint": "http://127.0.0.1:8001/control/",
+                "request": {"method": "GET", "description": "Protected control panel denial", "role": "lab_dast_reader"},
+                "response": {"status": 302, "body_excerpt": ""}}],
+    }
+    finding = {
         "lab_id": lab_id,
         "confirmed": True,
         "verification": "live-http",
@@ -21,6 +40,9 @@ def _lab_finding(lab_id, endpoint, body, status=200, method="GET", role="lab_das
         "response": {"status": status, "body_excerpt": body},
         "proof": "The live HTTP response contains the expected exploitation evidence.",
     }
+    if lab_id in control_data:
+        finding["controls"] = control_data[lab_id]
+    return finding
 
 
 def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
@@ -100,6 +122,9 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
     assert first["properties"]["verification"] == "live-http"
     assert first["properties"]["http_status"] == 404
     assert "Django tried these URL patterns" in first["message"]["text"]
+    for lab_id in ("04", "08", "09", "11"):
+        item = next(result for result in run["results"] if result["ruleId"] == f"BROKEN-LAB-{lab_id}")
+        assert item["properties"]["controls"]
     nltk_result = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-06")
     assert nltk_result["properties"]["cve"] == "CVE-2026-78683"
     assert "CWE-215" in next(
@@ -352,4 +377,32 @@ def test_lab07_offline_component_probe_rejects_overstated_or_inapplicable_eviden
     }), encoding="utf-8")
 
     with pytest.raises(ValueError, match=message):
+        build_sarif([], report)
+
+
+@pytest.mark.parametrize("lab_id", ["04", "08", "09", "11"])
+def test_broken_lab_sarif_rejects_missing_control_evidence(tmp_path, lab_id):
+    report = tmp_path / "broken-lab-dast.json"
+    payload = {
+        "schema_version": 1,
+        "target": "http://127.0.0.1:8001",
+        "findings": [
+            _lab_finding("01", "http://127.0.0.1:8001/__broken_lab_dast_missing_route__/",
+                         "Django tried these URL patterns config.vulnerable_urls", status=404, role="anonymous"),
+            _lab_finding("03", "http://127.0.0.1:8001/_lab/csrf/change-state/", "LAB-CSRF-DYNAMIC-MARKER", method="POST"),
+            _lab_finding("04", "http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/", "LAB DAST owner private track"),
+            _lab_finding("05", "http://127.0.0.1:8001/_lab/rce/evaluate/", "LAB-RCE-DYNAMIC-MARKER", method="POST"),
+            _lab_finding("06", "http://127.0.0.1:8001/_lab/cve/nltk-model/", "NLTK-CVE-78683-OK", method="POST multipart"),
+            _lab_finding("08", "http://127.0.0.1:8001/_lab/sqli/playlists/", "LAB DAST owner private playlist; LAB DAST reader private playlist"),
+            _lab_finding("09", "http://127.0.0.1:8001/_lab/upload/mime/", '"accepted": true "content_starts_with_mz": true "execution_performed": false', method="POST multipart"),
+            _lab_finding("10", "http://127.0.0.1:8001/_lab/redirect/", "Location: https://redirect-target.invalid/lab-proof", status=302, role="anonymous"),
+            _lab_finding("11", "http://127.0.0.1:8001/_lab/admin/", '"is_staff": false lab_dast_staff'),
+        ],
+    }
+    finding = next(item for item in payload["findings"] if item["lab_id"] == lab_id)
+    finding.pop("controls", None)
+    if lab_id == "09":
+        finding["controls"] = _lab_finding(lab_id, "", "")["controls"][:1]
+    report.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="control evidence"):
         build_sarif([], report)
