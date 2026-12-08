@@ -165,3 +165,47 @@ curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-re
 ```
 
 `-X POST` обязателен: обработчик ограничен `require_POST`; `-b reader.cookies` выполняет login prerequisite; `-i` показывает заголовки и JSON; `-sS` убирает progress, сохраняя ошибки. Ожидается HTTP 200, версия Requests 2.30.0, destination `https://lab-destination.invalid/collect` и `proxy_authorization_prepared: true`. `captured_header` содержит только синтетические dummy credentials из исходника. Endpoint вызывает `Session.resolve_redirects(..., yield_requests=True)` и не открывает socket: это доказательство заголовка в PreparedRequest, а не получения заголовка удалённым сервером и не эксплуатация через пользовательский workflow Playlist Bridge.
+
+
+### A.3 Подготовка loopback harness в Kali, запуск двух версий и очистка
+
+Harness находится в репозитории. Если рабочая копия проекта доступна Kali через общую папку, перейдите в неё и пропустите clone. Иначе получите отдельную копию только ветки broken:
+
+```bash
+sudo apt update
+sudo apt install -y git python3-venv openssl
+git clone --depth 1 --branch broken https://github.com/pohib/playlist-bridge.git playlist-bridge-lab
+cd playlist-bridge-lab
+```
+
+Установите зависимости в отдельные виртуальные окружения, чтобы не менять системный Python и не смешивать уязвимую и исправленную версии:
+
+```bash
+python3 -m venv .venv-lab07-vulnerable
+. .venv-lab07-vulnerable/bin/activate
+python -m pip install --upgrade pip
+python -m pip install 'requests==2.30.0'
+python -c "import requests; print('Requests:', requests.__version__)"
+python scripts/security/lab07_proxy_auth_harness.py --expect leak
+deactivate
+
+python3 -m venv .venv-lab07-fixed
+. .venv-lab07-fixed/bin/activate
+python -m pip install --upgrade pip
+python -m pip install 'requests==2.31.0'
+python -c "import requests; print('Requests:', requests.__version__)"
+python scripts/security/lab07_proxy_auth_harness.py --expect blocked
+deactivate
+```
+
+Ожидается, что первая версия вернёт JSON с requests_version 2.30.0, origin_received_proxy_authorization=true и external_network_used=false; вторая — requests_version 2.31.0, origin_received_proxy_authorization=false и external_network_used=false. Harness сам создаёт временный сертификат и локальные HTTP CONNECT proxy/HTTPS origin, ограничивает CONNECT только loopback и использует фиктивные proxy credentials. Он не обращается к внешней сети. Не меняйте hostname/порт назначения и не используйте реальные proxy credentials.
+
+После сохранения результатов удалите только созданные виртуальные окружения и checkout:
+
+```bash
+cd ..
+rm -rf playlist-bridge/.venv-lab07-vulnerable playlist-bridge/.venv-lab07-fixed
+rm -rf playlist-bridge-lab
+```
+
+Если команды выполнялись внутри каталога playlist-bridge-lab, сначала перейдите в его родительский каталог; не удаляйте каталог, пока не убедитесь, что в нём нет собственных файлов. Эта проверка подтверждает поведение Requests на loopback, но не доказывает, что пользовательский workflow Playlist Bridge достигает атакуемой redirect-цепочки.

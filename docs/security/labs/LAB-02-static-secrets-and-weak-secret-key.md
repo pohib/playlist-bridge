@@ -187,6 +187,7 @@ docker compose -f compose.yaml exec web python manage.py shell -c "from django.c
 В безопасной конфигурации ключ должен поступать из переменной окружения/secret store, а не из статического fallback в исходниках; `DEBUG` должен быть выключен. Повторите в Kali проверку только тех JS/JSON URL, которые были обнаружены на первом прогоне, и сравните результаты:
 
 ```bash
+export RETEST_BASE="http://127.0.0.1:8000"
 curl -sS -i "$RETEST_BASE/"
 ```
 

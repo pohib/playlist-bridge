@@ -356,3 +356,22 @@ curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
 ```
 
 Первая команда должна вернуть HTTP 200 и JSON с `is_staff: false`, именем reader и списком staff usernames: это подтверждает missing staff authorization на lab endpoint. Вторая команда должна вернуть HTTP 302 на login, потому что обычный пользователь не проходит `staff_member_required` на защищённой панели. Третья проверяет staff-субъект из bootstrap; ожидайте доступ к защищённой панели, но не приравнивайте staff к superuser. `-b` выбирает отдельную cookie session. Для анонимного контроля выполните первый запрос без `-b`: ожидается redirect на login. Ни один из этих запросов сам по себе не подтверждает слабую парольную политику или обход login throttle.
+
+
+### A.3 Создание и удаление одноразовой учётной записи SU для проверки слабого пароля
+
+Следующие команды выполняются в PowerShell на Windows-хосте из корня репозитория. Создавайте отдельный уникальный аккаунт только в локальной тестовой БД. Команда запрашивает username и пароль интерактивно: пароль не передаётся в аргументах процесса и не попадает в историю PowerShell.
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from getpass import getpass; from django.contrib.auth import get_user_model; U=get_user_model(); name=input('Unique temporary username: ').strip(); assert name and not U.objects.filter(username=name).exists(), 'Username must be new'; password=getpass('Temporary weak password for isolated test: '); user=U.objects.create_user(username=name, password=password, is_staff=True, is_superuser=True); print('Created:', user.username, 'is_staff=', user.is_staff, 'is_superuser=', user.is_superuser)"
+```
+
+Для контролируемой проверки введите только заранее выбранный слабый временный пароль, например широко известное тестовое значение password. Не используйте его ни в одной другой системе. Зафиксируйте только username и факт успешного/неуспешного входа, но не пароль. Ограничьтесь одной заранее заданной комбинацией и предусмотренным в руководстве порогом lockout; не запускайте словари, password spraying или циклы перебора.
+
+После проверки удалите только созданную временную SU-учётную запись. Введите точное имя из предыдущего шага:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; U=get_user_model(); name=input('Exact temporary username to delete: ').strip(); qs=U.objects.filter(username=name, is_staff=True, is_superuser=True); print('Deleted rows:', qs.delete()[0])"
+```
+
+Перед подтверждением убедитесь, что указано имя именно созданной для LAB учётной записи, а не существующего администратора. Удаление выполняется только по точному username и одновременно проверяет staff/superuser-флаги. Если удалять пользователя нельзя из-за связанных тестовых записей, смените пароль на случайный длинный и деактивируйте только эту временную учётную запись.
