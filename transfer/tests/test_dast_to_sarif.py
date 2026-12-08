@@ -133,6 +133,29 @@ def test_broken_lab_sarif_rejects_missing_runtime_proof(tmp_path):
         build_sarif([], report)
 
 
+
+
+def test_zap_unexpected_content_type_script_heuristic_is_not_a_security_alert(tmp_path):
+    report = tmp_path / "zap-api-report.json"
+    report.write_text(json.dumps({
+        "site": [{
+            "@name": "http://127.0.0.1:8000",
+            "alerts": [{
+                "pluginid": "100001",
+                "alert": "Unexpected Content-Type was returned",
+                "riskcode": "1",
+                "riskdesc": "Low (High)",
+                "desc": "A Content-Type of text/html was returned by the server.",
+                "cweid": "-1",
+                "instances": [{"uri": "http://127.0.0.1:8000/api/v1/status", "method": "GET", "evidence": "text/html"}],
+            }],
+        }],
+    }), encoding="utf-8")
+
+    sarif = build_sarif([report], None)
+    assert sarif["runs"][0]["results"] == []
+    assert sarif["runs"][0]["tool"]["driver"]["rules"] == []
+
 def test_zap_json_is_converted_with_solution_and_cwe(tmp_path):
     zap_report = tmp_path / "zap.json"
     zap_report.write_text(

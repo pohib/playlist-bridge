@@ -39,3 +39,10 @@ not CVSS scores; CVSS remains documented separately in each LAB passport. The ZA
 SARIF converter does not turn every scanner observation into an open vulnerability:
 only Low/Medium/High findings are uploaded, while informational results remain in
 the downloadable scan artifacts.
+
+The ZAP API scanner's script alert `100001` ("Unexpected Content-Type") is
+kept in downloadable raw reports but excluded from Code Scanning: in this
+application it fires on HTML UI routes, slash-normalization redirects and
+unsupported-method probes, not just valid API operations. Supported JSON API
+routes are checked separately by the authenticated DAST preflight. This avoids
+promoting a generic content-type heuristic to a vulnerability alert.

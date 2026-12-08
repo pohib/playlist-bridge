@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import Any
 
 SARIF_VERSION = "2.1.0"
+# This ZAP API-scan script flags HTML from UI routes, slash redirects and
+# unsupported-method probes as Low. Keep the raw report; validate supported
+# JSON API routes separately before creating Code Scanning alerts.
+INFORMATIONAL_ZAP_PLUGIN_IDS = {"100001"}
 LAB_METADATA: dict[str, dict[str, Any]] = {
     "01": {
         "source_location": {"uri": "config/settings_vulnerable.py", "start_line": 7},
@@ -143,6 +147,8 @@ def parse_zap_report(path: Path) -> tuple[list[dict[str, Any]], dict[str, dict[s
     for site in payload.get("site", []):
         for alert in site.get("alerts", []):
             plugin_id = str(alert.get("pluginid") or alert.get("alertRef") or "unknown")
+            if plugin_id in INFORMATIONAL_ZAP_PLUGIN_IDS:
+                continue
             rule_id = f"ZAP-{plugin_id}"
             title = str(alert.get("alert") or alert.get("name") or f"ZAP alert {plugin_id}")
             description = str(alert.get("desc") or alert.get("description") or title)

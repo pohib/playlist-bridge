@@ -45,6 +45,16 @@ if [[ "$own_status" != "200" || "$other_owner_status" != "200" || "$foreign_stat
   exit 1
 fi
 
+# Check supported JSON API routes directly; do not infer their contract from generic fuzzed responses.
+api_status_result="$(curl --silent --show-error --output "$ZAP_DIR/api-status.json" --write-out '%{http_code}|%{content_type}' --cookie "$JAR_ONE" "$BASE_URL/api/v1/status/")"
+api_openapi_result="$(curl --silent --show-error --output "$ZAP_DIR/api-openapi.json" --write-out '%{http_code}|%{content_type}' "$BASE_URL/api/v1/openapi.json")"
+if [[ "$api_status_result" != "200|application/json" || "$api_openapi_result" != "200|application/json" ]]; then
+  printf 'API JSON contract regression: status=%s openapi=%s\\n' "$api_status_result" "$api_openapi_result" >&2
+  exit 1
+fi
+grep -q '"api_version": "1"' "$ZAP_DIR/api-status.json"
+grep -q '"openapi": "3.1.0"' "$ZAP_DIR/api-openapi.json"
+
 cat > "$ZAP_DIR/zap-auth.conf" <<EOF
 replacer.full_list(0).description=CI authenticated session cookie
 replacer.full_list(0).enabled=true
