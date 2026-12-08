@@ -31,8 +31,10 @@ try:
 
     media_root = Path("media").resolve()
     upload_root = (media_root / "lab_uploads").resolve()
+    upload_root.relative_to(media_root)
     target = (media_root / Path(*relative.parts)).resolve()
     target.relative_to(upload_root)
+    target.relative_to(media_root)
     if target.is_file():
         target.unlink()
         print("Cleaned the exact LAB-09 DAST upload")
