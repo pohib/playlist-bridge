@@ -11,8 +11,12 @@ mkdir -p "$REPORT_DIR"
 REPORT="$REPORT_DIR/broken-lab-dast.txt"
 JSON_REPORT="$REPORT_DIR/broken-lab-dast.json"
 cleanup() {
-  # Remove only the exact UUID-prefixed object created by this DAST run.
-  if [[ -f "$TMP_DIR/upload.json" ]]; then
+  # Remove only the exact UUID-prefixed objects created by this DAST run.
+  if [[ -f "$TMP_DIR/baseline-upload.json" && -f "$TMP_DIR/upload.json" ]]; then
+    python3 scripts/security/cleanup_lab09_upload.py "$TMP_DIR/baseline-upload.json" "$TMP_DIR/upload.json" media || true
+  elif [[ -f "$TMP_DIR/baseline-upload.json" ]]; then
+    python3 scripts/security/cleanup_lab09_upload.py "$TMP_DIR/baseline-upload.json" media || true
+  elif [[ -f "$TMP_DIR/upload.json" ]]; then
     python3 scripts/security/cleanup_lab09_upload.py "$TMP_DIR/upload.json" media || true
   fi
   rm -rf "$TMP_DIR"
@@ -202,18 +206,22 @@ printf 'INFO LAB-07 offline component probe only; no network request sent\n' >> 
 record_offline_component_probe "$TMP_DIR/requests.json"
 
 
-# Upload: accept a harmless MZ-prefixed marker only; the application must not execute it.
-printf 'MZLAB-DAST-NOT-AN-EXECUTABLE' > "$TMP_DIR/proof.bin"
-status="$(curl --silent --show-error --output "$TMP_DIR/upload.json" --write-out '%{http_code}' \
-  --cookie "$READER_JAR" \
-  -F "audio_file=@$TMP_DIR/proof.bin;filename=proof.exe.mp3;type=audio/mpeg" \
-  "$BASE_URL/_lab/upload/mime/")"
+# Upload: verify a baseline MP3, a rejected metadata control, and the vulnerable marker.
+printf "ID3synthetic-baseline" > "$TMP_DIR/baseline.mp3"
+baseline_status="$(curl --silent --show-error --output "$TMP_DIR/baseline-upload.json" --write-out '%{http_code}' --cookie "$READER_JAR" -F "audio_file=@$TMP_DIR/baseline.mp3;filename=baseline.mp3;type=audio/mpeg" "$BASE_URL/_lab/upload/mime/")"
+[[ "$baseline_status" == "200" ]]
+grep -q '"accepted": true' "$TMP_DIR/baseline-upload.json"
+
+printf "MZLAB-DAST-NOT-AN-EXECUTABLE" > "$TMP_DIR/proof.bin"
+negative_status="$(curl --silent --show-error --output "$TMP_DIR/upload-negative.json" --write-out '%{http_code}' --cookie "$READER_JAR" -F "audio_file=@$TMP_DIR/proof.bin;filename=proof.exe;type=application/octet-stream" "$BASE_URL/_lab/upload/mime/")"
+[[ "$negative_status" == "415" ]]
+
+status="$(curl --silent --show-error --output "$TMP_DIR/upload.json" --write-out '%{http_code}' --cookie "$READER_JAR" -F "audio_file=@$TMP_DIR/proof.bin;filename=proof.exe.mp3;type=audio/mpeg" "$BASE_URL/_lab/upload/mime/")"
 [[ "$status" == "200" ]]
 grep -q '"accepted": true' "$TMP_DIR/upload.json"
 grep -q '"execution_performed": false' "$TMP_DIR/upload.json"
-printf 'PASS LAB-09 upload validation marker (HTTP %s)\n' "$status" >> "$REPORT"
-record_finding "09" "$BASE_URL/_lab/upload/mime/" "POST multipart" "Authenticated upload of MZ-prefixed non-audio bytes named proof.exe.mp3 with audio/mpeg MIME" "$status" "$TMP_DIR/upload.json" "Server accepted and stored MZ-prefixed bytes while execution_performed was false" "lab_dast_reader"
-
+printf "PASS LAB-09 baseline HTTP %s, negative control HTTP %s, vulnerable marker HTTP %s\n" "$baseline_status" "$negative_status" "$status" >> "$REPORT"
+record_finding "09" "$BASE_URL/_lab/upload/mime/" "POST multipart" "Authenticated MZ-prefixed non-audio bytes named proof.exe.mp3 with audio/mpeg were accepted after a baseline upload and rejected .exe/application-octet-stream control" "$status" "$TMP_DIR/upload.json" "Server accepted and stored MZ-prefixed bytes while execution_performed was false; baseline accepted and negative metadata control returned HTTP 415" "lab_dast_reader"
 # Open redirect: inspect Location only; never follow the .invalid destination.
 status="$(curl --silent --show-error --dump-header "$TMP_DIR/redirect.headers" --output /dev/null --write-out '%{http_code}' \
   --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' "$BASE_URL/_lab/redirect/")"

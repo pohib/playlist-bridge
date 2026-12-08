@@ -44,13 +44,14 @@ def cleanup_upload(payload_path: Path, media_root: Path) -> bool:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        print("Usage: cleanup_lab09_upload.py UPLOAD_RESPONSE_JSON MEDIA_ROOT", file=sys.stderr)
+    if len(sys.argv) < 3:
+        print("Usage: cleanup_lab09_upload.py UPLOAD_RESPONSE_JSON [UPLOAD_RESPONSE_JSON ...] MEDIA_ROOT", file=sys.stderr)
         return 2
-    if cleanup_upload(Path(sys.argv[1]), Path(sys.argv[2])):
-        print("Cleaned the exact LAB-09 DAST upload")
+    media_root = Path(sys.argv[-1])
+    cleaned = sum(cleanup_upload(Path(payload), media_root) for payload in sys.argv[1:-1])
+    if cleaned:
+        print(f"Cleaned {cleaned} exact LAB-09 DAST upload(s)")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

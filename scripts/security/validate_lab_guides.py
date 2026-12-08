@@ -308,7 +308,7 @@ def validate_dast_upload_cleanup(errors: list[str]) -> None:
     elif 'cleanup_upload(' not in helper.read_text(encoding="utf-8"):
         errors.append("LAB-09 cleanup helper is missing its tested cleanup_upload function")
 
-    if 'python3 scripts/security/cleanup_lab09_upload.py "$TMP_DIR/upload.json" media' not in script:
+    if 'python3 scripts/security/cleanup_lab09_upload.py "$TMP_DIR/baseline-upload.json" "$TMP_DIR/upload.json" media' not in script:
         errors.append("broken_lab_dast_check.sh: LAB-09 cleanup trap does not call the tested helper")
     if "trap cleanup EXIT" not in script:
         errors.append("broken_lab_dast_check.sh: missing exit cleanup trap")

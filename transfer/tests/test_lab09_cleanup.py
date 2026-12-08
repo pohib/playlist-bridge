@@ -90,3 +90,24 @@ def test_cleanup_does_not_follow_symlinked_media_root(tmp_path):
 
     assert cleanup_upload(response, media_link) is False
     assert target.read_bytes() == b"must remain"
+
+
+def test_cleanup_removes_baseline_mp3_and_double_extension_upload(tmp_path):
+    media = tmp_path / "media"
+    uploads = media / "lab_uploads"
+    uploads.mkdir(parents=True)
+    baseline_name = "e" * 32 + "_baseline.mp3"
+    probe_name = "f" * 32 + "_proof.exe.mp3"
+    baseline = uploads / baseline_name
+    probe = uploads / probe_name
+    baseline.write_bytes(b"ID3" + b"synthetic baseline")
+    probe.write_bytes(b"MZmarker")
+    baseline_response = tmp_path / "baseline.json"
+    probe_response = tmp_path / "probe.json"
+    _write_response(baseline_response, f"lab_uploads/{baseline_name}")
+    _write_response(probe_response, f"lab_uploads/{probe_name}")
+
+    assert cleanup_upload(baseline_response, media) is True
+    assert cleanup_upload(probe_response, media) is True
+    assert not baseline.exists()
+    assert not probe.exists()
