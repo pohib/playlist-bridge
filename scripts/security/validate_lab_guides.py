@@ -276,6 +276,41 @@ def validate_guides(errors: list[str]) -> None:
                         errors.append(f"{filename}: fixture contract drift, missing {marker}")
 
 
+def validate_vulnerable_route_isolation(errors: list[str]) -> None:
+    """Ensure documented LAB endpoints exist only in the vulnerable URLconf."""
+    vulnerable_path = ROOT / "config/vulnerable_urls.py"
+    normal_path = ROOT / "config/urls.py"
+    if not vulnerable_path.is_file() or not normal_path.is_file():
+        errors.append("Missing URL configuration needed for LAB route isolation checks")
+        return
+
+    vulnerable_urls = vulnerable_path.read_text(encoding="utf-8")
+    normal_urls = normal_path.read_text(encoding="utf-8")
+    route_contracts = {
+        "LAB-03-csrf-middleware-disabled.md": "_lab/csrf/change-state/",
+        "LAB-04-idor-playlist-read.md": "_lab/idor/playlists/",
+        "LAB-05-python-eval-rce.md": "_lab/rce/evaluate/",
+        "LAB-06-nltk-unsafe-pickle.md": "_lab/cve/nltk-model/",
+        "LAB-07-requests-proxy-authorization.md": "_lab/cve/requests-redirect/",
+        "LAB-08-sqli-playlist-search.md": "_lab/sqli/playlists/",
+        "LAB-09-double-extension-upload.md": "_lab/upload/mime/",
+        "LAB-10-open-redirect.md": "_lab/redirect/",
+        "LAB-11-admin-surface-and-authorization-bypass.md": "_lab/admin/",
+    }
+    for filename, route in route_contracts.items():
+        guide_path = LAB_DIR / filename
+        if not guide_path.is_file():
+            errors.append(f"Missing route-dependent guide: {filename}")
+            continue
+        guide_text = guide_path.read_text(encoding="utf-8")
+        if route not in guide_text:
+            errors.append(f"{filename}: documented control route does not match route contract {route}")
+        if route not in vulnerable_urls:
+            errors.append(f"config/vulnerable_urls.py: missing documented route {route}")
+        if route in normal_urls:
+            errors.append(f"config/urls.py: vulnerable LAB route leaked into protected URLconf: {route}")
+
+
 def validate_matrix(errors: list[str]) -> None:
     if not MATRIX.is_file():
         errors.append(f"Missing methodology coverage matrix: {MATRIX.relative_to(ROOT)}")
@@ -308,6 +343,7 @@ def validate_matrix(errors: list[str]) -> None:
 def main() -> int:
     errors: list[str] = []
     validate_guides(errors)
+    validate_vulnerable_route_isolation(errors)
     validate_matrix(errors)
 
     if errors:
