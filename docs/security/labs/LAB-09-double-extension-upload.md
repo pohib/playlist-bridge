@@ -38,6 +38,15 @@
 
 ## 5. Whitebox — анализ
 
+В PowerShell на хосте из корня checkout найдите upload handler, проверки метаданных и storage calls:
+
+```powershell
+rg -n "insecure_mime_upload|audio_file|content_type|stored_name|default_storage|execution_performed|MEDIA_ROOT" transfer config
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "from django.conf import settings; print('MEDIA_ROOT_CONFIGURED=', bool(settings.MEDIA_ROOT))"
+```
+
+rg -n показывает путь и номер строки совпадения; сопоставьте обработчик, multipart field, MIME/suffix проверки и storage. Django-команда выводит только факт конфигурации MEDIA_ROOT, не абсолютный путь и не содержимое каталога.
+
 1. Проследить URL `/_lab/upload/mime/` до `insecure_mime_upload`.
 2. Проверить, какие именно атрибуты используются: suffix, MIME, magic bytes, размер.
 3. Установить, куда сохраняется файл и какие имена/пути доступны пользователю.

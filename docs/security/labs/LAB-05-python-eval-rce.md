@@ -49,6 +49,15 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ"
 
 ## 5. Whitebox — первопричина
 
+Перед просмотром исходников выполните поиск обработчика и всех динамических интерпретаторов в PowerShell на хосте из корня checkout:
+
+```powershell
+rg -n "insecure_expression_evaluator|eval\\(|exec\\(|compile\\(|expression" transfer config
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os; print('WEB_UID=', os.getuid(), 'WEB_GID=', os.getgid())"
+```
+
+rg -n показывает путь и номер строки каждого совпадения; шаблон ищет уязвимый view, вызовы eval/exec/compile и имя входного поля. Команда внутри web-контейнера выводит только UID/GID процесса, не переменные окружения и не секреты.
+
 1. Проследить маршрут до `insecure_expression_evaluator`.
 2. Проверить, передаётся ли пользовательская строка непосредственно в `eval()`.
 3. Установить доступность builtins и ограничение длины.

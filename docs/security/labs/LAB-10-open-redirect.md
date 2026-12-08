@@ -50,6 +50,14 @@ OpenAPI/HTML/ffuf формируют только кандидатов. Кажд
 
 ## 4. Whitebox — первопричина
 
+В PowerShell на хосте из корня checkout выполните поиск URLconf, redirect sink и безопасной проверки URL:
+
+```powershell
+rg -n "insecure_open_redirect|HttpResponseRedirect|safe_provider_source_url|redirect\\(|next" config transfer
+```
+
+rg -n выводит файл и номер строки совпадения. Сопоставьте источник параметра next с вызовом redirect/HttpResponseRedirect и отдельно проверьте безопасную allowlist-логику safe_provider_source_url.
+
 1. Проследить маршрут /_lab/redirect/ в config/vulnerable_urls.py.
 2. Проверить insecure_open_redirect в transfer/vulnerable_views.py.
 3. Установить источник next и способ передачи в HttpResponseRedirect.

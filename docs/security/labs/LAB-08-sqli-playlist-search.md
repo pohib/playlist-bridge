@@ -73,6 +73,15 @@ curl -sS "$LAB_BASE/api/v1/openapi.json" | jq -r '.paths | keys[] | select(test(
 
 ## 4. Whitebox — первопричина
 
+Выполните поиск SQL sink и безопасного ORM reference в PowerShell на хосте из корня checkout:
+
+```powershell
+rg -n "insecure_playlist_search_sql|cursor.execute|LibraryPlaylist.objects.filter|secure_playlist_search_reference|title" transfer config
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "from django.db import connection; print('DB_VENDOR=', connection.vendor)"
+```
+
+rg -n показывает путь и номер строки; сопоставьте пользовательский параметр с формированием SQL и ORM control. Команда Django печатает только backend name, не подключение и не credentials.
+
 1. Проследить маршрут `/_lab/sqli/playlists/` до `insecure_playlist_search_sql`.
 2. Проверить, строится ли SQL строковой интерполяцией/f-string.
 3. Установить, где должен применяться профильный фильтр и как параметр пользователя попадает в SQL.
