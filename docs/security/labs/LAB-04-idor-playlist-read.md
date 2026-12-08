@@ -133,10 +133,14 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 -b прикрепляет cookie jar соответствующего пользователя; owner.cookies и reader.cookies должны быть получены в независимых сессиях. Первый UUID — плейлист owner, второй — собственный плейлист reader, оба создаются `scripts/security/broken_lab_dast_bootstrap.py`. Первый запрос — owner control (200), второй — IDOR proof от reader (ошибочно 200 с owner track marker), третий — negative control (reader читает собственный объект, 200). Для других аккаунтов используйте UUID из фактического HTTP-ответа. Сначала owner должен получить объект, затем reader запрашивает тот же ID. Сравните JSON body и заранее известный приватный marker, а не только HTTP status. Ретест должен запретить чужой ID и сохранить доступ к собственному объекту. Для проверки исправленного реального маршрута используйте URL, метод и ID, зафиксированные на этапе discovery (не подставляйте лабораторный /_lab/ URL, если он исключён из protected URLconf):
 
 ```bash
-read -r -p 'URL собственного объекта reader: ' READER_OBJECT_URL
-read -r -p 'URL объекта owner для проверки запрета: ' OWNER_OBJECT_URL
-curl -sS -i -b reader.cookies "$READER_OBJECT_URL"
-curl -sS -i -b reader.cookies "$OWNER_OBJECT_URL"
+read -r -p 'Path собственного объекта reader (начинается с /): ' READER_OBJECT_PATH
+read -r -p 'Path объекта owner для проверки запрета (начинается с /): ' OWNER_OBJECT_PATH
+for path in "$READER_OBJECT_PATH" "$OWNER_OBJECT_PATH"; do
+  case "$path" in /*) ;; *) printf 'Отказ: путь должен начинаться с /\\n' >&2; exit 1 ;; esac
+  case "$path" in //*|*://*) printf 'Отказ: разрешён только относительный путь на локальном origin\\n' >&2; exit 1 ;; esac
+done
+curl -sS -i -b reader.cookies "http://127.0.0.1:8001$READER_OBJECT_PATH"
+curl -sS -i -b reader.cookies "http://127.0.0.1:8001$OWNER_OBJECT_PATH"
 ```
 
 Ожидается доступ к собственному объекту и отказ/404 для чужого; сверяйте тело и отсутствие чужих markers, а не только статус. Если реальный endpoint использует другой метод или параметры, повторите фактический запрос из DevTools, сохранив все поля кроме идентификатора объекта.

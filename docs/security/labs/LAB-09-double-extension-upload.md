@@ -141,7 +141,13 @@ curl -sS -i -b reader.cookies \
   http://127.0.0.1:8001/_lab/upload/mime/
 ```
 
-`printf` создаёт короткий текстовый marker с MZ-префиксом, не являющийся исполняемым PE. В curl `-b` передаёт сессию; `-F` формирует multipart; `audio_file` — имя поля, которое необходимо сверить с фактическим запросом в DevTools; `@` прикладывает локальный файл; `filename` задаёт передаваемое имя; `type` задаёт заявленный MIME. Ожидаемые результаты: валидный MP3 принимается; marker с двойным расширением и audio/mpeg принимается уязвимым handler и возвращает `"content_starts_with_mz": true`, `"execution_performed": false`; negative control отклоняется с HTTP 415. Это подтверждает только обход проверки метаданных, но не выполнение файла и не RCE. Не запускайте загруженный файл.
+`printf` создаёт короткий текстовый marker с MZ-префиксом, не являющийся исполняемым PE. В curl `-b` передаёт сессию; `-F` формирует multipart; `audio_file` — имя поля, которое необходимо сверить с фактическим запросом в DevTools; `@` прикладывает локальный файл; `filename` задаёт передаваемое имя; `type` задаёт заявленный MIME. Ожидаемые результаты: валидный MP3 принимается; marker с двойным расширением и audio/mpeg принимается уязвимым handler и возвращает `"content_starts_with_mz": true`, `"execution_performed": false`; negative control отклоняется с HTTP 415. Это подтверждает только обход проверки метаданных, но не выполнение файла и не RCE. Не запускайте загруженный файл. После сохранения обезличенного ответа удалите только локально созданный baseline командой:
+
+```bash
+rm -f sample.mp3
+```
+
+Не удаляйте файлы с другими именами и не очищайте каталог целиком.
 
 В автоматическом `broken-lab-dast` прогоне выполняются metadata-positive baseline (`baseline.mp3` с `audio/mpeg`), negative control (`proof.exe` с `application/octet-stream`, ожидается HTTP 415) и MZ-prefixed double-extension probe (`proof.exe.mp3` с `audio/mpeg`). Baseline использует синтетическое содержимое и подтверждает только принятие заявленных метаданных, а не воспроизводимость аудио. При завершении скрипт удаляет только точные объекты, имена которых получены из ответов DAST и соответствуют UUID-префиксам `lab_uploads/*_baseline.mp3` и `lab_uploads/*_proof.exe.mp3`; каталог целиком не очищается. Очистка выполняется и при ошибке сценария через `trap` (best-effort). При ручном воспроизведении очистите оба загруженных объекта по отдельности: для каждого скопируйте точное значение `stored_name` из JSON и на хосте выполните `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.core.files.storage import default_storage; default_storage.delete('PASTE_EXACT_STORED_NAME_HERE')"`. Замените placeholder полным `stored_name` из ответа, включая `lab_uploads/`; не удаляйте весь каталог. Команда выполняется в контексте Django storage и удаляет только один созданный тестом файл.
 
