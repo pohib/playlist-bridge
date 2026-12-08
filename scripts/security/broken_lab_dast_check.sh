@@ -10,7 +10,40 @@ TMP_DIR="$(mktemp -d)"
 mkdir -p "$REPORT_DIR"
 REPORT="$REPORT_DIR/broken-lab-dast.txt"
 JSON_REPORT="$REPORT_DIR/broken-lab-dast.json"
-trap 'rm -rf "$TMP_DIR" lab-model.pkl' EXIT
+cleanup() {
+  # Remove only the exact UUID-prefixed object created by this DAST run.
+  if [[ -f "$TMP_DIR/upload.json" ]]; then
+    python3 - "$TMP_DIR/upload.json" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path, PurePosixPath
+
+try:
+    payload = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    relative = PurePosixPath(str(payload.get("stored_name", "")))
+    if (
+        len(relative.parts) != 2
+        or relative.parts[0] != "lab_uploads"
+        or not re.fullmatch(r"[0-9a-f]{32}_proof\.exe\.mp3", relative.parts[1])
+    ):
+        raise SystemExit(0)
+
+    media_root = Path("media").resolve()
+    upload_root = (media_root / "lab_uploads").resolve()
+    target = (media_root / Path(*relative.parts)).resolve()
+    target.relative_to(upload_root)
+    if target.is_file():
+        target.unlink()
+        print("Cleaned the exact LAB-09 DAST upload")
+except (OSError, ValueError, TypeError, json.JSONDecodeError):
+    # Best-effort cleanup must not hide the original DAST failure.
+    pass
+PY
+  fi
+  rm -rf "$TMP_DIR" lab-model.pkl
+}
+trap cleanup EXIT
 
 for tool in curl python3 grep; do
   command -v "$tool" >/dev/null 2>&1 || {
