@@ -56,7 +56,7 @@ finding = {
 if controls_file:
     finding["controls"] = json.loads(pathlib.Path(controls_file).read_text(encoding="utf-8"))
 payload["findings"].append(finding)
-pathlib.Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+pathlib.Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 PY
 }
 
@@ -77,7 +77,7 @@ items.append({
     "response": {"status": int(status),
                  "body_excerpt": pathlib.Path(response_file).read_text(encoding="utf-8", errors="replace")[:12000]},
 })
-path.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+path.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 PY
 }
 
