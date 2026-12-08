@@ -52,7 +52,7 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ"
 Перед просмотром исходников выполните поиск обработчика и всех динамических интерпретаторов в PowerShell на хосте из корня checkout:
 
 ```powershell
-rg -n "insecure_expression_evaluator|eval\\(|exec\\(|compile\\(|expression" transfer config
+rg -n "insecure_expression_evaluator|eval[(]|exec[(]|compile[(]|expression" transfer config
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os; print('WEB_UID=', os.getuid(), 'WEB_GID=', os.getgid())"
 ```
 

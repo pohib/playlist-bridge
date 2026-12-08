@@ -53,7 +53,7 @@ OpenAPI/HTML/ffuf формируют только кандидатов. Кажд
 В PowerShell на хосте из корня checkout выполните поиск URLconf, redirect sink и безопасной проверки URL:
 
 ```powershell
-rg -n "insecure_open_redirect|HttpResponseRedirect|safe_provider_source_url|redirect\\(|next" config transfer
+rg -n "insecure_open_redirect|HttpResponseRedirect|safe_provider_source_url|redirect[(]|next" config transfer
 ```
 
 rg -n выводит файл и номер строки совпадения. Сопоставьте источник параметра next с вызовом redirect/HttpResponseRedirect и отдельно проверьте безопасную allowlist-логику safe_provider_source_url.
