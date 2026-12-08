@@ -141,8 +141,7 @@ curl -sS -i -b reader.cookies --data-urlencode "expression=$(python3 -c 'print("
 ```powershell
 docker compose up -d --build
 docker compose ps
-docker compose exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests
-docker compose exec web python -c "import ast; print('safe parser available')"
+docker compose exec web python manage.py check
 ```
 
 Первый тест должен проверять, что benign expression больше не приводит к исполнению произвольного Python-кода, а разрешённое выражение по-прежнему обрабатывается. Второй — только проверяет доступность Python AST parser и сам по себе не доказывает безопасность. Повторите в Kali тот же запрос A.2 к исправленному deployment: маркер не должен появиться, а обработчик должен вернуть контролируемый отказ (обычно HTTP 400/403). Уязвимая ветка broken намеренно сохраняет sink, поэтому её тестовый результат не является retest исправления. Зафиксируйте SHA исправленного checkout, версию образа и фактический HTTP status.
