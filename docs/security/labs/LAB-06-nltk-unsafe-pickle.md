@@ -152,3 +152,6 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ```
 
 Первая команда показывает реально импортируемую версию NLTK; вторая — metadata пакета и место установки; третья запускает regression tests лабораторного vulnerable path. Для исправленного checkout пересоберите образ без cache, повторите version check и тот же benign payload A.1: исправленная версия должна отклонить pickle до появления marker. Не выполняйте этот retest на broken: ветка сохраняет уязвимый метод для воспроизведения. В отчёте отдельно укажите, что подтверждён upstream sink на isolated endpoint, а не использование NLTK штатным workflow приложения.
+
+
+**Уточнение о regression tests:** BrokenLabCveTests предназначен для воспроизведения уязвимой версии NLTK 3.9.4 и Requests 2.30.0 в ветке broken. Он не является тестом исправления и не должен запускаться как pass-критерий на patched checkout. На исправленном deployment повторите тот же payload A.1, проверьте фактическую версию NLTK и отсутствие marker. Добавьте отдельный patched regression test, который подтверждает безопасный отказ без исполнения pickle gadget; не копируйте vulnerable assertion о появлении marker.

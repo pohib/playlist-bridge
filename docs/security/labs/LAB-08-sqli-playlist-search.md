@@ -195,3 +195,12 @@ docker compose exec web python manage.py test transfer.tests.test_broken_lab.Bro
 ```
 
 rg помогает проверить, что пользовательский ввод больше не конкатенируется в SQL; unit test должен включать payload из A.2 и проверять, что чужие записи не возвращаются. Уточните имя test class по актуальному файлу transfer/tests/test_broken_lab.py, если оно изменилось. На broken тест подтверждает намеренно уязвимое поведение, а не успешное устранение. Не запускайте sqlmap против production или внешних адресов.
+
+
+**Уточнение о regression tests:** BrokenLabSqlInjectionTests в ветке broken намеренно подтверждает раскрытие чужой записи и не является тестом исправления. На patched checkout выполните:
+
+```powershell
+docker compose exec web python manage.py check
+```
+
+Затем повторите HTTP-серию A.2/A.4 на исправленном deployment. Исправленный endpoint должен оставить только reader baseline и не возвращать owner playlist при injection payload; ORM reference должен вернуть ноль совпадений. Добавьте отдельный patched regression test с этими assertions. Не запускайте BrokenLabSqlInjectionTests как pass-критерий исправления.
