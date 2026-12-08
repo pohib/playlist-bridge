@@ -360,6 +360,15 @@ class BrokenLabOpenRedirectTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], target)
 
+    def test_relative_internal_target_is_preserved_as_location(self):
+        response = self.client.get(
+            "/_lab/redirect/",
+            {"next": "/accounts/login/"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/accounts/login/")
+
     def test_missing_target_is_rejected(self):
         response = self.client.get("/_lab/redirect/")
 

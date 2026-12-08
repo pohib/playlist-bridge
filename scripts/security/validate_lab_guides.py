@@ -151,6 +151,29 @@ def validate_guides(errors: list[str]) -> None:
                 if required not in text:
                     errors.append(f"{path.name}: missing constrained sqlmap check {required}")
 
+        if path.name == "LAB-10-open-redirect.md":
+            required_commands = (
+                "next=https://redirect-target.invalid/lab-proof",
+                "next=/accounts/login/",
+                "http://127.0.0.1:8001/_lab/redirect/",
+                "http://127.0.0.1:8000/_lab/redirect/",
+            )
+            for required in required_commands:
+                if required not in text:
+                    errors.append(f"{path.name}: missing reproducible redirect check {required}")
+            if not re.search(
+                r"\`\`\`bash[\s\S]*?next=https://redirect-target\\.invalid/lab-proof[\s\S]*?\`\`\`",
+                text,
+            ):
+                errors.append(f"{path.name}: external redirect request must be in a fenced Bash block")
+            if not re.search(
+                r"\`\`\`bash[\s\S]*?next=/accounts/login/[\s\S]*?\`\`\`",
+                text,
+            ):
+                errors.append(f"{path.name}: internal redirect control must be in a fenced Bash block")
+            if "Не добавляйте `-L`" not in text:
+                errors.append(f"{path.name}: document why curl must not follow the redirect")
+
         if checks["remediation section"]:
             match = re.search(
                 r"^#{1,4} .*?(?:рекомендац.*устран|remediat).*?$([\s\S]*?)(?=^#{1,4} |\Z)",
