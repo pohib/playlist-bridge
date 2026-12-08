@@ -293,6 +293,32 @@ def validate_guides(errors: list[str]) -> None:
                         errors.append(f"{filename}: fixture contract drift, missing {marker}")
 
 
+
+def validate_dast_upload_cleanup(errors: list[str]) -> None:
+    """Keep the automated LAB-09 cleanup narrow and tied to the returned storage key."""
+    path = ROOT / "scripts/security/broken_lab_dast_check.sh"
+    if not path.is_file():
+        errors.append("Missing broken LAB DAST check script")
+        return
+
+    script = path.read_text(encoding="utf-8")
+    required = (
+        "trap cleanup EXIT",
+        'payload.get("stored_name"',
+        'relative.parts[0] != "lab_uploads"',
+        "target.relative_to(upload_root)",
+        "target.is_file()",
+        "target.unlink()",
+    )
+    for marker in required:
+        if marker not in script:
+            errors.append(f"broken_lab_dast_check.sh: missing safe LAB-09 cleanup guard {marker}")
+
+    forbidden = ("rm -rf media", "shutil.rmtree(media", "find media -delete")
+    for marker in forbidden:
+        if marker in script:
+            errors.append(f"broken_lab_dast_check.sh: broad media cleanup is forbidden: {marker}")
+
 def validate_vulnerable_route_isolation(errors: list[str]) -> None:
     """Ensure documented LAB endpoints exist only in the vulnerable URLconf."""
     vulnerable_path = ROOT / "config/vulnerable_urls.py"
@@ -360,6 +386,7 @@ def validate_matrix(errors: list[str]) -> None:
 def main() -> int:
     errors: list[str] = []
     validate_guides(errors)
+    validate_dast_upload_cleanup(errors)
     validate_vulnerable_route_isolation(errors)
     validate_matrix(errors)
 
