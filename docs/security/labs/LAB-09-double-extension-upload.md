@@ -106,7 +106,17 @@ curl -sS -i показывает заголовки и тело. Найдите 
 
 ### A.1 Baseline, positive probe и negative control через curl
 
-Сначала отправьте валидный MP3, который вы используете только как тестовый файл:
+Сначала подготовьте небольшой валидный MP3. Если в Kali уже есть тестовый аудиофайл, укажите его путь; иначе установите FFmpeg и создайте односекундный silent MP3:
+
+```bash
+sudo apt update
+sudo apt install -y ffmpeg
+ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -q:a 9 -acodec libmp3lame sample.mp3
+file sample.mp3
+ffprobe -v error -show_entries format=format_name,duration -of default=noprint_wrappers=1 sample.mp3
+```
+
+Затем отправьте созданный файл как baseline:
 
 ```bash
 curl -sS -i -b reader.cookies \

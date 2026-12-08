@@ -20,7 +20,19 @@
 
     curl -sS -i  "http://127.0.0.1:8001/"
 
-Откройте приложение в обычном браузере Kali и просмотрите DevTools → Network; Burp Proxy — необязательная альтернатива. Пройдите регистрацию/вход и доступные пользовательские операции. Найдите реальные POST/PUT/PATCH/DELETE/fetch запросы, которые меняют состояние; не начинайте с заранее известного lab URL.
+Откройте приложение в обычном браузере Kali и просмотрите DevTools → Network; Burp Proxy — необязательная альтернатива. Пройдите регистрацию/вход и доступные пользовательские операции. Найдите реальные POST/PUT/PATCH/DELETE/fetch запросы, которые меняют состояние; не начинайте с заранее известного lab URL. Для CLI-инвентаризации начните с видимых ссылок/форм, API-документации и ограниченного content discovery по корню приложения:
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS -i "$LAB_BASE/"
+curl -sS "$LAB_BASE/" | grep -Eo '(href|action)="[^"]+"' | sort -u
+curl -sS -i "$LAB_BASE/api/docs/"
+curl -sS -i "$LAB_BASE/api/v1/openapi.json"
+test -r /usr/share/seclists/Discovery/Web-Content/common.txt
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
+```
+
+ffuf здесь только формирует список кандидатов на локальном стенде; каждый путь и HTTP-метод подтверждайте отдельным curl -i после наблюдения в интерфейсе. Не считайте GET-кандидат изменяющей операцией. Для каждого фактического запроса сохраните URL, метод, Content-Type и имена полей, не сохраняя cookie/token values.
 
 ### 3.2 Сбор baseline
 
@@ -40,7 +52,14 @@
 
 ## 5. Whitebox — первопричина
 
-1. Проверьте фактический `MIDDLEWARE` и наличие `django.middleware.csrf.CsrfViewMiddleware`.
+1. Проверьте фактический `MIDDLEWARE` и наличие `django.middleware.csrf.CsrfViewMiddleware`. Выполните в PowerShell из корня репозитория:
+
+```powershell
+rg -n "CsrfViewMiddleware|csrf_exempt|insecure_csrf_state_change|lab_csrf_value" config transfer
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE=', 'django.middleware.csrf.CsrfViewMiddleware' in settings.MIDDLEWARE); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
+```
+
+rg -n показывает места подключения/отключения middleware, декораторы исключения, обработчик и session marker; Django shell печатает только безопасные эффективные настройки.
 2. Проследите URL до `insecure_csrf_state_change`.
 3. Убедитесь, что view действительно меняет сессионное состояние.
 4. Проверьте декораторы `csrf_exempt`, ручную проверку Origin/Referer и CSRF cookie settings.

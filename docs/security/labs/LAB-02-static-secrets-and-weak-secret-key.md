@@ -159,7 +159,8 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ"
 `test -r` проверяет наличие и доступность словаря; `-w` задаёт список путей; `FUZZ` — место подстановки; `-mc` оставляет указанные HTTP-коды; `-rate 5` ограничивает скорость пятью запросами в секунду; `-t 5` ограничивает число параллельных потоков. Не включайте recursive mode и не расширяйте словарь на сторонние хосты. Для каждого реально найденного JS/JSON ресурса подставьте его полный URL в `ASSET_URL` и выполните безопасный анализ:
 
 ```bash
-export ASSET_URL="$LAB_BASE/static/REPLACE_WITH_DISCOVERED_ASSET.js"
+read -r -p 'Введите полный URL JS/JSON ресурса, обнаруженного в HTML или DevTools: ' ASSET_URL
+case "$ASSET_URL" in "$LAB_BASE"/*) ;; *) printf 'Отказ: разрешён только URL того же локального origin\\n' >&2; exit 1 ;; esac
 curl -fsS "$ASSET_URL" | python3 -c 'import sys,re,hashlib; data=sys.stdin.buffer.read(); text=data.decode("utf-8","replace"); patterns=("api_key","secret","token","client_secret","password"); lines=text.splitlines(); [(print(f"line={n} marker={p} length={len(line)} sha256={hashlib.sha256(line.encode()).hexdigest()[:16]}")) for n,line in enumerate(lines,1) for p in patterns if p in line.lower()]'
 ```
 
@@ -191,11 +192,12 @@ $RETEST_BASE = 'http://127.0.0.1:8000'
 curl.exe -sS -i "$RETEST_BASE/"
 # Для каждого JS/JSON ресурса подставьте точный путь,
 # который был обнаружен и проверен на первом прогоне:
-$DISCOVERED_PATH = '/replace-with-observed-resource-path'
+$DISCOVERED_PATH = Read-Host 'Введите точный same-origin path JS/JSON ресурса, зафиксированный в первом прогоне'
+if (-not $DISCOVERED_PATH.StartsWith('/') -or $DISCOVERED_PATH.StartsWith('//') -or $DISCOVERED_PATH.Contains('://')) { throw 'Укажите только относительный путь с первого прогона' }
 curl.exe -sS -i "$RETEST_BASE$DISCOVERED_PATH"
 ```
 
-Не оставляйте примерный путь без замены: используйте только URL, реально обнаруженный на первом прогоне. Если необходимо выполнить retest из Kali VM, создайте SSH local port forward на Windows-хост и обращайтесь к forwarded loopback-порту; host-only IP на порту 8000 штатный Compose не публикует. Отсутствие совпадений в одном HTML-файле не доказывает отсутствие секретов во всём приложении: итоговый вывод должен отдельно перечислять проверенные клиентские ресурсы, tracked-файлы, образ/конфигурацию и границы поиска. Если секрет ранее был доступен постороннему, его нужно отозвать/ротировать; простое удаление из текущего файла не устраняет утечку из Git history или старых образов.
+Введите путь, зафиксированный в протоколе первого прогона; команда выше отклоняет абсолютные и protocol-relative URL, чтобы retest не ушёл на внешний origin. Если необходимо выполнить retest из Kali VM, создайте SSH local port forward на Windows-хост и обращайтесь к forwarded loopback-порту; host-only IP на порту 8000 штатный Compose не публикует. Отсутствие совпадений в одном HTML-файле не доказывает отсутствие секретов во всём приложении: итоговый вывод должен отдельно перечислять проверенные клиентские ресурсы, tracked-файлы, образ/конфигурацию и границы поиска. Если секрет ранее был доступен постороннему, его нужно отозвать/ротировать; простое удаление из текущего файла не устраняет утечку из Git history или старых образов.
 
 
 ### A.3 Проверка Git history без вывода значений совпадений

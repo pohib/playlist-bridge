@@ -20,6 +20,20 @@
 
 Откройте приложение в обычном браузере Kali и просмотрите DevTools → Network; Burp Proxy — необязательная альтернатива. Пройдите доступные функции библиотеки, импорта и загрузки. Найдите фактические import/upload запросы и запишите URL, метод, имя multipart field, расширение, MIME, размер, роль и ответ. Отдельно установите, принимает ли найденный штатный workflow именно NLTK-модель: обычная загрузка аудио или другого файла не доказывает наличие NLTK sink. Если upload UI не найден, проверьте HTML/JS, OpenAPI и ограниченный ffuf discovery на локальном http://127.0.0.1:8001. Не начинайте с заранее подставленного URL.
 
+Команды для этого этапа (Kali, только локальный стенд):
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS -i "$LAB_BASE/"
+curl -sS "$LAB_BASE/" | grep -Eo '(href|src|action)="[^"]+"' | sort -u
+curl -sS -i "$LAB_BASE/api/docs/"
+curl -sS -i "$LAB_BASE/api/v1/openapi.json"
+test -r /usr/share/seclists/Discovery/Web-Content/common.txt
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
+```
+
+ffuf выдаёт только кандидатов. Подтвердите каждый путь curl -i и реальным workflow браузера. Не отправляйте pickle на штатные upload endpoints, пока отдельно не установлено, что endpoint предназначен для NLTK-моделей.
+
 ### 3.2 Baseline и проверка версии поведения
 
 1. Загрузить маленький допустимый тестовый файл, затем маленький невалидный файл; сохранить status и сообщение ошибки.
@@ -44,6 +58,15 @@
 5. Зафиксировать границу: LAB вызывает upstream `TransitionParser.parse()` напрямую из изолированного endpoint; пустой список dependency graphs исключает inference. Это подтверждает уязвимый метод библиотеки, но не означает, что штатные бизнес-функции Playlist Bridge используют NLTK.
 
 Проверка версии зависимости выполняется на Docker-хосте только для Whitebox-инвентаризации; все HTTP-разведка и эксплуатационные запросы выполняются из Kali Linux:
+
+```powershell
+rg -n "nltk|TransitionParser|pickle_load|insecure_nltk_model_import" requirements*.txt Dockerfile* config transfer scripts
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print('NLTK_VERSION=', nltk.__version__)"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show nltk
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests
+```
+
+rg показывает места объявления зависимости и вызова sink; Python-команды выводят версию и metadata пакета; тестовый класс подтверждает уязвимое поведение ветки broken, а не исправление.
 
 ```text
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print(nltk.__version__)"

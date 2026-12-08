@@ -19,6 +19,19 @@
 
 Откройте http://127.0.0.1:8001 в обычном браузере Kali и просмотрите DevTools → Network; Burp Proxy — необязательная альтернатива. Используйте две учётные записи `lab_dast_owner` и `lab_dast_reader`, созданные в KALI-QUICKSTART: войдите под каждой отдельно, используя соответствующий профиль браузера или cookie jar. Через интерфейс откройте библиотеку и приватный плейлист каждого пользователя. Найдите фактические запросы чтения/экспорта в DevTools Network; не подставляйте заранее UUID или endpoint из документа. Дополнительные U1/U2 создавайте только если требуется отдельный прогон вне подготовленных fixtures.
 
+CLI-команды для первичной инвентаризации видимой поверхности и OpenAPI (Kali, только локальный origin):
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS "$LAB_BASE/" | grep -Eo '(href|action)="[^"]+"' | sort -u
+curl -sS -i "$LAB_BASE/api/docs/"
+curl -sS -i "$LAB_BASE/api/v1/openapi.json"
+test -r /usr/share/seclists/Discovery/Web-Content/common.txt
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
+```
+
+После discovery повторите фактический object-read request с owner.cookies и reader.cookies. ffuf не используется для перебора UUID: идентификаторы берутся только из собственных synthetic responses.
+
 ### 3.2 Инвентаризация идентификаторов и baseline
 
 1. Записать источник обнаружения, метод, путь, формат ID, параметры, статус и поля ответа.
@@ -117,7 +130,16 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
     curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
     curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
 
--b прикрепляет cookie jar соответствующего пользователя; owner.cookies и reader.cookies должны быть получены в независимых сессиях. Первый UUID — плейлист owner, второй — собственный плейлист reader, оба создаются `scripts/security/broken_lab_dast_bootstrap.py`. Первый запрос — owner control (200), второй — IDOR proof от reader (ошибочно 200 с owner track marker), третий — negative control (reader читает собственный объект, 200). Для других аккаунтов используйте UUID из фактического HTTP-ответа. Сначала owner должен получить объект, затем reader запрашивает тот же ID. Сравните JSON body и заранее известный приватный marker, а не только HTTP status. Ретест должен запретить чужой ID и сохранить доступ к собственному объекту.
+-b прикрепляет cookie jar соответствующего пользователя; owner.cookies и reader.cookies должны быть получены в независимых сессиях. Первый UUID — плейлист owner, второй — собственный плейлист reader, оба создаются `scripts/security/broken_lab_dast_bootstrap.py`. Первый запрос — owner control (200), второй — IDOR proof от reader (ошибочно 200 с owner track marker), третий — negative control (reader читает собственный объект, 200). Для других аккаунтов используйте UUID из фактического HTTP-ответа. Сначала owner должен получить объект, затем reader запрашивает тот же ID. Сравните JSON body и заранее известный приватный marker, а не только HTTP status. Ретест должен запретить чужой ID и сохранить доступ к собственному объекту. Для проверки исправленного реального маршрута используйте URL, метод и ID, зафиксированные на этапе discovery (не подставляйте лабораторный /_lab/ URL, если он исключён из protected URLconf):
+
+```bash
+read -r -p 'URL собственного объекта reader: ' READER_OBJECT_URL
+read -r -p 'URL объекта owner для проверки запрета: ' OWNER_OBJECT_URL
+curl -sS -i -b reader.cookies "$READER_OBJECT_URL"
+curl -sS -i -b reader.cookies "$OWNER_OBJECT_URL"
+```
+
+Ожидается доступ к собственному объекту и отказ/404 для чужого; сверяйте тело и отсутствие чужих markers, а не только статус. Если реальный endpoint использует другой метод или параметры, повторите фактический запрос из DevTools, сохранив все поля кроме идентификатора объекта.
 
 
 **Подготовка сессий и synthetic fixtures:** см. [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 2–4.
