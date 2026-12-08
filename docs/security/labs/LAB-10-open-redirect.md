@@ -18,10 +18,6 @@ Open Redirect не является SSRF: сервер не запрашивае
 
 ## 3. Blackbox — разведка redirect-параметров из Kali
 
-### Общая подготовка и границы разведки
-
-Общий fingerprint и правила первичного обхода приведены в [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1, 5 и 6. Не повторяйте общий Nmap/WhatWeb/robots/sitemap scan в каждой LAB: переходите к специфическому redirect workflow ниже. Выполняйте запросы только к локальному vulnerable overlay; вывод оставляйте в терминале.
-
 ### 3.1 Обнаружение навигационных переходов
 
     curl -sS -i  "http://127.0.0.1:8001/"
@@ -123,7 +119,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 ## Приложение A. Разбор redirect-команд
 
-Сначала найдите реальный redirect workflow через браузер и DevTools Network; Burp не обязателен. Для проверки curl -D - печатает заголовки, -o /dev/null отбрасывает тело, --get формирует query, --data-urlencode кодирует адрес назначения. Не добавляйте -L: он заставит клиента следовать redirect. Используйте только зарезервированный домен .invalid и анализируйте Location, не переходя по нему. Ретест должен сохранить локальные относительные переходы и отклонять внешний host.
+Nmap -n отключает DNS, -Pn пропускает host discovery, -sT выполняет TCP connect, -sV определяет сервис, -p 8001 ограничивает scope. WhatWeb -a 1 — мягкий fingerprint; curl -sS -i показывает status и Location. Сначала найдите реальный redirect workflow через браузер и DevTools Network; Burp не обязателен. Для проверки curl -D - печатает заголовки, -o /dev/null отбрасывает тело, --get формирует query, --data-urlencode кодирует адрес назначения. Не добавляйте -L: он заставит клиента следовать redirect. Используйте только зарезервированный домен .invalid и анализируйте Location, не переходя по нему. Ретест должен сохранить локальные относительные переходы и отклонять внешний host.
 
 
 ### A.1 Команда проверки Location без перехода
