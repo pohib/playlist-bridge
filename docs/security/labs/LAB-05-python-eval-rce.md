@@ -17,7 +17,19 @@
 
 ### 3.1 Обнаружение поверхности
 
-Через обычный браузер Kali и DevTools → Network пройдите доступные функции, формы, инструменты импорта/поиска и AJAX-операции. Выделите POST endpoints и запишите поля, Content-Type, требуемую роль, ограничения длины и формат ответа. Burp Proxy — необязательная альтернатива. При наличии OWASP ZAP выполните Spider в Context `http://127.0.0.1:8001`; это необязательная альтернатива ручному обходу. Без ZAP продолжайте через браузер/DevTools и `curl`. Только после пассивного обхода допускается низкоскоростной ffuf common.txt discovery на loopback.
+Через обычный браузер Kali и DevTools → Network пройдите доступные функции, формы, инструменты импорта/поиска и AJAX-операции. Выделите POST endpoints и запишите поля, Content-Type, требуемую роль, ограничения длины и формат ответа. Burp Proxy — необязательная альтернатива. При наличии OWASP ZAP выполните Spider в Context http://127.0.0.1:8001; это необязательная альтернатива ручному обходу. Без ZAP используйте следующий CLI-маршрут discovery (Kali, только loopback):
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS -i "$LAB_BASE/"
+curl -sS "$LAB_BASE/" | grep -Eo '(href|action)="[^"]+"' | sort -u
+curl -sS -i "$LAB_BASE/api/docs/"
+curl -sS "$LAB_BASE/api/v1/openapi.json" | jq -r '.paths | keys[]'
+test -r /usr/share/seclists/Discovery/Web-Content/common.txt
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
+```
+
+Команды показывают только опубликованные ссылки/формы, документированные API paths и кандидатов из небольшого словаря. Каждый POST-кандидат подтвердите штатным workflow и отдельным curl -i; не отправляйте PoC на произвольные найденные маршруты. После обнаружения зафиксируйте фактические method, path, поля, Content-Type и роль.
 
 ### 3.2 Анализ обнаруженного кандидата
 
