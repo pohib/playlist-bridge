@@ -302,17 +302,16 @@ def validate_dast_upload_cleanup(errors: list[str]) -> None:
         return
 
     script = path.read_text(encoding="utf-8")
-    required = (
-        "trap cleanup EXIT",
-        'payload.get("stored_name"',
-        'relative.parts[0] != "lab_uploads"',
-        "target.relative_to(upload_root)",
-        "target.is_file()",
-        "target.unlink()",
-    )
-    for marker in required:
-        if marker not in script:
-            errors.append(f"broken_lab_dast_check.sh: missing safe LAB-09 cleanup guard {marker}")
+    helper = ROOT / "scripts/security/cleanup_lab09_upload.py"
+    if not helper.is_file():
+        errors.append("Missing isolated LAB-09 DAST upload cleanup helper")
+    elif 'cleanup_upload(' not in helper.read_text(encoding="utf-8"):
+        errors.append("LAB-09 cleanup helper is missing its tested cleanup_upload function")
+
+    if 'python3 scripts/security/cleanup_lab09_upload.py "$TMP_DIR/upload.json" media' not in script:
+        errors.append("broken_lab_dast_check.sh: LAB-09 cleanup trap does not call the tested helper")
+    if "trap cleanup EXIT" not in script:
+        errors.append("broken_lab_dast_check.sh: missing exit cleanup trap")
 
     forbidden = ("rm -rf media", "shutil.rmtree(media", "find media -delete")
     for marker in forbidden:
