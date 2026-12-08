@@ -121,3 +121,32 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 
 **Подготовка сессий и synthetic fixtures:** см. [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 2–4.
+
+
+### A.2 Полный CLI-сценарий: baseline владельца, подмена ID, negative control и retest
+
+Получите отдельные owner.cookies и reader.cookies по KALI-QUICKSTART.md, раздел 4. Не объединяйте cookie jars и не передавайте пароль в командной строке. В подготовленном bootstrap используются два известных synthetic UUID:
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+OWNER_ID='30000000-0000-4000-8000-000000000001'
+READER_ID='40000000-0000-4000-8000-000000000002'
+MISSING_ID='50000000-0000-4000-8000-000000000099'
+curl -sS -i -b owner.cookies "$LAB_BASE/_lab/idor/playlists/$OWNER_ID/"
+curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/$READER_ID/"
+curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/$OWNER_ID/"
+curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/$MISSING_ID/"
+```
+
+Переменные задают только идентификаторы синтетических объектов. Первый запрос — owner control: владелец получает собственный приватный плейлист. Второй — reader control: читатель получает собственный плейлист. Третий — проверка IDOR: тот же reader запрашивает UUID владельца. Четвёртый — negative control с несуществующим UUID. -b выбирает сессию субъекта; -i показывает статус и заголовки; -sS скрывает progress meter и сохраняет ошибки. На уязвимом маршруте ожидается HTTP 200 для первых трёх запросов, причём третий ответ содержит LAB DAST owner private playlist и LAB DAST owner private track; несуществующий объект должен вернуть 404. Одного HTTP 200 недостаточно — сравните JSON body с заранее известными synthetic markers.
+
+Если bootstrap использует другой набор фикстур или создавались собственные тестовые объекты, замените UUID на значения, полученные из реальных ответов владельца. Не перебирайте идентификаторы и не проверяйте чужие реальные аккаунты.
+
+Whitebox-проверка выполняется в PowerShell на Windows-хосте:
+
+```powershell
+rg -n "insecure_playlist_export|LibraryPlaylist.objects|get_object_or_404|library_profile|profile_id" transfer config
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabIdorTests
+```
+
+rg -n выводит файл и номер строки для проверки view, queryset и связи с профилем. Django test class проверяет, что owner читает объект и что уязвимый обработчик ошибочно отдаёт его другому пользователю. Этот тест — regression proof уязвимого сценария, а не тест исправленного кода. После исправления добавьте/запустите отдельный regression test, где owner получает 200, reader получает 403/404 и тело ответа не содержит чужих полей. Проверяйте отдельно соседние update/delete/export операции: этот LAB подтверждает только чтение.
