@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 
-STORED_NAME = re.compile(r"lab_uploads/([0-9a-f]{32}_proof\.exe\.mp3)\Z")
+STORED_NAME = re.compile(r"lab_uploads/([0-9a-f]{32}_(?:baseline\.mp3|proof\.exe\.mp3))\Z")
 
 
 def cleanup_upload(payload_path: Path, media_root: Path) -> bool:
