@@ -134,3 +134,13 @@ curl -sS -i -b reader.cookies \
 `printf` создаёт короткий текстовый marker с MZ-префиксом, не являющийся исполняемым PE. В curl `-b` передаёт сессию; `-F` формирует multipart; `audio_file` — имя поля, которое необходимо сверить с фактическим запросом в DevTools; `@` прикладывает локальный файл; `filename` задаёт передаваемое имя; `type` задаёт заявленный MIME. Ожидаемые результаты: валидный MP3 принимается; marker с двойным расширением и audio/mpeg принимается уязвимым handler и возвращает `"content_starts_with_mz": true`, `"execution_performed": false`; negative control отклоняется с HTTP 415. Это подтверждает только обход проверки метаданных, но не выполнение файла и не RCE. Не запускайте загруженный файл.
 
 После фиксации ответов очистите оба загруженных объекта по отдельности: для каждого скопируйте точное значение `stored_name` из JSON и на хосте выполните `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.core.files.storage import default_storage; default_storage.delete('PASTE_EXACT_STORED_NAME_HERE')"`. Замените placeholder полным `stored_name` из ответа, включая `lab_uploads/`; не удаляйте весь каталог. Команда выполняется в контексте Django storage и удаляет только один созданный тестом файл.
+
+### A.2 Автоматизированная проверка vulnerable handler
+
+На Windows-хосте из корня checkout `broken` выполните:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabMimeUploadTests
+```
+
+Класс проверяет два сценария: `proof.exe.mp3` с заявленным `audio/mpeg` принимается и сохраняется, при этом `content_starts_with_mz=true` и `execution_performed=false`; файл с запрещёнными метаданными отклоняется с HTTP 415. Тест удаляет созданный им stored object через Django storage. Это **vulnerable regression test**: успешное прохождение подтверждает намеренно небезопасное поведение ветки `broken`, а не исправление. На patched checkout не используйте его как pass-критерий; добавьте отдельный тест, который проверяет отказ для marker-файла, отсутствие storage object и успешную загрузку валидного MP3.

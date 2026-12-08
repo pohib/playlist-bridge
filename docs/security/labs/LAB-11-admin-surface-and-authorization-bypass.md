@@ -375,3 +375,13 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ```
 
 Команда откажется работать с username вне пространства `lab11-temp-*`; дополнительно удаление ограничено точным username и проверкой staff/superuser-флагов. Перед подтверждением сверьте имя с выводом команды создания. Если удалять пользователя нельзя из-за связанных тестовых записей, смените пароль на случайный длинный и деактивируйте только эту временную учётную запись.
+
+### A.4 Автоматизированная проверка границы административного доступа
+
+На Windows-хосте из корня checkout `broken` выполните:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests
+```
+
+Тестовый класс подтверждает, что аутентифицированный обычный пользователь получает данные из намеренно уязвимого `/_lab/admin/`, но получает redirect на login при обращении к защищённому `/control/`; также проверяются анонимный доступ и отсутствие LAB route в обычном URLconf. Это не тест password validators, login throttle, audit logging или всех реальных `/control/*` операций. Не трактуйте его как подтверждение CWE-521/CWE-307 или полного обхода административной панели. Ветка `broken` намеренно сохраняет доступ к LAB endpoint; на patched checkout добавьте отдельные regression tests с ожидаемым отказом обычному пользователю.
