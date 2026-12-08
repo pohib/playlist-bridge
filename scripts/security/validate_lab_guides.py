@@ -134,6 +134,18 @@ def validate_guides(errors: list[str]) -> None:
                 f"{path.name}: repeated generic Nmap/WhatWeb flag explanation; "
                 "keep the shared walkthrough in KALI-QUICKSTART.md"
             )
+
+        repeated_recon_preamble = re.search(
+            r"(?:Общие команды (?:scope|проверки scope)|"
+            r"Общий fingerprint и правила первичного обхода).{0,180}?KALI-QUICKSTART",
+            prose,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if repeated_recon_preamble:
+            errors.append(
+                f"{path.name}: repeated generic reconnaissance preamble; "
+                "keep common setup in KALI-QUICKSTART.md"
+            )
         if path.name == "LAB-08-sqli-playlist-search.md":
             for required in ("sqlmap -u", "--risk=1", "--technique=BE"):
                 if required not in text:
