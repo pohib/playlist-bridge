@@ -167,9 +167,7 @@ curl -sS -D - -o /dev/null --get \
 Базовый Compose публикует порт 8000 только на loopback Windows-хоста. Поэтому эту проверку выполняйте в **PowerShell на Windows-хосте**, а не из отдельной Kali VM:
 
 ```powershell
-curl.exe -sS -i --get \
-  --data-urlencode 'next=https://redirect-target.invalid/lab-proof' \
-  http://127.0.0.1:8000/_lab/redirect/
+curl.exe -sS -i --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/
 ```
 
 Ожидаемый `404` подтверждает, что тестовый маршрут не опубликован. Если требуется выполнить проверку из Kali VM, используйте SSH local port forward на Windows-хост и forwarded loopback-порт; host-only IP на порту 8000 штатный Compose не публикует. Сам по себе `404` не доказывает безопасность других redirect-механизмов: их необходимо тестировать по фактически обнаруженным URL и параметрам.
