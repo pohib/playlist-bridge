@@ -118,3 +118,32 @@ curl -sS -i выводит status, headers и body. Затем войдите т
     curl -sS -i -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-MANUAL-MARKER' http://127.0.0.1:8001/_lab/csrf/change-state/
 
 -b передаёт cookie jar тестовой сессии; -X POST задаёт метод; --data-urlencode кодирует поле формы; -i выводит headers и body; -sS убирает progress, сохраняя ошибки. Этот запрос намеренно не содержит CSRF token. HTTP 200 и тот же marker в JSON доказывают принятие изменяющего POST. Это не доказывает автоматически, что браузер отправит cookie в cross-site контексте: отдельно проверьте SameSite/Secure и браузерный сценарий в отдельном локальном профиле. Ретест включает такой же запрос без токена и штатный запрос с токеном.
+
+
+### A.2 Полная CLI-проверка после обнаружения изменяющей операции
+
+Сначала получите cookie jar reader.cookies по инструкции KALI-QUICKSTART.md, раздел 4. Затем выполните запрос без CSRF token:
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS -i "$LAB_BASE/"
+curl -sS -i -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-CLI-PROOF' "$LAB_BASE/_lab/csrf/change-state/"
+```
+
+Первая команда проверяет доступность стенда. Во второй -b отправляет cookie jar тестовой учётной записи, -X POST задаёт изменяющий метод, --data-urlencode кодирует значение формы. CSRF token и заголовок X-CSRFToken намеренно отсутствуют. На уязвимом overlay ожидается HTTP 200 и JSON с changed: true и переданным маркером. Это доказывает принятие same-origin HTTP-запроса без CSRF-токена и изменение только session marker. Это не доказывает, что браузер отправит cookie в cross-site сценарии.
+
+Для контрольной проверки после исправления запустите Django test suite из PowerShell на Windows-хосте:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCsrfTests
+```
+
+Тестовый класс проверяет два состояния middleware: при уязвимой конфигурации POST без токена проходит и меняет session marker; при восстановленном CsrfViewMiddleware запрос без токена получает 403, а запрос с корректным токеном проходит. Для браузерной CSRF-проверки отдельно используйте два локальных origin и DevTools Network: зафиксируйте атрибуты SameSite, Secure и фактическую отправку cookie. Не выдавайте результат curl за доказательство cross-site эксплуатации.
+
+Команда для Whitebox-инвентаризации выполняется на хосте в корне репозитория:
+
+```powershell
+rg -n "CsrfViewMiddleware|csrf_exempt|insecure_csrf_state_change|lab_csrf_value" config transfer
+```
+
+Она показывает места подключения/отключения middleware, декораторы исключения, уязвимый обработчик и session marker. Сопоставьте код с эффективным settings.MIDDLEWARE, не публикуя значения cookies или CSRF tokens. Уязвимый маршрут зарегистрирован только в config/vulnerable_urls.py; в обычном URLconf его отсутствие ожидаемо, поэтому не используйте 404 на штатном deployment как единственное доказательство исправления.
