@@ -191,12 +191,13 @@ docker compose -f compose.yaml ps
 docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
 ```
 
-После того как proxy станет healthy, повторите в Kali тот же запрос к `http://127.0.0.1:8000` (либо к host-only адресу Windows-хоста с портом 8000):
+Базовый Compose намеренно публикует порт 8000 только на 127.0.0.1 Windows-хоста. Поэтому retest ниже выполняется в PowerShell на этом хосте, а не из отдельной Kali VM:
 
-```bash
-export RETEST_BASE='http://127.0.0.1:8000'
-PATH_MISSING="/__lab01_retest_$(date +%s)_not_found__"
-curl -sS -i "$RETEST_BASE$PATH_MISSING"
+```powershell
+$path = "/__lab01_retest_$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())_not_found__"
+curl.exe -sS -i "http://127.0.0.1:8000$path"
 ```
+
+Если требуется выполнить retest именно из Kali VM, сначала создайте SSH local port forward на Windows-хост и используйте локальный forwarded port. Не обращайтесь к host-only IP на порту 8000: штатный Compose не публикует его на этом интерфейсе.
 
 Ожидается стандартная ошибка без traceback, URL inventory и внутренних настроек. Это проверка безопасного базового deployment profile; она не заменяет проверку исправленного production deployment с его фактическими ingress/proxy настройками. Чтобы вернуться к vulnerable LAB, остановите базовый стек и повторите Quickstart с обоими Compose-файлами. Не запускайте два профиля одновременно в одном Compose project.
