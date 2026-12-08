@@ -15,10 +15,6 @@
 
 ## 3. Blackbox — разведка исходящих HTTP-интеграций из Kali
 
-### Общая подготовка и границы разведки
-
-Общий fingerprint и правила первичного обхода приведены в [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 1, 5 и 6. Не повторяйте общий Nmap/WhatWeb/robots/sitemap scan в каждой LAB: переходите к специфическому workflow ниже. Выполняйте запросы только к локальному vulnerable overlay; вывод оставляйте в терминале.
-
 ### 3.1 Карта интеграций
 
 Через браузер Kali и DevTools → Network изучите доступные интеграции, импорт/поиск по внешним каталогам, авторизацию провайдеров и операции, которые могут инициировать исходящий HTTP-запрос. Burp Proxy — необязательная альтернатива. Зафиксируйте обнаруженные параметры URL/host, redirect workflow, HTTP status и сообщения об ошибках. Не отправляйте реальные credentials.
@@ -149,7 +145,7 @@ CI запускает обе версии раздельно: уязвимую �
 
 ## Приложение A. Разбор команд и пределы подтверждения
 
-Далее проследите исходящий HTTP call path, версию Requests, настройки proxy и контролируемость redirect. Наличие Requests в requirements не доказывает достижимость уязвимого сценария. Текущий HTTP endpoint подготавливает redirected request локально: он не открывает socket. Поэтому proxy_authorization_prepared подтверждает только состояние объекта в памяти. Не называйте offline endpoint сетевой утечкой: он не открывает socket. Отдельный `lab07_proxy_auth_harness.py` доказывает передачу фиктивного заголовка локальному HTTPS sink на loopback, но не достижимость цепочки из пользовательского workflow Playlist Bridge.
+Nmap -n отключает DNS, -Pn пропускает host discovery, -sT делает TCP connect, -sV определяет сервис, -p 8001 ограничивает порт. WhatWeb -a 1 — низкоинтенсивный fingerprint; curl -sS -i показывает headers/body. Далее проследите исходящий HTTP call path, версию Requests, настройки proxy и контролируемость redirect. Наличие Requests в requirements не доказывает достижимость уязвимого сценария. Текущий HTTP endpoint подготавливает redirected request локально: он не открывает socket. Поэтому proxy_authorization_prepared подтверждает только состояние объекта в памяти. Не называйте offline endpoint сетевой утечкой: он не открывает socket. Отдельный `lab07_proxy_auth_harness.py` доказывает передачу фиктивного заголовка локальному HTTPS sink на loopback, но не достижимость цепочки из пользовательского workflow Playlist Bridge.
 
 
 ### A.1 Команда запуска offline probe
