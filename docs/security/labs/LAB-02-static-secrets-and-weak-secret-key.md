@@ -133,3 +133,61 @@ curl -sS -i скрывает progress meter, оставляет сообщени
     git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET' -- ':!*.lock' | sed -E 's/(:[0-9]+):.*/\1:<REDACTED>/'
 
 У первых двух команд -s скрывает progress, -S показывает ошибки, -i включает HTTP headers. Третья команда выполняется на хосте в корне checkout: git grep ищет по tracked-файлам, -n выводит номер строки, -I исключает бинарные файлы, -E включает расширенный regex. sed оставляет путь и номер строки, заменяя содержимое совпавшей строки на `<REDACTED>`; `\1` возвращает первую группу регулярного выражения. Всё равно проверяйте diff перед публикацией и не запускайте поиск на checkout с реальными секретами. После обнаружения проверяйте доступность только конкретного публичного ресурса, а действительность секрета — по локальной конфигурации без вывода самого значения.
+
+
+### A.2 Полный CLI-сценарий из Kali: разведка клиентских ресурсов и безопасная фиксация совпадений
+
+Команды выполняются в Kali против локального стенда. Для отдельной Kali VM укажите host-only IP Windows-хоста вместо 127.0.0.1. Установите адрес и получите исходный HTML:
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS -i "$LAB_BASE/"
+curl -sS "$LAB_BASE/" | grep -Eo '(href|src)="[^"]+"' | sort -u
+curl -sS -i "$LAB_BASE/robots.txt"
+curl -sS -i "$LAB_BASE/sitemap.xml"
+```
+
+`-sS` скрывает progress meter, но оставляет сообщения об ошибках; `-i` добавляет статус и заголовки; `grep -Eo` выводит только совпавшие HTML-атрибуты; `sort -u` удаляет повторяющиеся ссылки. Проверка robots.txt и sitemap.xml — это поиск опубликованных указателей, а не разрешение сканировать произвольные пути.
+
+Для низкоскоростного поиска дополнительных имён используйте только локальный стенд и стандартный небольшой словарь SecLists:
+
+```bash
+test -r /usr/share/seclists/Discovery/Web-Content/common.txt
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc 200,204,301,302,403 -rate 5 -t 5
+```
+
+`test -r` проверяет наличие и доступность словаря; `-w` задаёт список путей; `FUZZ` — место подстановки; `-mc` оставляет указанные HTTP-коды; `-rate 5` ограничивает скорость пятью запросами в секунду; `-t 5` ограничивает число параллельных потоков. Не включайте recursive mode и не расширяйте словарь на сторонние хосты. Для каждого реально найденного JS/JSON ресурса подставьте его полный URL в `ASSET_URL` и выполните безопасный анализ:
+
+```bash
+export ASSET_URL="$LAB_BASE/static/REPLACE_WITH_DISCOVERED_ASSET.js"
+curl -fsS "$ASSET_URL" | python3 -c 'import sys,re,hashlib; data=sys.stdin.buffer.read(); text=data.decode("utf-8","replace"); patterns=("api_key","secret","token","client_secret","password"); lines=text.splitlines(); [(print(f"line={n} marker={p} length={len(line)} sha256={hashlib.sha256(line.encode()).hexdigest()[:16]}")) for n,line in enumerate(lines,1) for p in patterns if p in line.lower()]'
+```
+
+Замените примерный путь только URL ресурса, который действительно обнаружен в HTML или DevTools. Скрипт не выводит исходные строки и значения: он показывает номер строки, тип маркера, длину и усечённый SHA-256 строки. Совпадение слова `token` или `key` не доказывает наличие секрета: проверьте назначение значения, отличайте публичный client ID от client secret и не используйте найденное значение для обращения к внешнему API.
+
+Whitebox-поиск выполняется на Windows-хосте в корне checkout `broken`, только если копия репозитория не содержит настоящих credentials. Команда маскирует содержимое каждой совпавшей строки до вывода:
+
+```powershell
+git branch --show-current
+git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|PASSWORD|TOKEN' -- ':!*.lock' | ForEach-Object { $_ -replace '(:[0-9]+):.*', '$1:<REDACTED>' }
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
+```
+
+`git grep` ищет только tracked-файлы; `-n` добавляет номера строк, `-I` пропускает бинарные файлы, `-E` включает расширенные регулярные выражения. PowerShell `-replace` оставляет путь и номер строки, заменяя совпавшее содержимое. Django shell показывает наличие и длину эффективного ключа, но не его значение. Отдельно просмотрите конкретные файлы настроек и историю изменений; не запускайте `git show` без фильтрации на репозитории с реальными секретами, поскольку это может вывести их в терминал.
+
+Для проверки исправления сначала остановите vulnerable overlay и запустите базовый deployment profile:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml down
+docker compose -f compose.yaml up -d --build
+docker compose -f compose.yaml ps
+docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
+```
+
+В безопасной конфигурации ключ должен поступать из переменной окружения/secret store, а не из статического fallback в исходниках; `DEBUG` должен быть выключен. Повторите в Kali проверку только тех JS/JSON URL, которые были обнаружены на первом прогоне, и сравните результаты:
+
+```bash
+curl -sS -i "$RETEST_BASE/"
+```
+
+Перед этой командой задайте `RETEST_BASE='http://127.0.0.1:8000'` (или host-only адрес Windows-хоста). Отсутствие совпадений в одном HTML-файле не доказывает отсутствие секретов во всём приложении: итоговый вывод должен отдельно перечислять проверенные клиентские ресурсы, tracked-файлы, образ/конфигурацию и границы поиска. Если секрет ранее был доступен постороннему, его нужно отозвать/ротировать; простое удаление из текущего файла не устраняет утечку из Git history или старых образов.
