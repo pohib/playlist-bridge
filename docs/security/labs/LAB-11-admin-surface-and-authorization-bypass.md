@@ -1,4 +1,4 @@
-# LAB-11 — Разведка административной поверхности, обход проверки роли и слабые учётные данные
+# LAB-11 — Разведка административной поверхности и проверка контроля доступа
 
 ## 1. Паспорт сценария
 
@@ -8,7 +8,7 @@
 | Поле | Значение |
 |---|---|
 | ID | LAB-11 |
-| Название | Admin surface reconnaissance, missing authorization и weak admin credentials |
+| Название | Admin surface reconnaissance и missing authorization |
 | Объект | Изолированный Playlist Bridge, ветка `broken` |
 | Категории поверхности | Административная навигация, login flow и скрытые лабораторные обработчики; точные URL фиксируются только после Kali discovery, список из Whitebox не использовать как стартовый wordlist |
 | CWE | CWE-862 — Missing Authorization; CWE-863 — Incorrect Authorization; CWE-521 — Weak Password Requirements (только если слабый пароль допускается политикой); CWE-307 — Improper Restriction of Excessive Authentication Attempts (проверяется отдельно, не считается подтверждённым заранее) |
@@ -358,7 +358,7 @@ curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
 Первая команда должна вернуть HTTP 200 и JSON с `is_staff: false`, именем reader и списком staff usernames: это подтверждает missing staff authorization на lab endpoint. Вторая команда должна вернуть HTTP 302 на login, потому что обычный пользователь не проходит `staff_member_required` на защищённой панели. Третья проверяет staff-субъект из bootstrap; ожидайте доступ к защищённой панели, но не приравнивайте staff к superuser. `-b` выбирает отдельную cookie session. Для анонимного контроля выполните первый запрос без `-b`: ожидается redirect на login. Ни один из этих запросов сам по себе не подтверждает слабую парольную политику или обход login throttle.
 
 
-### A.3 Создание и удаление одноразовой учётной записи SU для проверки слабого пароля
+### A.3 Создание и удаление временной SU-учётной записи для login/throttle fixture
 
 Следующие команды выполняются в PowerShell на Windows-хосте из корня репозитория. Создавайте отдельный уникальный аккаунт только в локальной тестовой БД. Команда запрашивает username и пароль интерактивно: пароль не передаётся в аргументах процесса и не попадает в историю PowerShell.
 
