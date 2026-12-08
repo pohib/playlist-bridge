@@ -222,7 +222,7 @@ def validate_guides(errors: list[str]) -> None:
             errors.append("Missing synthetic LAB bootstrap: scripts/security/broken_lab_dast_bootstrap.py")
         else:
             bootstrap_text = bootstrap_path.read_text(encoding="utf-8")
-            fixture_contract = (
+            bootstrap_markers = (
                 'uuid.UUID("30000000-0000-4000-8000-000000000001")',
                 'uuid.UUID("40000000-0000-4000-8000-000000000002")',
                 '"lab_dast_owner"',
@@ -231,9 +231,19 @@ def validate_guides(errors: list[str]) -> None:
                 '"LAB DAST owner private playlist"',
                 '"LAB DAST reader private playlist"',
             )
-            for marker in fixture_contract:
+            quickstart_markers = (
+                "30000000-0000-4000-8000-000000000001",
+                "40000000-0000-4000-8000-000000000002",
+                "lab_dast_owner",
+                "lab_dast_reader",
+                "lab_dast_staff",
+                "LAB DAST owner private playlist",
+                "LAB DAST reader private playlist",
+            )
+            for marker in bootstrap_markers:
                 if marker not in bootstrap_text:
                     errors.append(f"broken_lab_dast_bootstrap.py: missing fixture marker {marker}")
+            for marker in quickstart_markers:
                 if marker not in quickstart_text:
                     errors.append(f"KALI-QUICKSTART.md: fixture contract drift, missing {marker}")
 
