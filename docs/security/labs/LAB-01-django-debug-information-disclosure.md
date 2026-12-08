@@ -32,7 +32,6 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 1. Сформировать уникальный случайный несуществующий путь и запросить его из Kali:
 
-    printf 'missing-%s\n' "$(date +%s)"
     PATH_MISSING="/__recon_missing_$(date +%s)_not_found__"
     curl -sS -i "http://127.0.0.1:8001$PATH_MISSING"
 
