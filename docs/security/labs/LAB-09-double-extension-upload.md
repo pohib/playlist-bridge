@@ -160,3 +160,17 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ```
 
 Класс проверяет два сценария: `proof.exe.mp3` с заявленным `audio/mpeg` принимается и сохраняется, при этом `content_starts_with_mz=true` и `execution_performed=false`; файл с запрещёнными метаданными отклоняется с HTTP 415. Тест удаляет созданный им stored object через Django storage. Это **vulnerable regression test**: успешное прохождение подтверждает намеренно небезопасное поведение ветки `broken`, а не исправление. На patched checkout не используйте его как pass-критерий; добавьте отдельный тест, который проверяет отказ для marker-файла, отсутствие storage object и успешную загрузку валидного MP3.
+
+Для ручного retest на исправленном реальном upload endpoint повторите baseline и marker с теми же полями, которые были обнаружены в DevTools. Команды выполняются в Kali; укажите только относительный путь локального приложения и фактическое имя multipart field:
+
+```bash
+read -r -p 'Patched upload path (relative, starts with /): ' PATCHED_UPLOAD_PATH
+read -r -p 'Multipart field name from the captured request: ' UPLOAD_FIELD
+case "$PATCHED_UPLOAD_PATH" in /*) ;; *) printf 'Отказ: нужен относительный путь\\n' >&2; exit 1 ;; esac
+case "$PATCHED_UPLOAD_PATH" in //*|*://*) printf 'Отказ: только локальный origin\\n' >&2; exit 1 ;; esac
+case "$UPLOAD_FIELD" in ''|*[!a-zA-Z0-9_]* ) printf 'Отказ: недопустимое имя поля\\n' >&2; exit 1 ;; esac
+curl -sS -i -b reader.cookies -F "$UPLOAD_FIELD=@sample.mp3;type=audio/mpeg" "http://127.0.0.1:8001$PATCHED_UPLOAD_PATH"
+curl -sS -i -b reader.cookies -F "$UPLOAD_FIELD=@proof.bin;filename=proof.exe.mp3;type=audio/mpeg" "http://127.0.0.1:8001$PATCHED_UPLOAD_PATH"
+```
+
+Ожидается, что допустимый MP3 остаётся доступен, а MZ marker с двойным расширением отклоняется и не создаёт storage object. Если исправленная конфигурация намеренно не публикует LAB endpoint, HTTP 404 подтверждает только route isolation; для проверки upload validation используйте реальный upload route, обнаруженный в первом прогоне.

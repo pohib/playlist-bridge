@@ -165,4 +165,19 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 rg -n "CsrfViewMiddleware|csrf_exempt|insecure_csrf_state_change|lab_csrf_value" config transfer
 ```
 
+Для поведенческого retest на исправленном test-only маршруте повторите тот же state-changing запрос без токена и с корректным CSRF cookie/header. Введите только относительный путь, который был обнаружен в реальном workflow; не используйте лабораторный URL, если он удалён из protected URLconf:
+
+```bash
+read -r -p 'Patched state-changing path (relative, starts with /): ' PATCHED_PATH
+case "$PATCHED_PATH" in /*) ;; *) printf 'Отказ: нужен относительный путь\\n' >&2; exit 1 ;; esac
+case "$PATCHED_PATH" in //*|*://*) printf 'Отказ: только локальный origin\\n' >&2; exit 1 ;; esac
+curl -sS -i -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-RETEST-NO-TOKEN' "http://127.0.0.1:8001$PATCHED_PATH"
+curl -sS -b reader.cookies -c reader.cookies "http://127.0.0.1:8001$PATCHED_PATH" >/dev/null
+CSRF_TOKEN="$(awk '$6=="csrftoken" {print $7}' reader.cookies)"
+test -n "$CSRF_TOKEN" || { printf 'CSRF cookie не получена; проверьте фактический GET формы\\n' >&2; exit 1; }
+curl -sS -i -b reader.cookies -H "X-CSRFToken: $CSRF_TOKEN" -X POST --data-urlencode 'value=LAB-CSRF-RETEST-WITH-TOKEN' "http://127.0.0.1:8001$PATCHED_PATH"
+```
+
+На исправленном обработчике запрос без токена должен получить отказ (обычно HTTP 403), а запрос с корректным токеном — штатный успешный ответ. Если endpoint требует JSON или другие поля, используйте точное тело/Content-Type из исходного запроса DevTools, меняя только CSRF token.
+
 Она показывает места подключения/отключения middleware, декораторы исключения, уязвимый обработчик и session marker. Сопоставьте код с эффективным settings.MIDDLEWARE, не публикуя значения cookies или CSRF tokens. Уязвимый маршрут зарегистрирован только в config/vulnerable_urls.py; в обычном URLconf его отсутствие ожидаемо, поэтому не используйте 404 на штатном deployment как единственное доказательство исправления.

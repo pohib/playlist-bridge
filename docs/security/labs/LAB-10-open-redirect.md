@@ -170,4 +170,14 @@ curl -sS -D - -o /dev/null --get \
 curl.exe -sS -i --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/
 ```
 
-Ожидаемый `404` подтверждает, что тестовый маршрут не опубликован. Если требуется выполнить проверку из Kali VM, используйте SSH local port forward на Windows-хост и forwarded loopback-порт; host-only IP на порту 8000 штатный Compose не публикует. Сам по себе `404` не доказывает безопасность других redirect-механизмов: их необходимо тестировать по фактически обнаруженным URL и параметрам.
+Ожидаемый `404` подтверждает, что тестовый маршрут не опубликован. Если требуется выполнить проверку из Kali VM, используйте SSH local port forward на Windows-хост и forwarded loopback-порт; host-only IP на порту 8000 штатный Compose не публикует. Сам по себе `404` не доказывает безопасность других redirect-механизмов: их необходимо тестировать по фактически обнаруженным URL и параметрам. Для реального redirect workflow в исправленном приложении повторите внешний и внутренний контроль на фактически обнаруженном пути (PowerShell, Windows-хост):
+
+```powershell
+$RedirectPath = Read-Host 'Введите относительный путь redirect endpoint, обнаруженный в первом прогоне'
+if (-not $RedirectPath.StartsWith('/') -or $RedirectPath.StartsWith('//') -or $RedirectPath.Contains('://')) { throw 'Укажите только относительный путь локального приложения' }
+$RetestBase = 'http://127.0.0.1:8000'
+curl.exe -sS -D - -o NUL --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' "$RetestBase$RedirectPath"
+curl.exe -sS -D - -o NUL --get --data-urlencode 'next=/accounts/login/' "$RetestBase$RedirectPath"
+```
+
+Внешний host должен быть отклонён или заменён безопасным локальным адресом; внутренний относительный переход должен сохраниться. Не используйте `-L` и не открывайте внешний адрес.
