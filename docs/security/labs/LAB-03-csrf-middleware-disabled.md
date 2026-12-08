@@ -172,7 +172,10 @@ read -r -p 'Patched state-changing path (relative, starts with /): ' PATCHED_PAT
 case "$PATCHED_PATH" in /*) ;; *) printf 'Отказ: нужен относительный путь\\n' >&2; exit 1 ;; esac
 case "$PATCHED_PATH" in //*|*://*) printf 'Отказ: только локальный origin\\n' >&2; exit 1 ;; esac
 curl -sS -i -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-RETEST-NO-TOKEN' "http://127.0.0.1:8001$PATCHED_PATH"
-curl -sS -b reader.cookies -c reader.cookies "http://127.0.0.1:8001$PATCHED_PATH" >/dev/null
+read -r -p 'Path of the form/page that issues the CSRF cookie (relative): ' FORM_PATH
+case "$FORM_PATH" in /*) ;; *) printf 'Отказ: нужен относительный путь\\n' >&2; exit 1 ;; esac
+case "$FORM_PATH" in //*|*://*) printf 'Отказ: только локальный origin\\n' >&2; exit 1 ;; esac
+curl -sS -b reader.cookies -c reader.cookies "http://127.0.0.1:8001$FORM_PATH" >/dev/null
 CSRF_TOKEN="$(awk '$6=="csrftoken" {print $7}' reader.cookies)"
 test -n "$CSRF_TOKEN" || { printf 'CSRF cookie не получена; проверьте фактический GET формы\\n' >&2; exit 1; }
 curl -sS -i -b reader.cookies -H "X-CSRFToken: $CSRF_TOKEN" -X POST --data-urlencode 'value=LAB-CSRF-RETEST-WITH-TOKEN' "http://127.0.0.1:8001$PATCHED_PATH"
