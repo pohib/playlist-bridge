@@ -145,3 +145,57 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
     curl -sS -i "http://127.0.0.1:8001$PATH_MISSING"
 
 date +%s формирует уникальный суффикс; присваивание сохраняет путь в переменной shell; printf показывает его; $PATH_MISSING подставляет значение в URL. Подтверждение — фактическая Django debug page с URL patterns/внутренними путями, а не просто HTTP 404. После Blackbox проверьте эффективные DEBUG и ROOT_URLCONF командой из раздела Whitebox; не печатайте SECRET_KEY. Ретест — тот же запрос после DEBUG=False: стандартная ошибка без traceback и URL inventory.
+
+
+### A.2 Полный CLI-сценарий из Kali: baseline, обнаружение, подтверждение и retest
+
+Ниже приведён самостоятельный вариант без Burp. Команды выполняются в Kali. Если Kali запущена в отдельной VM, замените адрес на host-only IP машины с Docker; не используйте localhost Kali для сервиса, запущенного на Windows-хосте.
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS -i "$LAB_BASE/"
+nmap -n -Pn -sT -sV -p 8001 127.0.0.1
+whatweb -a 1 "$LAB_BASE/"
+```
+
+Первая команда задаёт базовый URL только для текущего shell. Следующие команды получают baseline HTTP-ответ, проверяют доступность TCP-порта и выполняют низкоинтенсивную идентификацию HTTP-технологий. `-n` отключает DNS-разрешение, `-Pn` пропускает host discovery, `-sT` использует TCP connect scan, `-sV` определяет версии доступных сервисов, `-p 8001` ограничивает проверку портом лабораторного proxy. У WhatWeb `-a 1` — минимальная интенсивность fingerprinting. Эти результаты сами по себе не подтверждают DEBUG.
+
+Сформируйте уникальный несуществующий URL и запросите его. Не добавляйте `-L`: перенаправление не должно скрывать первоначальный ответ.
+
+```bash
+PATH_MISSING="/__lab01_missing_$(date +%s)_not_found__"
+printf 'Probe path: %s\\n' "$PATH_MISSING"
+curl -sS -i "$LAB_BASE$PATH_MISSING"
+```
+
+`date +%s` создаёт уникальный суффикс, присваивание сохраняет путь, `printf` выводит точное значение для протокола, а `curl -i` показывает статус, заголовки и тело. Ищите именно Django debug page: traceback, URL patterns, внутренние пути или диагностические блоки. HTTP 404 без таких деталей — отрицательный результат. Не вызывайте ошибки изменением данных, повреждением БД или подбором случайных POST-параметров.
+
+Если приложение вернуло debug page, зафиксируйте только минимальный обезличенный фрагмент вручную. Не сохраняйте полный HTML-ответ: он может содержать значения настроек и пользовательские данные. Не публикуйте cookies, токены, SECRET_KEY, SQL-параметры и локальные абсолютные пути.
+
+Whitebox-команды выполняются в PowerShell на Windows-хосте из корня репозитория. Они не являются командами Kali:
+
+```powershell
+git branch --show-current
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF); print('CSRF_MIDDLEWARE=', 'django.middleware.csrf.CsrfViewMiddleware' in settings.MIDDLEWARE)"
+```
+
+Первая команда должна показать `broken`. Django shell печатает только безопасные эффективные параметры; не запрашивайте `settings.SECRET_KEY` и не выводите всё содержимое `settings`. Сопоставьте `DEBUG` и `ROOT_URLCONF` с HTTP-доказательством: наличие `DEBUG=True` без диагностической страницы означает конфигурационный дефект, но не подтверждённое HTTP-раскрытие в данном прогоне.
+
+Для проверки исправления используйте отдельный безопасный запуск из базового Compose без vulnerable overlay. Сначала остановите лабораторный стек, затем поднимите только штатную конфигурацию:
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml down
+docker compose -f compose.yaml up -d --build
+docker compose -f compose.yaml ps
+docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
+```
+
+После того как proxy станет healthy, повторите в Kali тот же запрос к `http://127.0.0.1:8000` (либо к host-only адресу Windows-хоста с портом 8000):
+
+```bash
+export RETEST_BASE='http://127.0.0.1:8000'
+PATH_MISSING="/__lab01_retest_$(date +%s)_not_found__"
+curl -sS -i "$RETEST_BASE$PATH_MISSING"
+```
+
+Ожидается стандартная ошибка без traceback, URL inventory и внутренних настроек. Это проверка безопасного базового deployment profile; она не заменяет проверку исправленного production deployment с его фактическими ingress/proxy настройками. Чтобы вернуться к vulnerable LAB, остановите базовый стек и повторите Quickstart с обоими Compose-файлами. Не запускайте два профиля одновременно в одном Compose project.
