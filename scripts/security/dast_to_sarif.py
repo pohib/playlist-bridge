@@ -278,11 +278,11 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
                 raise ValueError(f"LAB-{lab_id}: unexpected control evidence")
             return []
         if not isinstance(controls, list):
-            raise ValueError(f"LAB-{lab_id}: structured control evidence is missing")
+            raise TypeError(f"LAB-{lab_id}: structured control evidence is missing")
         by_name = {}
         for control in controls:
             if not isinstance(control, dict):
-                raise ValueError(f"LAB-{lab_id}: malformed control evidence")
+                raise TypeError(f"LAB-{lab_id}: malformed control evidence")
             name = str(control.get("name", ""))
             if not name or name in by_name:
                 raise ValueError(f"LAB-{lab_id}: duplicate or unnamed control evidence")

@@ -404,5 +404,5 @@ def test_broken_lab_sarif_rejects_missing_control_evidence(tmp_path, lab_id):
     if lab_id == "09":
         finding["controls"] = _lab_finding(lab_id, "", "")["controls"][:1]
     report.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ValueError, match="control evidence"):
+    with pytest.raises((TypeError, ValueError), match="control evidence"):
         build_sarif([], report)
