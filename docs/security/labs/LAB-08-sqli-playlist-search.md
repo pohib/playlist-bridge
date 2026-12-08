@@ -176,16 +176,16 @@ sqlmap -u 'http://127.0.0.1:8001/_lab/sqli/playlists/?title=LAB%20DAST%20reader%
 
 ### A.4 Повторная проверка после исправления и сбор доказательств
 
-Ветка broken намеренно содержит небезопасную конкатенацию SQL. Для retest используйте checkout с исправленным обработчиком, где запрос выполняется параметризованно либо через ORM. Из Kali повторите baseline и injection payload на том же endpoint, а также оставьте ORM reference как независимый negative control:
+Ветка `broken` намеренно содержит небезопасную конкатенацию SQL. Для поведенческого retest используйте отдельный patched checkout/временную копию, где исправлен только SQLi handler: параметр передаётся параметризованно либо применяется ORM. Сохраните этот маршрут только в изолированном test URLconf и запустите patched-копию с vulnerable overlay, привязанным к loopback `127.0.0.1:8001`; overlay нужен здесь только для локального тестового маршрута, не для production. Не меняйте ветку `broken` и не публикуйте этот стенд. Порт `8000` использует защищённый URLconf, где LAB-маршрут отсутствует: HTTP 404 на нём подтверждает изоляцию маршрута, но не исправление SQLi. Из Kali повторите baseline и injection payload на том же test-only endpoint, а также оставьте ORM reference как независимый negative control:
 
 ```bash
-export RETEST_BASE='http://127.0.0.1:8000'
+export RETEST_BASE='http://127.0.0.1:8001'
 curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' "$RETEST_BASE/_lab/sqli/playlists/"
 curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " "$RETEST_BASE/_lab/sqli/playlists/"
 curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " "$RETEST_BASE/_lab/reference/sqli/playlists/"
 ```
 
-После исправления baseline должен вернуть только reader playlist; инъекционный ввод должен рассматриваться как буквальная строка и не возвращать owner playlist; ORM reference должен продолжать возвращать ноль совпадений для такого payload. Сверьте JSON result_count и titles, не ограничивайтесь HTTP 200.
+При поведенческом retest на patched test-only endpoint baseline должен вернуть только reader playlist; инъекционный ввод должен рассматриваться как буквальная строка и не возвращать owner playlist; ORM reference должен продолжать возвращать ноль совпадений для такого payload. Сверьте JSON `result_count` и titles, не ограничивайтесь HTTP 200. Отдельно проверьте на защищённом deployment порта `8000`, что `/_lab/*` не опубликован (404); это отдельный критерий route isolation, а не замена теста исправленного SQL.
 
 Whitebox и unit regression checks выполняются в PowerShell на хосте:
 
