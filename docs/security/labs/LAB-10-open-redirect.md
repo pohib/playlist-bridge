@@ -22,7 +22,18 @@ Open Redirect не является SSRF: сервер не запрашивае
 
     curl -sS -i  "http://127.0.0.1:8001/"
 
-Открыть сайт в браузере Kali в обычном браузере с DevTools → Network; Burp Proxy — необязательная альтернатива. Пройти вход/выход, переходы назад, callback, внешние интеграции и действия, возвращающие пользователя в приложение. В HTTP history искать фактические query/body parameters с названиями next, return, redirect, continue, callback или аналогичными. Не считать само имя параметра уязвимостью.
+Откройте сайт в браузере Kali с DevTools → Network; Burp Proxy — необязательная альтернатива. Пройдите вход/выход, переходы назад, callback, внешние интеграции и действия, возвращающие пользователя в приложение. В HTTP history ищите фактические query/body parameters с названиями next, return, redirect, continue, callback или аналогичными. Не считайте само имя параметра уязвимостью. CLI-команды для поиска опубликованных навигационных точек:
+
+```bash
+export LAB_BASE='http://127.0.0.1:8001'
+curl -sS -i "$LAB_BASE/"
+curl -sS "$LAB_BASE/" | grep -Eo '(href|action)="[^"]+"' | sort -u
+curl -sS "$LAB_BASE/api/v1/openapi.json" | jq -r '.paths | keys[] | select(test("redirect|callback|return|next"; "i"))'
+test -r /usr/share/seclists/Discovery/Web-Content/common.txt
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
+```
+
+OpenAPI/HTML/ffuf формируют только кандидатов. Каждый путь подтвердите фактическим запросом браузера и curl -i; проверяйте redirect только после того, как установлены реальный method и параметр.
 
 ### 3.2 Baseline и контролируемая проверка
 
