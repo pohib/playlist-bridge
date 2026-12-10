@@ -11,6 +11,7 @@ import argparse
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 SARIF_VERSION = "2.1.0"
 # This ZAP API-scan script flags HTML from UI routes, slash redirects and
@@ -99,6 +100,44 @@ def _security_score(severity: str) -> str | None:
 
 def _level(severity: str) -> str:
     return {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}.get(severity.lower(), "warning")
+
+def _is_isolated_local_target(value: str) -> bool:
+    """Accept only a plain HTTP origin on an explicit loopback hostname."""
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "http"
+        and parsed.hostname in {"127.0.0.1", "localhost"}
+        and port is not None
+        and parsed.username is None
+        and parsed.password is None
+        and parsed.path in {"", "/"}
+        and not parsed.query
+        and not parsed.fragment
+    )
+
+
+def _endpoint_matches_target(target: str, endpoint: str, path_prefix: str) -> bool:
+    """Match the exact local origin and a route prefix, not a string prefix."""
+    try:
+        base = urlsplit(target)
+        candidate = urlsplit(endpoint)
+        base_port = base.port
+        candidate_port = candidate.port
+    except ValueError:
+        return False
+    return (
+        candidate.scheme == base.scheme == "http"
+        and candidate.hostname == base.hostname
+        and candidate_port == base_port
+        and candidate.username is None
+        and candidate.password is None
+        and candidate.fragment == ""
+        and candidate.path.startswith(path_prefix)
+    )
 
 def _result(rule_id: str, title: str, description: str, severity: str, artifact_uri: str,
             cwe: str | None = None, evidence: str | None = None,
@@ -265,7 +304,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         "08": {"reader-baseline": (200, "GET", "lab_dast_reader", "/_lab/sqli/playlists/", ("LAB DAST reader private playlist",))},
         "09": {
             "metadata-baseline": (200, "POST multipart", "lab_dast_reader", "/_lab/upload/mime/", ('"accepted": true',)),
-            "rejected-metadata-control": (415, "POST multipart", "lab_dast_reader", "/_lab/upload/mime/", ()),
+            "rejected-metadata-control": (415, "POST multipart", "lab_dast_reader", "/_lab/upload/mime/", ("unsupported upload metadata",)),
         },
         "11": {"protected-control-denial": (302, "GET", "lab_dast_reader", "/control/", ())},
     }
@@ -295,7 +334,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             endpoint = str(control.get("endpoint", ""))
             request = control.get("request") or {}
             response = control.get("response") or {}
-            if not endpoint.startswith(target + path_expected):
+            if not _endpoint_matches_target(target, endpoint, path_expected):
                 raise ValueError(f"LAB-{lab_id}: {name} endpoint is unexpected")
             if request.get("method") != method_expected or request.get("role") != role_expected or not request.get("description"):
                 raise ValueError(f"LAB-{lab_id}: {name} request context is invalid")
@@ -323,7 +362,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             raise ValueError(f"LAB-{lab_id}: finding is not confirmed by live HTTP")
         endpoint = str(finding.get("endpoint", ""))
         target = str(payload.get("target", ""))
-        if not endpoint.startswith(target) or not target.startswith(("http://127.0.0.1:", "http://localhost:")):
+        if not _is_isolated_local_target(target) or not _endpoint_matches_target(target, endpoint, "/"):
             raise ValueError(f"LAB-{lab_id}: endpoint is outside the isolated local target")
         request = finding.get("request") or {}
         response = finding.get("response") or {}
@@ -336,7 +375,7 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             raise ValueError(f"LAB-{lab_id}: request context is incomplete")
         if method != expected_method or request["role"] != expected_role:
             raise ValueError(f"LAB-{lab_id}: unexpected method/role {method!r}/{request.get('role')!r}")
-        if not endpoint.startswith(target + expected_path):
+        if not _endpoint_matches_target(target, endpoint, expected_path):
             raise ValueError(f"LAB-{lab_id}: unexpected endpoint {endpoint!r}")
         if status != expected_status:
             raise ValueError(f"LAB-{lab_id}: unexpected HTTP status {status!r}")

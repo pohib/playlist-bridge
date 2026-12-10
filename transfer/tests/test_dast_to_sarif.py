@@ -21,7 +21,7 @@ def _lab_finding(lab_id, endpoint, body, status=200, method="GET", role="lab_das
              "response": {"status": 200, "body_excerpt": '"accepted": true'}},
             {"name": "rejected-metadata-control", "endpoint": "http://127.0.0.1:8001/_lab/upload/mime/",
              "request": {"method": "POST multipart", "description": "Rejected generic MIME control", "role": "lab_dast_reader"},
-             "response": {"status": 415, "body_excerpt": "Unsupported media type"}},
+             "response": {"status": 415, "body_excerpt": '{"error": "unsupported upload metadata"}'},},
         ],
         "11": [{"name": "protected-control-denial", "endpoint": "http://127.0.0.1:8001/control/",
                 "request": {"method": "GET", "description": "Protected control panel denial", "role": "lab_dast_reader"},
@@ -405,4 +405,42 @@ def test_broken_lab_sarif_rejects_missing_control_evidence(tmp_path, lab_id):
         finding["controls"] = _lab_finding(lab_id, "", "")["controls"][:1]
     report.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises((TypeError, ValueError), match="control evidence"):
+        build_sarif([], report)
+
+
+@pytest.mark.parametrize("target, endpoint", [
+    ("http://127.0.0.1:8001.attacker.invalid", "http://127.0.0.1:8001.attacker.invalid/__broken_lab_dast_missing_route__/"),
+    ("http://127.0.0.1:8001", "http://127.0.0.1.attacker.invalid:8001/__broken_lab_dast_missing_route__/"),
+])
+def test_broken_lab_sarif_rejects_non_loopback_origin_prefix_spoofing(tmp_path, target, endpoint):
+    report = tmp_path / "broken-lab-dast.json"
+    report.write_text(json.dumps({
+        "schema_version": 1,
+        "target": target,
+        "findings": [_lab_finding(
+            "01", endpoint,
+            "Django tried these URL patterns config.vulnerable_urls",
+            status=404, method="GET", role="anonymous",
+        )],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="isolated local target"):
+        build_sarif([], report)
+
+
+def test_broken_lab_sarif_rejects_upload_control_without_expected_rejection_body(tmp_path):
+    report = tmp_path / "broken-lab-dast.json"
+    finding = _lab_finding(
+        "09", "http://127.0.0.1:8001/_lab/upload/mime/",
+        '"accepted": true "content_starts_with_mz": true "execution_performed": false',
+        method="POST multipart",
+    )
+    finding["controls"][1]["response"]["body_excerpt"] = '{"accepted": true}'
+    report.write_text(json.dumps({
+        "schema_version": 1,
+        "target": "http://127.0.0.1:8001",
+        "findings": [finding],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="rejected-metadata-control response is missing proof fragments"):
         build_sarif([], report)
