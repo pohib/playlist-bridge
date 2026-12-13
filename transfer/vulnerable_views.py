@@ -451,6 +451,9 @@ def insecure_django_range_lookup(request):
     except (DatabaseError, FieldError, TypeError, ValueError) as exc:
         in_rows = []
         in_error = type(exc).__name__
+        in_error_detail = str(exc)[:500]
+    else:
+        in_error_detail = None
 
     return JsonResponse({
         "cve": "CVE-2026-132092",
@@ -473,6 +476,7 @@ def insecure_django_range_lookup(request):
             "rhs_count": 3,
             "query_completed": in_error is None,
             "query_error": in_error,
+            "query_error_detail": in_error_detail,
             "synthetic_result_count": len(in_rows),
             "synthetic_markers": [
                 row["candidates__x%sy"]
