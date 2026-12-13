@@ -4,7 +4,7 @@
 
 ## Текущее состояние
 
-Последний подтверждённый commit ветки `broken`: `fc7b2e615cabf010a72c7a3f41730655971ddc7c`. Полный CI run [49109425380](https://github.com/pohib/playlist-bridge/actions/runs/49109425380) завершился успешно: `tests`, `container`, `sast-sca-secrets`, `CodeQL`, `django-patched-regression`, `broken-lab-dast` и обычный `dast`. Это подтверждает автоматические проверки на данном commit, но не ручное прохождение руководств из Kali.
+Последний подтверждённый commit ветки `broken`: `1b0ca0cc8d8a7a9d1d358615d158f85e9a4cbef6`. Полный CI run [49112134927](https://github.com/pohib/playlist-bridge/actions/runs/49112134927) завершился успешно: `tests`, `container`, `sast-sca-secrets`, `CodeQL`, `django-patched-regression`, `broken-lab-dast` и обычный `dast`. Это подтверждает автоматические проверки на данном commit, но не ручное прохождение руководств из Kali.
 
 В ходе последнего аудита для LAB-03…LAB-06, LAB-09 и LAB-11 исправлена структура: Blackbox-эксплуатация с отдельным PoC расположена внутри соответствующего Blackbox-раздела до перехода к Whitebox; скорректированы внутренние ссылки и нумерация LAB-11. В `scripts/security/validate_lab_guides.py` усилены проверки вложенности PoC и момента первого раскрытия скрытого лабораторного маршрута. Все 14 отдельных файлов LAB присутствуют; автоматическая проверка структуры и CI прошли.
 
