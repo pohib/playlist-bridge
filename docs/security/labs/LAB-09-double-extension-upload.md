@@ -22,11 +22,52 @@
 
 ### 3.2 Baseline и гипотеза
 
-1. В DevTools → Network найдите штатный POST загрузки и зафиксируйте фактические URL, multipart field name, наличие и атрибуты cookie без значений, а также ответ. Поле `audio_file` и маршрут `/_lab/upload/mime/` ниже соответствуют текущему LAB-стенду; используйте их только после подтверждения в HTTP history.
-2. Выполните baseline-загрузку небольшого допустимого MP3 через `curl -F` из Приложения A. Сохраните статус и JSON-ответ; ожидается `accepted: true` для валидного файла.
-3. Повторите тот же запрос с benign marker-файлом, меняя только передаваемое имя на `proof.exe.mp3` и MIME на `audio/mpeg`. Для replay используйте curl; Burp Repeater — только необязательная альтернатива.
-4. Выполните negative control: отправьте тот же marker с запрещённым суффиксом `.exe` и MIME `application/octet-stream`; ожидается HTTP 415.
-5. Не загружайте настоящий PE/EXE, не пытайтесь открыть/запустить загруженное содержимое и не проверяйте публичную выдачу файла.
+1. В DevTools → Network найдите штатный POST загрузки и зафиксируйте фактические URL, multipart field name, наличие и атрибуты cookie без значений, а также ответ. После подтверждения фактического маршрута проверьте доступность локальной страницы:
+
+   \`\`\`bash
+   curl -sS -D lab09-home.headers -o lab09-home.html http://127.0.0.1:8001/
+   grep -Ein '<form|type=.file|enctype=.multipart/form-data|audio|upload' lab09-home.html
+   \`\`\`
+
+   Поле audio_file и маршрут /_lab/upload/mime/ используйте только после подтверждения в HTTP history.
+
+2. Выполните baseline-загрузку небольшого допустимого MP3. Команды создают односекундный синтетический MP3 без пользовательского аудио и проверяют его формат:
+
+   \`\`\`bash
+   ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -q:a 9 -acodec libmp3lame lab09-baseline.mp3
+   file lab09-baseline.mp3
+   ffprobe -v error -show_entries format=format_name,duration -of default=noprint_wrappers=1 lab09-baseline.mp3
+   curl -sS -D lab09-baseline.headers -o lab09-baseline.json -b reader.cookies -F 'audio_file=@lab09-baseline.mp3;filename=baseline.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
+   head -n 1 lab09-baseline.headers
+   cat lab09-baseline.json
+   \`\`\`
+
+   Ожидается accepted=true для валидного файла. Запишите фактический HTTP status и storage metadata из JSON.
+
+3. Повторите тот же запрос с benign marker-файлом, меняя только передаваемое имя на proof.exe.mp3 и MIME на audio/mpeg:
+
+   \`\`\`bash
+   printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > lab09-proof.bin
+   file lab09-proof.bin
+   curl -sS -D lab09-marker.headers -o lab09-marker.json -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
+   head -n 1 lab09-marker.headers
+   cat lab09-marker.json
+   sha256sum lab09-proof.bin
+   \`\`\`
+
+   Файл содержит только текстовый marker, не PE executable. Положительное доказательство — endpoint сохраняет marker, несмотря на неподходящую сигнатуру, и возвращает storage metadata.
+
+4. Выполните negative control: отправьте тот же marker с запрещённым суффиксом .exe и MIME application/octet-stream; ожидается HTTP 415:
+
+   \`\`\`bash
+   curl -sS -D lab09-negative.headers -o lab09-negative.json -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe;type=application/octet-stream' http://127.0.0.1:8001/_lab/upload/mime/
+   head -n 1 lab09-negative.headers
+   cat lab09-negative.json
+   \`\`\`
+
+   Сравните результат с двойным расширением. Если оба запроса отклонены, обход проверки не подтверждён.
+
+5. Не загружайте настоящий PE/EXE, не пытайтесь открыть/запустить загруженное содержимое и не проверяйте публичную выдачу файла. Для этой проверки не требуется запускать загруженный объект или обращаться к нему через публичный URL.
 
 ### 3.3 Подтверждение
 
@@ -106,12 +147,43 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "fr
 
 rg -n показывает путь и номер строки совпадения; сопоставьте обработчик, multipart field, MIME/suffix проверки и storage. Django-команда выводит только факт конфигурации MEDIA_ROOT, не абсолютный путь и не содержимое каталога.
 
-1. Проследить URL `/_lab/upload/mime/` до `insecure_mime_upload`.
-2. Проверить, какие именно атрибуты используются: suffix, MIME, magic bytes, размер.
-3. Установить, куда сохраняется файл и какие имена/пути доступны пользователю.
-4. Сопоставить с защищённой реализацией `transfer/services/library_upload_management.py`: allowlist суффиксов, лимит размера и проверка аудиосигнатуры.
-5. Проследить playback route `transfer/library_local_playback_views.py`: он открывает файл как bytes и возвращает `StreamingHttpResponse`; он не вызывает shell/subprocess и не запускает загруженный файл.
-6. Зафиксировать, что штатный playback в текущей реализации является передачей байтов клиенту, а не серверным исполнением.
+1. Проследить URL /_lab/upload/mime/ до insecure_mime_upload:
+
+   \`\`\`bash
+   rg -n -C 4 'upload/mime|insecure_mime_upload' config/vulnerable_urls.py transfer
+   \`\`\`
+
+2. Проверить, какие именно атрибуты используются: suffix, MIME, magic bytes, размер:
+
+   \`\`\`bash
+   rg -n -C 5 'content_type|audio_file|endswith|suffix|magic|file_size|size' transfer/vulnerable_views.py
+   \`\`\`
+
+3. Установить, куда сохраняется файл и какие имена/пути доступны пользователю. Команда показывает storage API и формирование имени, не перечисляя содержимое media:
+
+   \`\`\`bash
+   rg -n -C 4 'default_storage|MEDIA_ROOT|stored_name|save\\(|name=' transfer/vulnerable_views.py transfer
+   \`\`\`
+
+4. Сопоставить с защищённой реализацией transfer/services/library_upload_management.py: allowlist суффиксов, лимит размера и проверка аудиосигнатуры:
+
+   \`\`\`bash
+   rg -n -C 5 'allowlist|ALLOWED|suffix|magic|audio|file_size|MAX_' transfer/services/library_upload_management.py
+   \`\`\`
+
+5. Проследить playback route transfer/library_local_playback_views.py: он открывает файл как bytes и возвращает StreamingHttpResponse; он не вызывает shell/subprocess и не запускает загруженный файл:
+
+   \`\`\`bash
+   rg -n -C 5 'StreamingHttpResponse|default_storage|subprocess|Popen|os\\.system|shell=True' transfer/library_local_playback_views.py
+   \`\`\`
+
+6. Зафиксировать, что штатный playback в текущей реализации является передачей байтов клиенту, а не серверным исполнением. Команда проверяет отсутствие process-execution sinks в playback view:
+
+   \`\`\`bash
+   rg -n 'subprocess|Popen|os\\.system|eval\\(|exec\\(' transfer/library_local_playback_views.py
+   \`\`\`
+
+   Пустой вывод — отсутствие этих маркеров в указанном файле, а не доказательство безопасности всех компонентов приложения.
 
 ## 6. Оценка риска
 
