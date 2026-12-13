@@ -220,6 +220,24 @@ def validate_guides(errors: list[str]) -> None:
                 f"{path.name}: repeated generic reconnaissance preamble; "
                 "keep common setup in KALI-QUICKSTART.md"
             )
+        if path.name == "LAB-11-admin-surface-and-authorization-bypass.md":
+            discovery_scenario = re.search(
+                r"### Командный сценарий: разведка административной поверхности\\s*```bash([\\s\\S]*?)```",
+                text,
+                re.IGNORECASE,
+            )
+            if discovery_scenario and "/_lab/FUZZ" in discovery_scenario.group(1):
+                errors.append(
+                    f"{path.name}: hidden /_lab prefix must not be brute-forced before independent discovery"
+                )
+            if "Если предыдущий внешний ответ DEBUG действительно раскрыл префикс `/_lab/`" not in text:
+                errors.append(f"{path.name}: missing evidence gate for the hidden /_lab prefix")
+            for username in ("lab11-temp-superuser", "lab11-temp-admin"):
+                if f"get_or_create(username='{username}'); assert created" not in text:
+                    errors.append(f"{path.name}: temporary account {username} must refuse an existing username")
+            if "username__in=['lab11-temp-superuser','lab11-temp-admin']" not in text:
+                errors.append(f"{path.name}: temporary superuser cleanup must use exact fixture names")
+
         if path.name == "LAB-07-requests-proxy-authorization.md":
             for required in (
                 "`offline-component`",
