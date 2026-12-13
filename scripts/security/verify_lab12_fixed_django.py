@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """Verify the fixed Django truncatechars_html behavior in an isolated runtime."""
 
-from django import conf as django_conf, get_version as django_get_version, template as django_template, utils as django_utils
+import importlib
+
+
+django = importlib.import_module("django")
+django_conf = importlib.import_module("django.conf")
+django_template = importlib.import_module("django.template")
+django_safestring = importlib.import_module("django.utils.safestring")
 
 
 if not django_conf.settings.configured:
@@ -18,12 +24,12 @@ def render(value: str) -> str:
         '<div id="lab-preview" data-preview="{{ preview|truncatechars_html:limit }}">Preview</div>'
     )
     return template.render(
-        django_template.Context({"preview": django_utils.safestring.mark_safe(value), "limit": LIMIT})
+        django_template.Context({"preview": django_safestring.mark_safe(value), "limit": LIMIT})
     )
 
 
 def main() -> None:
-    version = django_get_version()
+    version = django.get_version()
     if version != EXPECTED_VERSION:
         raise SystemExit(
             f"Expected patched Django {EXPECTED_VERSION}, got {version}"
