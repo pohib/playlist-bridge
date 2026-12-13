@@ -412,8 +412,11 @@ def insecure_django_range_lookup(request):
             )
             .annotate(
                 **{
+                    # A midpoint keeps the synthetic owner-scoped
+                    # canary inside the requested A..Z range while still
+                    # supplying the driver's placeholder for the percent alias.
                     orm_alias: Value(
-                        str(profile.pk),
+                        "M",
                         output_field=CharField(),
                     )
                 }
