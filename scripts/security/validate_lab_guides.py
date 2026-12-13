@@ -112,12 +112,12 @@ def validate_guides(errors: list[str]) -> None:
 
         # Guides keep executable commands beside the corresponding methodology
         # step. Do not require a second, duplicated Appendix A transcript.
-        bash_blocks = re.findall(r"```bash\\s*\\n([\\s\\S]*?)```", text, re.IGNORECASE)
+        bash_blocks = re.findall(r"```bash\s*\n([\s\S]*?)```", text, re.IGNORECASE)
         if not bash_blocks:
             errors.append(f"{path.name}: missing fenced Bash commands for Kali walkthrough")
         elif not any(
             re.search(
-                r"^\\s*(?:curl|python3|sqlmap|ffuf|nmap|whatweb|nikto|git|sha256sum|file|docker)\\b",
+                r"^\s*(?:curl|python3|sqlmap|ffuf|nmap|whatweb|nikto|git|sha256sum|file|docker)\b",
                 block,
                 re.IGNORECASE | re.MULTILINE,
             )
