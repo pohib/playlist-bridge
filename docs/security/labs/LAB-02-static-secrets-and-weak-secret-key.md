@@ -163,5 +163,5 @@ curl.exe -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8000/stat
 docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
 ```
 
-Ожидается DEBUG=False, ключ поступает из environment/secret store, клиентский bundle не содержит серверных credentials. Не используйте динамические имена ресурсов и интерактивные Read-Host prompts.
+Ожидается DEBUG=False, ключ поступает из environment/secret store, клиентский bundle не содержит серверных credentials. Все запросы ниже используют фиксированные пути, без интерактивного ввода и shell-переменных.
 
