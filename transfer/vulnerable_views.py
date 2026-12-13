@@ -320,10 +320,13 @@ def insecure_django_truncatechars_html(request):
     """
     from django import get_version
     from django.template.defaultfilters import truncatechars_html
+    from django.utils.safestring import mark_safe
 
     value = request.GET.get("text", 'x" data-lab-xss="1')
     if len(value) > 256:
         return JsonResponse({"error": "text is too long"}, status=400)
+    if "<" in value or ">" in value:
+        return JsonResponse({"error": "this fixture accepts text-only fragments"}, status=400)
 
     try:
         limit = int(request.GET.get("limit", "18"))
@@ -332,7 +335,9 @@ def insecure_django_truncatechars_html(request):
     if not 1 <= limit <= 256:
         return JsonResponse({"error": "limit must be between 1 and 256"}, status=400)
 
-    preview = truncatechars_html(value, limit)
+    # Model a pre-sanitized, text-only HTML fragment. Angle brackets are
+    # rejected above; the CVE is the missing quote escaping in the final chunk.
+    preview = truncatechars_html(mark_safe(value), limit)
     return render(
         request,
         "transfer/lab12_django_truncatechars_html.html",

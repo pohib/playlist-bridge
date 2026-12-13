@@ -464,6 +464,14 @@ class BrokenLabDjangoTruncatecharsHtmlTests(TestCase):
         )
         self.assertContains(response, 'data-django-version="6.1.3"', html=False)
 
+    def test_markup_is_rejected_by_text_only_fixture(self):
+        response = self.client.get(
+            "/_lab/cve/django-truncatechars-html/",
+            {"text": "<script>alert(1)</script>", "limit": "18"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+
     def test_normal_preview_does_not_create_an_extra_attribute(self):
         response = self.client.get(
             "/_lab/cve/django-truncatechars-html/",
