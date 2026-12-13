@@ -14,7 +14,7 @@ ROUTE_PARAMETER = re.compile(r"<(?:(?:str|int|slug|uuid|path):)?([A-Za-z_][A-Za-
 
 
 def _normalize_path(value: str) -> str:
-    path = ROUTE_PARAMETER.sub(r"{\\1}", value)
+    path = ROUTE_PARAMETER.sub(r"{\1}", value)
     if not path.startswith("/"):
         path = "/" + path
     return path
