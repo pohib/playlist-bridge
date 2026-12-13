@@ -26,10 +26,16 @@ def _lab_finding(lab_id, endpoint, body, status=200, method="GET", role="lab_das
         "11": [{"name": "protected-control-denial", "endpoint": "http://127.0.0.1:8001/control/",
                 "request": {"method": "GET", "description": "Protected control panel denial", "role": "lab_dast_reader"},
                 "response": {"status": 302, "body_excerpt": ""}}],
-        "12": [{"name": "ordinary-preview-control",
-                "endpoint": "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
-                "request": {"method": "GET", "description": "Ordinary text preview baseline", "role": "lab_dast_reader"},
-                "response": {"status": 200, "body_excerpt": 'data-preview="ordinary-preview"'}}],
+        "12": [
+            {"name": "ordinary-preview-control",
+             "endpoint": "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
+             "request": {"method": "GET", "description": "Ordinary text preview baseline", "role": "lab_dast_reader"},
+             "response": {"status": 200, "body_excerpt": 'data-preview="ordinary-preview"'}},
+            {"name": "truncator-ordinary-preview-control",
+             "endpoint": "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
+             "request": {"method": "GET", "description": "Ordinary text preview baseline for Truncator API", "role": "lab_dast_reader"},
+             "response": {"status": 200, "body_excerpt": 'data-preview="ordinary-preview"'}},
+        ],
     }
     finding = {
         "lab_id": lab_id,
