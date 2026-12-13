@@ -47,7 +47,7 @@ def main():
         "origin": [0, 0],
         "scale": [1, -1],
         "datatype": 1,
-        "bands": [{"data": [[73]]}],
+        "bands": [{"data": [73]}],
     }
     try:
         probe = Lab14Probe()

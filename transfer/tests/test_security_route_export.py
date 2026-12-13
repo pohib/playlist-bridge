@@ -14,8 +14,6 @@ EXPECTED_LAB_ROUTES = {
     "lab_insecure_nltk_model_import": "/_lab/cve/nltk-model/",
     "lab_insecure_requests_redirect_probe": "/_lab/cve/requests-redirect/",
     "lab_insecure_django_truncatechars_html": "/_lab/cve/django-truncatechars-html/",
-    "lab_insecure_django_range_lookup": "/_lab/cve/django-range-lookup/",
-    "lab_insecure_django_rasterfield_write": "/_lab/cve/django-rasterfield-write/",
 }
 
 

@@ -361,6 +361,11 @@ def test_lab07_offline_component_probe_is_validated_but_never_emitted_to_sarif(t
             _lab_finding("14", "http://127.0.0.1:8001/_lab/cve/django-rasterfield-write/",
                          '"cve": "CVE-2026-124827" "written": true "execution_performed": false "file_content_executed": false',
                          method="POST"),
+            _lab_finding("13", "http://127.0.0.1:8001/_lab/cve/django-range-lookup/",
+                         '"cve": "CVE-2026-132092" "alias": "lab%sy" "rhs_count": 3 LAB-13-EXTRA-RHS-MARKER "lookup": "in" "transform": "bilateral" "json_key_transform": "candidates__x%sy"'),
+            _lab_finding("14", "http://127.0.0.1:8001/_lab/cve/django-rasterfield-write/",
+                         '"cve": "CVE-2026-124827" "written": true "execution_performed": false "file_content_executed": false',
+                         method="POST"),
         ],
         "component_probes": [{
             "lab_id": "07",

@@ -505,7 +505,7 @@ def insecure_django_rasterfield_write(request):
         "origin": [0, 0],
         "scale": [1, -1],
         "datatype": 1,
-        "bands": [{"data": [[73]]}],
+        "bands": [{"data": [73]}],
     }
     probe = _lab_raster_probe_model()()
     try:
