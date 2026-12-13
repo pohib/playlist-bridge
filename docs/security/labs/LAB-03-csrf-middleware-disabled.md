@@ -37,47 +37,47 @@ ffuf здесь только формирует список кандидато�
 
 1. Для каждой обнаруженной операции записать URL, метод, Content-Type, имена полей, наличие и атрибуты cookie (без значений), CSRF header/form field, статус и ожидаемое изменение. После обнаружения операции в DevTools выполните безопасный GET главной страницы и сохраните заголовки:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab03-surface.headers -o lab03-surface.html -b reader.cookies http://127.0.0.1:8001/
    grep -iE '^(HTTP/|content-type:|set-cookie:|allow:)' lab03-surface.headers
-   \`\`\`
+   ```
 
    Не публикуйте значения Set-Cookie. Запишите только имена cookie и атрибуты Secure, HttpOnly, SameSite, Path.
 
 2. Выбрать обратимую операцию над синтетическим значением в собственной тестовой сессии. Для этой LAB используется фиксированный marker, который не содержит пользовательских данных:
 
-   \`\`\`bash
+   ```bash
    printf '%s\n' 'LAB-CSRF-CLI-PROOF'
-   \`\`\`
+   ```
 
    Не заменяйте marker реальным пользовательским значением и не используйте операцию с необратимым эффектом.
 
 3. Зафиксировать исходный запрос и ответ, а также проверить, что сессия принадлежит подготовленной тестовой учётной записи. Команда сохраняет ответ baseline для синтетического значения:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab03-csrf-baseline.headers -o lab03-csrf-baseline.json -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-CLI-PROOF' http://127.0.0.1:8001/_lab/csrf/change-state/
    head -n 1 lab03-csrf-baseline.headers
    cat lab03-csrf-baseline.json
-   \`\`\`
+   ```
 
    В текущем уязвимом профиле ожидается HTTP 200 и JSON с changed=true и отправленным marker. Зафиксируйте фактический ответ; не считайте этот шаг доказательством CSRF, пока не выполнен отдельный контроль без токена.
 
 4. Проверить поведение при отсутствии токена в штатном запросе. Удалять только CSRF header/form field; cookie сессии и остальные параметры оставить неизменными. В этой LAB токен намеренно не передаётся:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab03-csrf-no-token.headers -o lab03-csrf-no-token.json -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-NO-TOKEN' http://127.0.0.1:8001/_lab/csrf/change-state/
    head -n 1 lab03-csrf-no-token.headers
    cat lab03-csrf-no-token.json
-   \`\`\`
+   ```
 
    Положительный результат для уязвимого fixture — сервер принял POST и вернул changed=true без CSRF-токена. Запрос без cookie не заменяет этот контроль: он проверяет аутентификацию, а не CSRF.
 
 5. Сравнить HTTP response и фактическое состояние до/после. Один same-origin fetch без токена сам по себе не доказывает межсайтовую эксплуатацию, если браузер/endpoint имеет дополнительные механизмы защиты. Команда фиксирует целостность артефактов и отличия ответов:
 
-   \`\`\`bash
+   ```bash
    diff -u lab03-csrf-baseline.json lab03-csrf-no-token.json || true
    sha256sum lab03-csrf-baseline.headers lab03-csrf-baseline.json lab03-csrf-no-token.headers lab03-csrf-no-token.json
-   \`\`\`
+   ```
 
    Отдельно оцените cross-site достижимость в браузере с учётом SameSite и Origin/Referer. Same-origin POST без токена подтверждает отсутствие токенной проверки на fixture, но не доказывает автоматически, что браузер отправит cookie с чужого сайта.
 
@@ -127,27 +127,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 rg -n показывает места подключения/отключения middleware, декораторы исключения, обработчик и session marker; Django shell печатает только безопасные эффективные настройки.
 2. Проследите URL до insecure_csrf_state_change. Команда показывает маршрут и view без вывода секретов:
 
-   \`\`\`bash
+   ```bash
    rg -n 'insecure_csrf_state_change|_lab/csrf/change-state' config transfer
-   \`\`\`
+   ```
 
 3. Убедитесь, что view действительно меняет сессионное состояние. Найдите операции записи в session и маркерное поле:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'request\.session|lab_csrf_value|changed.*True|insecure_csrf_state_change' transfer
-   \`\`\`
+   ```
 
 4. Проверьте декораторы csrf_exempt, ручную проверку Origin/Referer и CSRF cookie settings:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 3 'csrf_exempt|CsrfViewMiddleware|CSRF_COOKIE|CSRF_TRUSTED_ORIGINS|HTTP_ORIGIN|HTTP_REFERER' config transfer
-   \`\`\`
+   ```
 
 5. Сопоставьте Blackbox-запрос с конкретным view и настройками. Команды выводят цепочку маршрута и middleware из конфигурации:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 3 'insecure_csrf_state_change|urlpatterns|MIDDLEWARE|CsrfViewMiddleware' config/vulnerable_urls.py config/settings_vulnerable.py transfer/vulnerable_views.py
-   \`\`\`
+   ```
 
    Не считайте отсутствие middleware достаточным доказательством для всех маршрутов, если есть отдельные проверки.
 
