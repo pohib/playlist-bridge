@@ -244,8 +244,23 @@ grep -n 'Django==6.1.3' requirements-vulnerable.txt
 - `grep -n 'Django==6.1.3' requirements-vulnerable.txt` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
 
 
-3. Обратите внимание на `mark_safe(value)` в view и `truncatechars_html` в шаблоне: это воспроизводит штатный путь Django template filter. Фильтр помечен `is_safe=True`, поэтому safe-вход сохраняет статус safe при выводе. В реальном приложении нельзя применять `mark_safe` к произвольному пользовательскому вводу; здесь вход ограничен текстом без угловых скобок, чтобы изолировать CVE-предусловие.
-4. Сопоставьте поведение с официальным исправлением: Django изменил финальную ветку `Truncator.chars()`, чтобы экранировать chunk, который точно заполняет оставшуюся длину. Исправление для ветки Django 6.1 вошло в 6.1.4. В данном стенде намеренно закреплена версия 6.1.3 только в vulnerable overlay.
+3. Обратите внимание на mark_safe(value) в view и truncatechars_html в шаблоне: это воспроизводит штатный путь Django template filter. Фильтр помечен is_safe=True, поэтому safe-вход сохраняет статус safe при выводе. Команда показывает точную реализацию view и template filter:
+
+   \`\`\`bash
+   grep -n -A 45 -B 8 'def insecure_django_truncatechars_html' transfer/vulnerable_views.py
+   grep -n -C 3 'mark_safe\\|truncatechars_html\\|data-preview' transfer/vulnerable_views.py transfer/templates/transfer/lab12_django_truncatechars_html.html
+   \`\`\`
+
+   В реальном приложении нельзя применять mark_safe к произвольному пользовательскому вводу; здесь вход ограничен текстом без угловых скобок, чтобы изолировать CVE-предусловие.
+
+4. Сопоставьте поведение с официальным исправлением: Django изменил финальную ветку Truncator.chars(), чтобы экранировать chunk, который точно заполняет оставшуюся длину. Команды сохраняют фактическую версию пакета и исходный метод для сравнения:
+
+   \`\`\`bash
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import inspect; from django.utils.text import Truncator; print(inspect.getsource(Truncator.chars))"
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show Django
+   \`\`\`
+
+   Исправление для ветки Django 6.1 вошло в 6.1.4. В данном стенде намеренно закреплена версия 6.1.3 только в vulnerable overlay; сверяйте именно фактический код установленного пакета и официальный advisory.
 
 ## 7. Влияние и классификация
 
