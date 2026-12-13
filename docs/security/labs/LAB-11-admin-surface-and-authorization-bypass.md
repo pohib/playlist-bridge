@@ -399,7 +399,7 @@ rg -n выводит файл и номер строки для проверки
 1. Проследить config/urls.py → transfer/urls.py → конкретный admin view. Команда показывает цепочку URL include и admin paths:
 
    ```bash
-   rg -n -C 4 'admin|control|console|include\\(' config/urls.py transfer/urls.py
+   rg -n -C 4 'admin|control|console|include\(' config/urls.py transfer/urls.py
    ```
 
 2. Проверить наличие staff_member_required, permission_required, is_superuser и объектных permission checks:
@@ -417,19 +417,19 @@ rg -n выводит файл и номер строки для проверки
 4. Проверить, что POST mutations защищены CSRF и не выполняются через GET:
 
    ```bash
-   rg -n -C 4 'csrf_exempt|CsrfViewMiddleware|require_POST|require_http_methods|request\\.method|def .*delete|def .*update' config transfer
+   rg -n -C 4 'csrf_exempt|CsrfViewMiddleware|require_POST|require_http_methods|request\.method|def .*delete|def .*update' config transfer
    ```
 
 5. Проверить, что доступ к конкретным объектам ограничен queryset/permission, а не только скрытием кнопки:
 
    ```bash
-   rg -n -C 4 'request\\.user|library_profile|filter\\(.*user|has_perm|object_permission|permission' transfer
+   rg -n -C 4 'request\.user|library_profile|filter\(.*user|has_perm|object_permission|permission' transfer
    ```
 
 6. Проверить login throttle: ключи счётчика, срок блокировки, поведение cache backend, атомарность, нормализацию username и IP:
 
    ```bash
-   rg -n -C 4 'PAIR_FAILURE_LIMIT|login_is_throttled|record_login_failure|cache\\.add|cache\\.incr|throttle|lockout' transfer config
+   rg -n -C 4 'PAIR_FAILURE_LIMIT|login_is_throttled|record_login_failure|cache\.add|cache\.incr|throttle|lockout' transfer config
    ```
 
 7. Проверить audit: успешные/неуспешные входы, actor, target, request ID; отсутствие plaintext password, session cookie и токенов:
