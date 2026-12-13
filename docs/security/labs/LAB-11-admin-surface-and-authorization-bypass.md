@@ -422,7 +422,7 @@ unset LAB11_TEMP_PASSWORD
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; user=get_user_model().objects.get(username='lab11-temp-admin'); print('is_staff=', user.is_staff, 'is_superuser=', user.is_superuser)"
 ```
 
-ORM creation обходит password validators, поэтому эта fixture не подтверждает CWE-521. После теста удалить только lab11-temp-admin командой очистки в конце раздела 7.3 либо заменить пароль на случайный длинный.
+ORM creation обходит password validators, поэтому эта fixture не подтверждает CWE-521. После теста удалить только lab11-temp-admin командой очистки в конце раздела 5.7.3 либо заменить пароль на случайный длинный.
 
 В протокол записать только username тестовой учётной записи, её роль и факт создания fixture; сам пароль не сохранять в отчёте. На Kali подготовить отдельный профиль браузера или отдельный cookie jar для этого аккаунта.
 
@@ -574,7 +574,7 @@ curl -sS -i http://127.0.0.1:8001/accounts/login/
 - `curl -sS -i http://127.0.0.1:8001/accounts/login/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/accounts/login/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
 
 
-Lockout проверяйте только на одноразовой учётной записи по сценарию раздела 7.3: ровно пять последовательных неверных попыток и одна корректная попытка после порога. Не запускайте словари, параллельные запросы, смену IP или повторные попытки после блокировки.
+Lockout проверяйте только на одноразовой учётной записи по сценарию раздела 5.7.3: ровно пять последовательных неверных попыток и одна корректная попытка после порога. Не запускайте словари, параллельные запросы, смену IP или повторные попытки после блокировки.
 
 
 ## 6. Whitebox-трассировка
