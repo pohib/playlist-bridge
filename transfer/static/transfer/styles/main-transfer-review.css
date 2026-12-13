@@ -127,3 +127,9 @@
   .transfer-running-spinner { animation: none; }
   .transfer-progress-track > span { transition: none; }
 }
+
+.transfer-review-list-panel .transfer-review-item.is-current {
+  border-color:rgba(242,202,120,.4);
+  background:radial-gradient(ellipse at 8% 0%,rgba(242,202,120,.12),transparent 58%),linear-gradient(112deg,rgba(56,48,37,.82),rgba(22,28,40,.76) 54%,rgba(18,37,43,.74));
+  box-shadow:inset 3px 0 0 rgba(242,202,120,.72),0 12px 30px rgba(0,0,0,.24);
+}
