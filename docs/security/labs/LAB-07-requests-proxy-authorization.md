@@ -24,11 +24,50 @@ CLI-разведка исходящих HTTP-вызовов выполняетс
 
 ### 3.2 Поиск тестового сценария
 
-1. В DevTools Network найдите функции, инициирующие запрос к внешнему ресурсу; не считать наличие любого URL-параметра доказательством управляемого redirect.
-2. Проверить HTML/JS/OpenAPI; при наличии ZAP дополнительно выполнить Spider в пределах `http://127.0.0.1:8001`, иначе продолжить ручной обход.
-3. После пассивного обхода выполнить ограниченный ffuf discovery на loopback; каждый кандидат подтвердить вручную.
-4. Сохранить штатный запрос и response. Отдельно записать, является ли сетевой запрос реальным или лабораторный сценарий моделирует только подготовку redirect request.
-5. Не направлять тесты на внешние адреса, реальные прокси или пользовательские credentials.
+1. В DevTools Network найдите функции, инициирующие запрос к внешнему ресурсу; не считать наличие любого URL-параметра доказательством управляемого redirect. Для фиксации доступной поверхности сохраните только локальную страницу:
+
+   \`\`\`bash
+   curl -sS -D lab07-home.headers -o lab07-home.html http://127.0.0.1:8001/
+   grep -Eo '(href|src|action)="[^"]+"' lab07-home.html | sort -u
+   \`\`\`
+
+   DevTools нужен для подтверждения реального UI action; curl сохраняет HTTP baseline и найденные ссылки.
+
+2. Проверить HTML/JS/OpenAPI; при наличии ZAP дополнительно выполнить Spider в пределах http://127.0.0.1:8001, иначе продолжить ручной обход:
+
+   \`\`\`bash
+   curl -sS -i http://127.0.0.1:8001/api/docs/
+   curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
+   grep -Ein 'search|provider|itunes|deezer|redirect' lab07-home.html
+   \`\`\`
+
+   HTTP 404 на документации фиксируется как недоступность документации, а не как отсутствие API. Проверяйте только ресурсы, обнаруженные на предыдущем шаге.
+
+3. После пассивного обхода выполнить ограниченный ffuf discovery на loopback; каждый кандидат подтвердить вручную:
+
+   \`\`\`bash
+   ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u 'http://127.0.0.1:8001/FUZZ' -mc all -fc 404 -rate 5 -t 5
+   \`\`\`
+
+   Сканирование ограничено loopback, rate=5 и concurrency=5. Не используйте recursive mode и не отправляйте POST на найденные пути без подтверждения назначения.
+
+4. Сохранить штатный запрос и response. Отдельно записать, является ли сетевой запрос реальным или лабораторный сценарий моделирует только подготовку redirect request:
+
+   \`\`\`bash
+   curl -sS -D lab07-search.headers -o lab07-search.json -b reader.cookies -H 'Content-Type: application/json' --data '{"title":"LAB07 test","artist":"Synthetic artist","providers":["itunes"]}' http://127.0.0.1:8001/api/v1/library/tracks/search/
+   head -n 1 lab07-search.headers
+   sha256sum lab07-search.headers lab07-search.json
+   \`\`\`
+
+   Сохраните фактический ответ и отдельно укажите, наблюдался ли исходящий HTTP-запрос. Не трактуйте ответ search endpoint как доказательство redirect.
+
+5. Не направлять тесты на внешние адреса, реальные прокси или пользовательские credentials. Для локального ограничения проверьте, что PoC harness использует только loopback и фиктивные данные:
+
+   \`\`\`bash
+   rg -n -C 3 '127\\.0\\.0\\.1|localhost|\\.invalid|external_network_used|Proxy-Authorization' scripts/security/lab07_proxy_auth_harness.py
+   \`\`\`
+
+   Не заменяйте адреса на внешние hostnames и не подставляйте рабочие proxy credentials.
 
 ### 3.3 Подтверждение реального call path приложения
 
@@ -163,12 +202,48 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 
 
 Команда rg показывает call sites и dependency constraints. Python-команды выводят только версию Requests и булевы признаки наличия proxy-переменных/userinfo; сами URL, логины и пароли не печатаются. Запускайте только в локальном тестовом контейнере.
-2. Проследить `insecure_requests_redirect_probe` и helper `_requests_https_redirect_probe`.
-3. Установить, что helper вызывает `Session.resolve_redirects()` в режиме `yield_requests=True`; внутри redirect pipeline вызывается `Session.rebuild_proxies()`, но `Session.send()` не вызывается.
-4. Проследить реальный путь `POST /api/v1/library/tracks/search/` через `library_search_views`, `library_source_search_service` и `free_music_catalog_search` до iTunes/Deezer `requests.get()`; зафиксировать, что пользователь контролирует query, но не URL назначения.
-5. Проверить фактическую конфигурацию окружения web container на наличие `HTTPS_PROXY`/`ALL_PROXY` с URL userinfo. Не выводить значения credentials в лог или отчёт; достаточно зафиксировать наличие, схему и факт userinfo.
-6. Отдельно установить, возвращает ли реальный upstream redirect на HTTPS origin, которым может управлять нарушитель. Без этого условия не заявлять эксплуатацию.
-7. Сверить affected/fixed versions с официальным Requests GHSA-j8r2-6x86-q33q / CVE-2023-32681.
+2. Проследить insecure_requests_redirect_probe и helper _requests_https_redirect_probe:
+
+   \`\`\`bash
+   rg -n -C 5 'insecure_requests_redirect_probe|_requests_https_redirect_probe' transfer scripts
+   \`\`\`
+
+3. Установить, что helper вызывает Session.resolve_redirects() в режиме yield_requests=True; внутри redirect pipeline вызывается Session.rebuild_proxies(), но Session.send() не вызывается:
+
+   \`\`\`bash
+   rg -n -C 5 'resolve_redirects|yield_requests|rebuild_proxies|Session\\.send|\\.send\\(' transfer scripts
+   \`\`\`
+
+4. Проследить реальный путь POST /api/v1/library/tracks/search/ через library_search_views, library_source_search_service и free_music_catalog_search до iTunes/Deezer requests.get(); зафиксировать, что пользователь контролирует query, но не URL назначения:
+
+   \`\`\`bash
+   rg -n -C 4 'search_library_sources|search_free_music_catalogs|_itunes_search|_deezer_search|requests\\.get' transfer
+   \`\`\`
+
+5. Проверить фактическую конфигурацию окружения web container на наличие HTTPS_PROXY/ALL_PROXY с URL userinfo. Не выводить значения credentials в лог или отчёт:
+
+   \`\`\`bash
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os,urllib.parse; [(lambda v: print(name+'_SET=', bool(v), name+'_SCHEME=', urllib.parse.urlsplit(v).scheme if v else '<unset>', name+'_HAS_USERINFO=', bool(urllib.parse.urlsplit(v).username or urllib.parse.urlsplit(v).password) if v else False))(os.environ.get(name,'')) for name in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy')]"
+   \`\`\`
+
+   Команда не печатает URL, username или password, а только наличие переменной, схему и булев признак userinfo.
+
+6. Отдельно установить, возвращает ли реальный upstream redirect на HTTPS origin, которым может управлять нарушитель. Не отправляйте запросы на внешние адреса; для проверки самой библиотеки используйте только loopback harness:
+
+   \`\`\`bash
+   python scripts/security/lab07_proxy_auth_harness.py --expect leak
+   python scripts/security/lab07_proxy_auth_harness.py --expect blocked
+   \`\`\`
+
+   Первый прогон выполняется в отдельном окружении Requests 2.30.0, второй — в окружении Requests 2.31.0, подготовленных в разделе 3.5. Harness доказывает только поведение библиотеки на loopback, не реальный redirect от внешнего upstream.
+
+7. Сверить affected/fixed versions с официальным Requests GHSA-j8r2-6x86-q33q / CVE-2023-32681. Команда фиксирует фактическую версию пакета:
+
+   \`\`\`bash
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show requests
+   \`\`\`
+
+   Сопоставьте Version из вывода с affected range advisory; не объявляйте уязвимость приложения подтверждённой без всех условий эксплуатации.
 
 ## 5. Оценка риска
 
