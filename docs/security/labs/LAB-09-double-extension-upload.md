@@ -216,3 +216,27 @@ curl -sS -i -b reader.cookies -F "$UPLOAD_FIELD=@proof.bin;filename=proof.exe.mp
 ```
 
 Ожидается, что допустимый MP3 остаётся доступен, а MZ marker с двойным расширением отклоняется и не создаёт storage object. Если исправленная конфигурация намеренно не публикует LAB endpoint, HTTP 404 подтверждает только route isolation; для проверки upload validation используйте реальный upload route, обнаруженный в первом прогоне.
+
+
+## Приложение B. CLI-разведка upload endpoint и проверка MIME/расширения
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS "$LAB_BASE/" -o lab09-index.html
+grep -Ein '<form|type=.file|enctype=.multipart/form-data|audio|upload' lab09-index.html
+printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > lab09-proof.bin
+curl -sS -i -b reader.cookies \
+  -F 'audio_file=@lab09-proof.bin;filename=proof.exe.mp3;type=audio/mpeg' \
+  "$LAB_BASE/_lab/upload/mime/"
+curl -sS -i -b reader.cookies \
+  -F 'audio_file=@lab09-proof.bin;filename=proof.exe;type=application/octet-stream' \
+  "$LAB_BASE/_lab/upload/mime/"
+rm -f lab09-proof.bin
+```
+
+Nmap/WhatWeb определяют сервис; `grep` ищет форму загрузки и multipart field. Фактическое имя поля подтвердите через DevTools; в fixture оно называется `audio_file`. Первый POST заявляет двойное расширение и MIME `audio/mpeg`, хотя содержимое начинается с MZ. Уязвимый fixture ожидает HTTP 200 и `accepted=true`, `content_starts_with_mz=true`, `execution_performed=false`. Второй запрос — negative control с неподдерживаемыми metadata; ожидается HTTP 415. MZ marker — короткий текст, он не является исполняемым PE. Не запускайте настоящий исполняемый файл.
+
+Retest: после проверки сигнатуры/контента маскировка отклоняется, валидный MP3 остаётся доступен. Удалите созданные fixture storage objects штатным cleanup helper из основного руководства.

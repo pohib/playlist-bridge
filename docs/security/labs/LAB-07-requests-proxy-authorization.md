@@ -218,3 +218,26 @@ rm -rf playlist-bridge-lab
 ```
 
 Если команды выполнялись внутри каталога playlist-bridge-lab, сначала перейдите в его родительский каталог; не удаляйте каталог, пока не убедитесь, что в нём нет собственных файлов. Эта проверка подтверждает поведение Requests на loopback, но не доказывает, что пользовательский workflow Playlist Bridge достигает атакуемой redirect-цепочки.
+
+
+## Приложение B. CLI-разведка исходящих HTTP-вызовов и проверка Requests
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS "$LAB_BASE/" -o lab07-index.html
+grep -Ein 'webhook|callback|proxy|http://|https://' lab07-index.html
+python3 - <<'PY'
+import requests
+print("Kali Requests:", requests.__version__)
+PY
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web \
+  python -c 'import requests; print("Container Requests:", requests.__version__)'
+curl -sS -i -b reader.cookies -X POST "$LAB_BASE/_lab/cve/requests-redirect/"
+```
+
+Первые команды собирают HTTP fingerprint и ссылки/формы, связанные с внешними интеграциями. На Whitebox-этапе проследите конкретный исходящий call path: использование Requests в зависимостях само по себе не доказывает достижимость CVE. Сравнивайте версии Kali и контейнера: первая команда Python показывает версию Kali, команда Docker — версию приложения. POST вызывает offline probe. Поле `proxy_authorization_prepared=true` подтверждает только наличие синтетического заголовка в PreparedRequest; сетевой запрос этот endpoint не отправляет.
+
+Для сетевого доказательства используйте отдельный loopback harness из основного руководства: receiver должен слушать только localhost, credentials — фиктивные. В отчёте разделяйте upstream behavior, локальный harness и достижимость из бизнес-workflow. Не утверждайте утечку реальных proxy credentials. Retest — patched Requests и отсутствие заголовка в redirect request при сохранении штатного проксирования.

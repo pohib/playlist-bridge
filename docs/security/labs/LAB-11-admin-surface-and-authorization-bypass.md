@@ -660,3 +660,25 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ```
 
 Тестовый класс подтверждает, что аутентифицированный обычный пользователь получает данные из намеренно уязвимого `/_lab/admin/`, но получает redirect на login при обращении к защищённому `/control/`; также проверяются анонимный доступ и отсутствие LAB route в обычном URLconf. Это не тест password validators, login throttle, audit logging или всех реальных `/control/*` операций. Не трактуйте его как подтверждение CWE-521/CWE-307 или полного обхода административной панели. Ветка `broken` намеренно сохраняет доступ к LAB endpoint; на patched checkout добавьте отдельные regression tests с ожидаемым отказом обычному пользователю.
+
+
+## Приложение B. CLI-разведка административной поверхности без GUI
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS "$LAB_BASE/" -o lab11-index.html
+curl -sS "$LAB_BASE/robots.txt" -o lab11-robots.txt
+curl -sS "$LAB_BASE/sitemap.xml" -o lab11-sitemap.xml
+grep -Ein 'admin|control|staff|manage|dashboard|login' lab11-index.html lab11-robots.txt lab11-sitemap.xml
+ffuf -u "$LAB_BASE/FUZZ" -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 5 -t 5 -noninteractive
+curl -sS -i -b reader.cookies "$LAB_BASE/_lab/admin/"
+curl -sS -i -b reader.cookies "$LAB_BASE/control/"
+curl -sS -i -b staff.cookies "$LAB_BASE/_lab/admin/"
+```
+
+Nmap/WhatWeb выполняют ограниченный fingerprint; `curl` получает HTML, robots и sitemap; `grep` помогает выделить административные ссылки. `ffuf` использует SecLists common.txt, ограничен одним origin, пятью запросами/с и пятью потоками; `-fc 404` скрывает стандартные Not Found ответы. Проверяйте совпадения вручную: статус 200/302 сам по себе не подтверждает административный доступ.
+
+Сравните reader и staff на намеренно уязвимом `/_lab/admin/`, затем reader на защищённом `/control/`. В fixture reader ошибочно получает данные на первом endpoint, но получает redirect/denial на защищённой панели. Это разные маршруты и разные выводы. Если маршрут не обнаружен внешней разведкой, укажите «не обнаружен», не объявляйте его найденным только потому, что он перечислен в документе. Не выполняйте password spraying; login/throttling проверяйте только на одноразовой учётной записи по разделу 7. Retest: обычный пользователь не получает административные данные, staff/superuser сохраняют положенные права.

@@ -176,3 +176,22 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 ```
 
 rg -n выводит файл и номер строки для проверки view, queryset и связи с профилем. Django test class проверяет, что owner читает объект и что уязвимый обработчик ошибочно отдаёт его другому пользователю. Этот тест — regression proof уязвимого сценария, а не тест исправленного кода. После исправления добавьте/запустите отдельный regression test, где owner получает 200, reader получает 403/404 и тело ответа не содержит чужих полей. Проверяйте отдельно соседние update/delete/export операции: этот LAB подтверждает только чтение.
+
+
+## Приложение B. CLI-разведка объектного API и сравнение субъектов
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS "$LAB_BASE/" -o lab04-index.html
+grep -Eo 'href="[^"]+"|action="[^"]+"' lab04-index.html | sort -u
+curl -sS -i -b owner.cookies "$LAB_BASE/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/"
+curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/"
+curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/"
+```
+
+Nmap/WhatWeb выполняют fingerprint; `grep -Eo` извлекает ссылки и form actions из HTML. Фактические API-вызовы дополнительно найдите через DevTools → Network при открытии плейлиста. Первый GET — контроль владельца; второй — тот же UUID от reader; третий — контроль доступа reader к собственному UUID. Cookie jars должны быть независимыми и созданы по KALI-QUICKSTART.
+
+IDOR подтверждён только если второй ответ раскрывает приватный title/track marker объекта owner. HTTP 200 без сравнения содержимого недостаточен. Ожидаемые ответы fixture: owner 200, reader на чужой объект ошибочно 200, reader на свой объект 200. Сохраните обезличенные JSON-ответы. Retest: reader получает 403/404 на чужой UUID, но сохраняет доступ к своему объекту; owner продолжает читать свой объект.

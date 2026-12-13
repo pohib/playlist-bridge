@@ -231,3 +231,22 @@ docker compose exec web python manage.py check
 ```
 
 Затем повторите HTTP-серию A.2/A.4 на исправленном deployment. Исправленный endpoint должен оставить только reader baseline и не возвращать owner playlist при injection payload; ORM reference должен вернуть ноль совпадений. Добавьте отдельный patched regression test с этими assertions. Не запускайте BrokenLabSqlInjectionTests как pass-критерий исправления.
+
+
+## Приложение B. CLI-разведка поискового параметра и ограниченная SQLi-проверка
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS "$LAB_BASE/" -o lab08-index.html
+grep -Ein '<form|method=.get|search|query|title' lab08-index.html
+curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' "$LAB_BASE/_lab/sqli/playlists/"
+curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " "$LAB_BASE/_lab/sqli/playlists/"
+curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " "$LAB_BASE/_lab/reference/sqli/playlists/"
+```
+
+Nmap/WhatWeb выполняют fingerprint; `grep` помогает найти поисковую форму. Подтвердите фактический параметр через DevTools → Network. В этом fixture параметр называется `title`. Первый GET — baseline reader; второй отправляет безопасный boolean payload на уязвимый маршрут; третий отправляет тот же payload на ORM reference. Не используйте stacked queries, destructive SQL, системные таблицы или dump.
+
+Подтверждение: уязвимый JSON содержит synthetic playlist owner и reader, тогда как ORM reference трактует payload как обычную строку и возвращает ноль результатов. Сравните JSON fields, а не только HTTP status. Для sqlmap используйте ограниченную команду из приложения A: один параметр, `--risk=1 --level=1 --threads=1 --technique=BE`, без `--dump`. Retest: параметризованный запрос не раскрывает чужую запись, baseline reader по-прежнему работает.

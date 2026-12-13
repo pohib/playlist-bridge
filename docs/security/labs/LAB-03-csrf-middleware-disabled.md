@@ -184,3 +184,22 @@ curl -sS -i -b reader.cookies -H "X-CSRFToken: $CSRF_TOKEN" -X POST --data-urlen
 На исправленном обработчике запрос без токена должен получить отказ (обычно HTTP 403), а запрос с корректным токеном — штатный успешный ответ. Если endpoint требует JSON или другие поля, используйте точное тело/Content-Type из исходного запроса DevTools, меняя только CSRF token.
 
 Она показывает места подключения/отключения middleware, декораторы исключения, уязвимый обработчик и session marker. Сопоставьте код с эффективным settings.MIDDLEWARE, не публикуя значения cookies или CSRF tokens. Уязвимый маршрут зарегистрирован только в config/vulnerable_urls.py; в обычном URLconf его отсутствие ожидаемо, поэтому не используйте 404 на штатном deployment как единственное доказательство исправления.
+
+
+## Приложение B. Полная CLI-последовательность обнаружения и проверки CSRF
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS "$LAB_BASE/" -o lab03-index.html
+grep -Ein '<form|method=.post|csrfmiddlewaretoken|action=' lab03-index.html
+curl -sS -i -b reader.cookies -c reader.cookies -X POST \
+  --data-urlencode 'value=LAB-CSRF-CLI-MARKER' \
+  "$LAB_BASE/_lab/csrf/change-state/"
+```
+
+Nmap/WhatWeb определяют доступность и технологии сервиса. `curl` сохраняет HTML; `grep` показывает найденные формы, методы, action и возможное CSRF-поле. Динамические формы дополнительно проверьте в DevTools → Network после штатного действия. Последний запрос повторяет изменяющий POST с cookie jar reader без CSRF-токена: `-b` отправляет сессию, `-c` сохраняет обновлённые cookies, `-X POST` задаёт метод, `--data-urlencode` кодирует значение.
+
+Для уязвимого fixture ожидаются HTTP 200 и JSON с `"changed": true` и тем же marker. Это доказывает отсутствие серверной проверки токена на данном endpoint, но не автоматически доказывает межсайтовую отправку cookie браузером. Для вывода о CSRF отдельно оцените SameSite/Secure и воспроизведите cross-origin сценарий в двух локальных origin. Контроль: запрос без cookie должен перенаправляться на login; после исправления POST без токена должен отклоняться, штатная форма с токеном — работать.

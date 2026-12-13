@@ -213,3 +213,31 @@ foreach ($commit in $commits) {
 ```
 
 git rev-list --all перечисляет commits, достижимые из локальных refs; цикл запускает git grep для каждого commit tree; -n добавляет номер строки, -I пропускает бинарные файлы, -E включает расширенные регулярные выражения. PowerShell -replace оставляет commit/path/номер строки и скрывает содержимое совпадения. Команда может вывести много повторов, но не должна выводить сами значения. Если репозиторий shallow clone, сначала получите полную историю командой git fetch --unshallow; если команда сообщает, что репозиторий не shallow, продолжайте без неё. Учтите, что эта проверка охватывает только refs и commits, имеющиеся в локальном clone, и не анализирует ignored/untracked файлы, container layers, GitHub Actions secrets или внешние secret stores. Любой подтверждённый секрет из истории нужно отозвать/ротировать; переписывание истории не заменяет ротацию.
+
+
+## Приложение B. CLI-разведка публичных ресурсов и поиск секретов
+
+Сначала исследуйте публичную поверхность из Kali, затем выполняйте Whitebox-поиск на checkout ветки `broken`. Не используйте найденные значения для входа во внешние сервисы и не печатайте секреты.
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS "$LAB_BASE/" -o lab02-index.html
+grep -Eo '(src|href)="[^"]+\.(js|json)(\?[^"]*)?"' lab02-index.html | sort -u
+curl -sS "$LAB_BASE/robots.txt" -o lab02-robots.txt
+curl -sS "$LAB_BASE/sitemap.xml" -o lab02-sitemap.xml
+grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|token|password' lab02-index.html lab02-robots.txt lab02-sitemap.xml
+```
+
+Nmap/WhatWeb выполняют ограниченный fingerprint; `curl -o` сохраняет ответы. Первый `grep` извлекает ссылки на JS/JSON из HTML. Для каждого реально найденного URL запросите ресурс отдельно: `curl -sS "$LAB_BASE/ОБНАРУЖЕННЫЙ_ПУТЬ" -o asset.js`; не угадывайте имя bundle. Совпадение имени поля — только triage, не доказательство утечки.
+
+На checkout выполните:
+
+```bash
+git branch --show-current
+git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|ACCESS_TOKEN' -- ':!*.lock' | sed -E 's/(:[0-9]+):.*/\1:<REDACTED>/'
+```
+
+Первая команда должна вывести `broken`. `git grep -n -I -E` ищет regex по tracked-файлам и показывает номера строк; `sed` маскирует содержимое совпадений. Для каждого результата отдельно установите назначение, место использования и доступность клиенту. Наличие константы в коде и раскрытие её через HTTP — разные выводы. Retest: публичные ресурсы не содержат секрет, приложение получает новый секрет из окружения, старое значение отозвано.

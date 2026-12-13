@@ -201,3 +201,24 @@ curl.exe -sS -i "http://127.0.0.1:8000$path"
 Если требуется выполнить retest именно из Kali VM, сначала создайте SSH local port forward на Windows-хост и используйте локальный forwarded port. Не обращайтесь к host-only IP на порту 8000: штатный Compose не публикует его на этом интерфейсе.
 
 Ожидается стандартная ошибка без traceback, URL inventory и внутренних настроек. Это проверка безопасного базового deployment profile; она не заменяет проверку исправленного production deployment с его фактическими ingress/proxy настройками. Чтобы вернуться к vulnerable LAB, остановите базовый стек и повторите Quickstart с обоими Compose-файлами. Не запускайте два профиля одновременно в одном Compose project.
+
+
+## Приложение B. Самостоятельная CLI-разведка и подтверждение из Kali
+
+Выполните после KALI-QUICKSTART. Команды не требуют Burp/ZAP и не считают любой HTTP 404 доказательством DEBUG.
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS -D lab01-root.headers -o lab01-root.body "$LAB_BASE/"
+MISSING="/__lab01_missing_$(date +%s)__"
+curl -sS -D lab01-error.headers -o lab01-error.body "$LAB_BASE$MISSING"
+cat lab01-root.headers
+grep -Ein 'django|traceback|settings|urlpatterns|exception' lab01-root.body
+cat lab01-error.headers
+grep -Ein 'traceback|settings|urlpatterns|exception|Request Method|Request URL' lab01-error.body
+```
+
+Nmap проверяет только TCP/8001 без DNS и host discovery; WhatWeb выполняет низкоинтенсивный fingerprint. `curl -D FILE -o FILE` раздельно сохраняет заголовки и тело. Уникальный путь нужен для получения error response, а не для перебора URL. `grep -Ein` ищет диагностические признаки с номерами строк. Совпадение слова Django не подтверждает утечку: проверьте, раскрывает ли ответ traceback, settings или URL patterns. Сохраните обезличенные ответы. Whitebox-проверка эффективного DEBUG/ROOT_URLCONF приведена в разделе 4; не выводите SECRET_KEY. Retest: повторите те же запросы после DEBUG=False; ожидается стандартная error page без traceback и внутренних настроек.

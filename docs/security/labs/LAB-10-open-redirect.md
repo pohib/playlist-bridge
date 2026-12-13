@@ -200,3 +200,25 @@ curl.exe -sS -D - -o NUL --get --data-urlencode 'next=/accounts/login/' "$Retest
 ```
 
 Внешний host должен быть отклонён или заменён безопасным локальным адресом; внутренний относительный переход должен сохраниться. Не используйте `-L` и не открывайте внешний адрес.
+
+
+## Приложение B. CLI-разведка redirect-параметров и проверка Location
+
+```bash
+export LAB_HOST='127.0.0.1'
+export LAB_BASE="http://$LAB_HOST:8001"
+nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
+whatweb -a 1 "$LAB_BASE/"
+curl -sS "$LAB_BASE/" -o lab10-index.html
+grep -Ein 'href=|action=|next=|return=|redirect=|continue=' lab10-index.html
+curl -sS -D - -o /dev/null --get \
+  --data-urlencode 'next=https://redirect-target.invalid/lab-proof' \
+  "$LAB_BASE/_lab/redirect/"
+curl -sS -D - -o /dev/null --get \
+  --data-urlencode 'next=/accounts/login/' \
+  "$LAB_BASE/_lab/redirect/"
+```
+
+Nmap/WhatWeb выполняют fingerprint; `grep` ищет навигационные ссылки и распространённые redirect-параметры. Для реального приложения подтвердите маршрут/параметр по HTTP-трафику после штатного перехода. `-D -` выводит заголовки, `-o /dev/null` отбрасывает тело, `--get` помещает параметр в query string, `--data-urlencode` кодирует значение. Не используйте `-L`: клиент не должен переходить на внешний адрес.
+
+Для внешнего URL на уязвимом fixture ожидаются HTTP 302 и `Location: https://redirect-target.invalid/lab-proof`; внутренний путь служит контрольным случаем. Домен `.invalid` зарезервирован и не разрешается в публичную цель. Retest: внешний host отклоняется или заменяется безопасным внутренним redirect, штатный внутренний переход сохраняется.
