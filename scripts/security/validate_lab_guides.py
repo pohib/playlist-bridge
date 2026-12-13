@@ -112,12 +112,12 @@ def validate_guides(errors: list[str]) -> None:
 
         # Every LAB must contain a distinct vulnerability-specific exploitation
         # step inside its Blackbox flow, with runnable commands beside the prose.
-        blackbox_start = re.search(r"^## \\d+\\. Blackbox", text, re.IGNORECASE | re.MULTILINE)
+        blackbox_start = re.search(r"^## \d+\. Blackbox", text, re.IGNORECASE | re.MULTILINE)
         if not blackbox_start:
             errors.append(f"{path.name}: missing top-level Blackbox section")
         else:
             next_top_level = re.search(
-                r"^## \\d+\\. ",
+                r"^## \d+\. ",
                 text[blackbox_start.end():],
                 re.MULTILINE,
             )
@@ -128,19 +128,19 @@ def validate_guides(errors: list[str]) -> None:
             )
             blackbox_text = text[blackbox_start.start():blackbox_end]
             if not re.search(
-                r"^## \\d+\\. Whitebox",
+                r"^## \d+\. Whitebox",
                 text[blackbox_end:],
                 re.IGNORECASE | re.MULTILINE,
             ):
                 errors.append(f"{path.name}: Blackbox must be followed by a top-level Whitebox section")
             exploit_section = re.search(
-                r"^#{3,4} .*?(?:эксплуатац|exploit)[^\\n]*\\n([\\s\\S]*?)(?=^#{1,4} |\\Z)",
+                r"^#{3,4} .*?(?:эксплуатац|exploit)[^\n]*\n([\s\S]*?)(?=^#{1,4} |\Z)",
                 blackbox_text,
                 re.IGNORECASE | re.MULTILINE,
             )
             if not exploit_section:
                 errors.append(f"{path.name}: missing a dedicated exploitation subsection inside Blackbox")
-            elif not re.search(r"```bash[\\s\\S]*?```", exploit_section.group(1), re.IGNORECASE):
+            elif not re.search(r"```bash[\s\S]*?```", exploit_section.group(1), re.IGNORECASE):
                 errors.append(f"{path.name}: exploitation subsection has no directly runnable Bash commands")
 
         # Guides keep executable commands beside the corresponding methodology
@@ -389,14 +389,14 @@ def validate_vulnerable_route_isolation(errors: list[str]) -> None:
 
         first_route = guide_text.find(route)
         if first_route >= 0:
-            route_line = guide_text.count("\\n", 0, first_route) + 1
+            route_line = guide_text.count("\n", 0, first_route) + 1
             if route_line <= 30:
                 errors.append(
                     f"{filename}: hidden LAB route is disclosed in the opening section "
                     "instead of after Blackbox discovery"
                 )
             blackbox_start = re.search(
-                r"^## \\d+\\. Blackbox",
+                r"^## \d+\. Blackbox",
                 guide_text,
                 re.IGNORECASE | re.MULTILINE,
             )
