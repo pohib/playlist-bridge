@@ -99,7 +99,14 @@ ffuf выдаёт только кандидатов. Подтвердите ка
 
 2. Положительное доказательство — ответ содержит deserialization_path=TransitionParser.parse и proof=NLTK-CVE-78683-OK; это подтверждает достижение upstream vulnerable method на изолированном endpoint. Само по себе оно не доказывает уязвимость штатного бизнес-workflow. Если marker отсутствует или получен HTTP 400, зафиксируйте фактический результат как неподтверждённый.
 
-3. Сохранить обезличенные request/response, точную версию NLTK и SHA-256 payload. Не используйте сторонние pickle и не расширяйте PoC.
+3. Сохранить обезличенные request/response, точную версию NLTK и SHA-256 payload. Команды читают только версию пакета и вычисляют хеш созданного benign payload/ответа:
+
+   ```bash
+   python3 -c 'import nltk; print("NLTK_VERSION=", nltk.__version__)'
+   sha256sum lab-model.pkl lab06-nltk.headers lab06-nltk.json
+   ```
+
+   Не используйте сторонние pickle и не расширяйте PoC.
 
 ### Командный сценарий: разведка загрузочного workflow
 
