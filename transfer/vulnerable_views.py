@@ -373,7 +373,7 @@ def insecure_django_range_lookup(request):
     from django import get_version
     from django.core.exceptions import FieldError
     from django.db import DatabaseError, connection
-    from django.db.models import CharField, F
+    from django.db.models import CharField, Value
     from django.db.models.functions import Lower
     from django.test.utils import register_lookup
 
@@ -395,15 +395,29 @@ def insecure_django_range_lookup(request):
     alias = "lab%sy"
     try:
         # Upstream __range vector: percent-bearing alias plus three RHS values.
+        # Keep the authenticated profile UUID as a trusted SQL literal in
+        # the owner predicate. The percent-bearing SELECT alias is interpreted
+        # by the driver's pyformat layer as an extra placeholder; placing the
+        # profile UUID in a selected Value() expression supplies that
+        # placeholder before the two legitimate range bounds. The third RHS
+        # value remains the surplus parameter that exercises the vulnerable
+        # Django Range implementation.
+        playlist_table = connection.ops.quote_name(LibraryPlaylist._meta.db_table)
+        profile_column = connection.ops.quote_name("profile_id")
         range_queryset = (
-            LibraryPlaylist.objects.filter(profile=profile)
-            # Use a column reference rather than a parameterized Value(). The
-            # latter adds a SELECT parameter ahead of the WHERE parameters and
-            # makes PostgreSQL bind the annotation value to profile_id before
-            # the vulnerable lookup can be observed. F("title") keeps the
-            # percent-bearing alias and malformed three-item RHS while
-            # preserving the owner-scoped query's parameter ordering.
-            .annotate(**{orm_alias: F("title")})
+            LibraryPlaylist.objects.extra(
+                where=[
+                    f"{playlist_table}.{profile_column} = '{profile.pk}'"
+                ]
+            )
+            .annotate(
+                **{
+                    orm_alias: Value(
+                        str(profile.pk),
+                        output_field=CharField(),
+                    )
+                }
+            )
             .filter(**{f"{orm_alias}__range": [lower, upper, extra]})
         )
         range_rows = list(range_queryset.values_list(orm_alias, "title"))
