@@ -95,6 +95,18 @@ curl -sS -i http://127.0.0.1:8001/__lab01_missing_not_found__/
 Третий запрос создаёт безопасный 404. Подтверждение — Django technical 404 с URL patterns, Request Method/URL или traceback; обычный 404 не подтверждает DEBUG disclosure.
 
 
+### 3.3 Эксплуатация уязвимости в Blackbox
+
+Эксплуатация ограничена получением диагностической страницы на локальном стенде. Не вызывайте искусственные ошибки через POST, повреждение данных или изменение конфигурации.
+
+```bash
+curl -sS -D lab01-exploit.headers -o lab01-exploit.html http://127.0.0.1:8001/__blackbox_lab01_missing__/
+head -n 1 lab01-exploit.headers
+grep -Ein 'Django tried these URL patterns|Request Method|Request URL|Exception Type|settings\.py|urlpatterns' lab01-exploit.html
+```
+
+Команда создаёт только GET-запрос к отсутствующему пути. Эксплуатация подтверждена только если тело действительно раскрывает внутреннюю структуру Django; стандартный 404 означает, что удалённое использование DEBUG через этот вектор не доказано. Сохраните обезличенный ответ и не копируйте SECRET_KEY или cookies в отчёт.
+
 ## 4. Whitebox — установление первопричины
 
 1. Изучите config/settings_vulnerable.py и фактический DJANGO_SETTINGS_MODULE процесса web. Поиск показывает только имена параметров, не значения секретов:
