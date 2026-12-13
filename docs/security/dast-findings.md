@@ -38,13 +38,15 @@ SARIF locations are navigation anchors, not a substitute for the full evidence
 artifact. Review the matching workflow artifact for the complete ZAP or LAB
 transcript before triaging or closing an alert.
 
-GitHub's SARIF `security-severity` field uses normalized priority bands
-(critical 9.5, high 8.0, medium 5.5, low 2.5) so the findings are treated as
-security alerts and can be filtered by severity. These are prioritization values,
-not CVSS scores; CVSS remains documented separately in each LAB passport. The ZAP
-SARIF converter does not turn every scanner observation into an open vulnerability:
-only Low/Medium/High findings are uploaded, while informational results remain in
-the downloadable scan artifacts.
+For findings with an assessed CVSS vector, SARIF `security-severity`
+carries that finding-specific numeric score (for example, the LAB-13/14
+authenticated routes use CVSS 3.1 8.8). Findings without a CVSS assessment use
+normalized fallback bands (critical 9.5, high 8.0, medium 5.5, low 2.5); those
+fallbacks must not be presented as CVSS scores. Upstream CVE scores and
+scenario-specific scores are retained separately when their attack prerequisites
+differ. The ZAP SARIF converter does not turn every scanner observation into an
+open vulnerability: only Low/Medium/High findings are uploaded, while
+informational results remain in the downloadable scan artifacts.
 
 The ZAP API scanner's script alert `100001` ("Unexpected Content-Type") is
 kept in downloadable raw reports but excluded from Code Scanning: in this
