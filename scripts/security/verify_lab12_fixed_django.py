@@ -2,13 +2,13 @@
 """Verify the fixed Django truncatechars_html behavior in an isolated runtime."""
 
 import django
-from django.conf import settings
-from django.template import Context, Engine
-from django.utils.safestring import mark_safe
+import django.conf
+import django.template
+import django.utils.safestring
 
 
-if not settings.configured:
-    settings.configure(USE_I18N=False, DEFAULT_CHARSET="utf-8")
+if not django.conf.settings.configured:
+    django.conf.settings.configure(USE_I18N=False, DEFAULT_CHARSET="utf-8")
 
 
 EXPECTED_VERSION = "6.1.4"
@@ -17,11 +17,11 @@ LIMIT = len(PAYLOAD)
 
 
 def render(value: str) -> str:
-    template = Engine().from_string(
+    template = django.template.Engine().from_string(
         '<div id="lab-preview" data-preview="{{ preview|truncatechars_html:limit }}">Preview</div>'
     )
     return template.render(
-        Context({"preview": mark_safe(value), "limit": LIMIT})
+        django.template.Context({"preview": django.utils.safestring.mark_safe(value), "limit": LIMIT})
     )
 
 
