@@ -25,12 +25,11 @@ Open Redirect не является SSRF: сервер не запрашивае
 Откройте сайт в браузере Kali с DevTools → Network; Burp Proxy — необязательная альтернатива. Пройдите вход/выход, переходы назад, callback, внешние интеграции и действия, возвращающие пользователя в приложение. В HTTP history ищите фактические query/body parameters с названиями next, return, redirect, continue, callback или аналогичными. Не считайте само имя параметра уязвимостью. CLI-команды для поиска опубликованных навигационных точек:
 
 ```bash
-export LAB_BASE='http://127.0.0.1:8001'
-curl -sS -i "$LAB_BASE/"
-curl -sS "$LAB_BASE/" | grep -Eo '(href|action)="[^"]+"' | sort -u
-curl -sS "$LAB_BASE/api/v1/openapi.json" | jq -r '.paths | keys[] | select(test("redirect|callback|return|next"; "i"))'
+curl -sS -i "http://127.0.0.1:8001/"
+curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|action)="[^"]+"' | sort -u
+curl -sS "http://127.0.0.1:8001/api/v1/openapi.json" | jq -r '.paths | keys[] | select(test("redirect|callback|return|next"; "i"))'
 test -r /usr/share/seclists/Discovery/Web-Content/common.txt
-ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "http://127.0.0.1:8001/FUZZ" -mc all -fc 404 -rate 5 -t 5
 ```
 
 OpenAPI/HTML/ffuf формируют только кандидатов. Каждый путь подтвердите фактическим запросом браузера и curl -i; проверяйте redirect только после того, как установлены реальный method и параметр.
@@ -136,89 +135,32 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 **Реестр доказательств:** E-01 baseline; E-02 redirect request/response; E-03 Whitebox call chain; E-04 diff/commit; E-05 retest. Для каждого указать дату, SHA-256 и назначение.
 
-## Приложение A. Разбор redirect-команд
+## Приложение A. Полное CLI-воспроизведение без shell-переменных
 
-curl -sS -i показывает status и Location. Сначала найдите реальный redirect workflow через браузер и DevTools Network; Burp не обязателен. Для проверки curl -D - печатает заголовки, -o /dev/null отбрасывает тело, --get формирует query, --data-urlencode кодирует адрес назначения. Не добавляйте -L: он заставит клиента следовать redirect. Используйте только зарезервированный домен .invalid и анализируйте Location, не переходя по нему. Ретест должен сохранить локальные относительные переходы и отклонять внешний host.
-
-
-### A.1 Положительная проверка внешнего перенаправления
-
-Выполните запрос из Kali. Он отправляет только один HTTP GET локальному стенду и не открывает адрес назначения:
+### A.1 Разведка redirect-параметров (Kali)
 
 ```bash
-curl -sS -D - -o /dev/null --get \
-  --data-urlencode 'next=https://redirect-target.invalid/lab-proof' \
-  http://127.0.0.1:8001/_lab/redirect/
+curl -sS -i http://127.0.0.1:8001/
+curl -sS http://127.0.0.1:8001/ | grep -Ein 'href=|action=|next=|return=|redirect=|continue='
+curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
 ```
 
-Разбор параметров:
+Fixture принимает GET-параметр `next` на `/_lab/redirect/`. Это изолированный учебный обработчик; не утверждайте, что он является реальным пользовательским workflow приложения.
 
-- `-sS` скрывает progress meter, но оставляет сообщения об ошибках.
-- `-D -` выводит заголовки HTTP-ответа в терминал.
-- `-o /dev/null` отбрасывает тело ответа, оставляя заголовки.
-- `--get` помещает данные в query string GET-запроса.
-- `--data-urlencode` кодирует значение параметра `next`.
-- `https://redirect-target.invalid/lab-proof` — безопасный маркер на зарезервированном домене `.invalid`.
-
-Для уязвимого стенда ожидаются статус `302` и заголовок `Location: https://redirect-target.invalid/lab-proof`. Это подтверждает, что сервер передал внешний адрес в redirect response. Не добавляйте `-L`: этот флаг заставил бы curl перейти по адресу назначения. Не открывайте его вручную.
-
-### A.2 Контроль штатного внутреннего перенаправления
-
-Отправьте такой же запрос, изменив только значение `next` на существующий внутренний маршрут:
+### A.2 Внешний redirect PoC и внутренний контроль
 
 ```bash
-curl -sS -D - -o /dev/null --get \
-  --data-urlencode 'next=/accounts/login/' \
-  http://127.0.0.1:8001/_lab/redirect/
+curl -sS -D - -o /dev/null --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/
+curl -sS -D - -o /dev/null --get --data-urlencode 'next=/accounts/login/' http://127.0.0.1:8001/_lab/redirect/
 ```
 
-На уязвимом стенде ожидаются статус `302` и `Location: /accounts/login/`. Этот контроль показывает, что обработчик также сохраняет внутренний относительный путь. Он не отменяет положительный результат внешней проверки: уязвимость подтверждается именно тем, что внешний host тоже попадает в `Location`.
+Для внешнего значения ожидается HTTP 302 и `Location: https://redirect-target.invalid/lab-proof`; внутренний контроль должен вернуть `Location: /accounts/login/`. Не добавляйте `-L`: curl не должен переходить по внешнему адресу. Домен `.invalid` зарезервирован.
 
-### A.3 Retest после устранения
-
-Ветка `broken` намеренно сохраняет уязвимый обработчик, поэтому тест `BrokenLabOpenRedirectTests` должен продолжать подтверждать его поведение. Для проверки устранения используйте защищённую конфигурацию проекта, в которой маршрут `/_lab/redirect/` не подключается:
-
-1. Остановите только vulnerable Compose project без удаления volumes.
-2. Запустите защищённый Compose из корня checkout исправленного состояния.
-3. Повторите внешний запрос к порту `8000`; ожидается `404`, поскольку изолированный лабораторный обработчик отсутствует в production URLconf.
-4. Если в исправленном приложении существует реальный redirect workflow, отдельно повторите на нём внешний и внутренний контроль: внешний адрес должен быть отклонён или заменён безопасным адресом, а штатный внутренний переход — сохраниться.
-
-Базовый Compose публикует порт 8000 только на loopback Windows-хоста. Поэтому эту проверку выполняйте в **PowerShell на Windows-хосте**, а не из отдельной Kali VM:
+### A.3 Retest защищённого профиля
 
 ```powershell
-curl.exe -sS -i --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/
+curl.exe -sS -D - -o NUL --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/
 ```
 
-Ожидаемый `404` подтверждает, что тестовый маршрут не опубликован. Если требуется выполнить проверку из Kali VM, используйте SSH local port forward на Windows-хост и forwarded loopback-порт; host-only IP на порту 8000 штатный Compose не публикует. Сам по себе `404` не доказывает безопасность других redirect-механизмов: их необходимо тестировать по фактически обнаруженным URL и параметрам. Для реального redirect workflow в исправленном приложении повторите внешний и внутренний контроль на фактически обнаруженном пути (PowerShell, Windows-хост):
+HTTP 404 означает, что учебный handler не опубликован в защищённом URLconf. Это не доказывает отсутствие open redirect в других бизнес-маршрутах; каждый такой маршрут должен проверяться отдельным тестом. Не вводите путь вручную и не подставляйте неизвестный endpoint.
 
-```powershell
-$RedirectPath = Read-Host 'Введите относительный путь redirect endpoint, обнаруженный в первом прогоне'
-if (-not $RedirectPath.StartsWith('/') -or $RedirectPath.StartsWith('//') -or $RedirectPath.Contains('://')) { throw 'Укажите только относительный путь локального приложения' }
-$RetestBase = 'http://127.0.0.1:8000'
-curl.exe -sS -D - -o NUL --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' "$RetestBase$RedirectPath"
-curl.exe -sS -D - -o NUL --get --data-urlencode 'next=/accounts/login/' "$RetestBase$RedirectPath"
-```
-
-Внешний host должен быть отклонён или заменён безопасным локальным адресом; внутренний относительный переход должен сохраниться. Не используйте `-L` и не открывайте внешний адрес.
-
-
-## Приложение B. CLI-разведка redirect-параметров и проверка Location
-
-```bash
-export LAB_HOST='127.0.0.1'
-export LAB_BASE="http://$LAB_HOST:8001"
-nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
-whatweb -a 1 "$LAB_BASE/"
-curl -sS "$LAB_BASE/" -o lab10-index.html
-grep -Ein 'href=|action=|next=|return=|redirect=|continue=' lab10-index.html
-curl -sS -D - -o /dev/null --get \
-  --data-urlencode 'next=https://redirect-target.invalid/lab-proof' \
-  "$LAB_BASE/_lab/redirect/"
-curl -sS -D - -o /dev/null --get \
-  --data-urlencode 'next=/accounts/login/' \
-  "$LAB_BASE/_lab/redirect/"
-```
-
-Nmap/WhatWeb выполняют fingerprint; `grep` ищет навигационные ссылки и распространённые redirect-параметры. Для реального приложения подтвердите маршрут/параметр по HTTP-трафику после штатного перехода. `-D -` выводит заголовки, `-o /dev/null` отбрасывает тело, `--get` помещает параметр в query string, `--data-urlencode` кодирует значение. Не используйте `-L`: клиент не должен переходить на внешний адрес.
-
-Для внешнего URL на уязвимом fixture ожидаются HTTP 302 и `Location: https://redirect-target.invalid/lab-proof`; внутренний путь служит контрольным случаем. Домен `.invalid` зарезервирован и не разрешается в публичную цель. Retest: внешний host отклоняется или заменяется безопасным внутренним redirect, штатный внутренний переход сохраняется.

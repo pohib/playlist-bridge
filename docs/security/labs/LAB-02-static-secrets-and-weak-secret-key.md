@@ -122,122 +122,46 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 **Приложения:** E-01 карта источников; E-02 безопасный fingerprint; E-03 effective-settings без значения секрета; E-04 diff/commit; E-05 подтверждение ротации и retest. Указать дату, SHA-256 каждого артефакта и что он доказывает.
 
-## Приложение A. Разбор команд и проверка секретов
+## Приложение A. Полное CLI-воспроизведение без shell-переменных
 
-curl -sS -i скрывает progress meter, оставляет сообщения об ошибках и выводит HTTP-заголовки вместе с телом. После просмотра DevTools → Network (Burp HTTP history — необязательная альтернатива) запрашивайте только фактически обнаруженные JS/JSON ресурсы. Whitebox-поиск по Git выполняйте только на копии без реальных секретов: git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET' — -n показывает строку, -I исключает бинарные файлы, -E включает regex. Не используйте необработанный вывод совпавших строк: он может содержать значения секретов. В пошаговой команде ниже содержимое маскируется sed до отображения. Разделяйте факт наличия секрета, его доступность клиенту и доказанную действительность; совпадение имени переменной не является утечкой.
-
-
-### A.1 Команды по шагам
-
-    curl -sS -i http://127.0.0.1:8001/
-    git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET' -- ':!*.lock' | sed -E 's/(:[0-9]+):.*/\1:<REDACTED>/'
-
-У первых двух команд -s скрывает progress, -S показывает ошибки, -i включает HTTP headers. Третья команда выполняется на хосте в корне checkout: git grep ищет по tracked-файлам, -n выводит номер строки, -I исключает бинарные файлы, -E включает расширенный regex. sed оставляет путь и номер строки, заменяя содержимое совпавшей строки на `<REDACTED>`; `\1` возвращает первую группу регулярного выражения. Всё равно проверяйте diff перед публикацией и не запускайте поиск на checkout с реальными секретами. После обнаружения проверяйте доступность только конкретного публичного ресурса, а действительность секрета — по локальной конфигурации без вывода самого значения.
-
-
-### A.2 Полный CLI-сценарий из Kali: разведка клиентских ресурсов и безопасная фиксация совпадений
-
-Команды выполняются в Kali против локального стенда. Для отдельной Kali VM укажите host-only IP Windows-хоста вместо 127.0.0.1. Установите адрес и получите исходный HTML:
+### A.1 Разведка публичной поверхности (Kali)
 
 ```bash
-export LAB_BASE='http://127.0.0.1:8001'
-curl -sS -i "$LAB_BASE/"
-curl -sS "$LAB_BASE/" | grep -Eo '(href|src)="[^"]+"' | sort -u
-curl -sS -i "$LAB_BASE/robots.txt"
-curl -sS -i "$LAB_BASE/sitemap.xml"
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/robots.txt
+curl -sS -i http://127.0.0.1:8001/sitemap.xml
+curl -sS http://127.0.0.1:8001/ | grep -Eo '(href|src)="[^"]+"'
 ```
 
-`-sS` скрывает progress meter, но оставляет сообщения об ошибках; `-i` добавляет статус и заголовки; `grep -Eo` выводит только совпавшие HTML-атрибуты; `sort -u` удаляет повторяющиеся ссылки. Проверка robots.txt и sitemap.xml — это поиск опубликованных указателей, а не разрешение сканировать произвольные пути.
-
-Для низкоскоростного поиска дополнительных имён используйте только локальный стенд и стандартный небольшой словарь SecLists:
+В базовом шаблоне подключён конкретный JS: `/static/transfer/js/app.js?v=20261129-02`. Получите его без угадывания пути:
 
 ```bash
-test -r /usr/share/seclists/Discovery/Web-Content/common.txt
-ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc 200,204,301,302,403 -rate 5 -t 5
+curl -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'
+grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js
+sha256sum lab02-app.js
 ```
 
-`test -r` проверяет наличие и доступность словаря; `-w` задаёт список путей; `FUZZ` — место подстановки; `-mc` оставляет указанные HTTP-коды; `-rate 5` ограничивает скорость пятью запросами в секунду; `-t 5` ограничивает число параллельных потоков. Не включайте recursive mode и не расширяйте словарь на сторонние хосты. Для каждого реально найденного JS/JSON ресурса подставьте его полный URL в `ASSET_URL` и выполните безопасный анализ:
+Совпадение имени поля — только повод проверить контекст. Не выводите и не копируйте секрет в отчёт; публичный client ID не равен client secret.
 
-```bash
-read -r -p 'Введите полный URL JS/JSON ресурса, обнаруженного в HTML или DevTools: ' ASSET_URL
-case "$ASSET_URL" in "$LAB_BASE"/*) ;; *) printf 'Отказ: разрешён только URL того же локального origin\\n' >&2; exit 1 ;; esac
-curl -fsS "$ASSET_URL" | python3 -c 'import sys,re,hashlib; data=sys.stdin.buffer.read(); text=data.decode("utf-8","replace"); patterns=("api_key","secret","token","client_secret","password"); lines=text.splitlines(); [(print(f"line={n} marker={p} length={len(line)} sha256={hashlib.sha256(line.encode()).hexdigest()[:16]}")) for n,line in enumerate(lines,1) for p in patterns if p in line.lower()]'
-```
-
-Замените примерный путь только URL ресурса, который действительно обнаружен в HTML или DevTools. Скрипт не выводит исходные строки и значения: он показывает номер строки, тип маркера, длину и усечённый SHA-256 строки. Совпадение слова `token` или `key` не доказывает наличие секрета: проверьте назначение значения, отличайте публичный client ID от client secret и не используйте найденное значение для обращения к внешнему API.
-
-Whitebox-поиск выполняется на Windows-хосте в корне checkout `broken`, только если копия репозитория не содержит настоящих credentials. Команда маскирует содержимое каждой совпавшей строки до вывода:
+### A.2 Whitebox-поиск и эффективные настройки (PowerShell, корень checkout)
 
 ```powershell
 git branch --show-current
-git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|PASSWORD|TOKEN' -- ':!*.lock' | ForEach-Object { $_ -replace '(:[0-9]+):.*', '$1:<REDACTED>' }
+git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | ForEach-Object { $_ -replace '(:[0-9]+):.*', '$1:<REDACTED>' }
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
 ```
 
-`git grep` ищет только tracked-файлы; `-n` добавляет номера строк, `-I` пропускает бинарные файлы, `-E` включает расширенные регулярные выражения. PowerShell `-replace` оставляет путь и номер строки, заменяя совпавшее содержимое. Django shell показывает наличие и длину эффективного ключа, но не его значение. Отдельно просмотрите конкретные файлы настроек и историю изменений; не запускайте `git show` без фильтрации на репозитории с реальными секретами, поскольку это может вывести их в терминал.
+Первая команда должна показать `broken`. Git grep ищет tracked-файлы, PowerShell маскирует совпавшее содержимое, Django shell показывает наличие/длину ключа без раскрытия значения.
 
-Для проверки исправления сначала остановите vulnerable overlay и запустите базовый deployment profile:
+### A.3 Retest
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
 docker compose -f compose.yaml up -d --build
-docker compose -f compose.yaml ps
+curl.exe -sS -i http://127.0.0.1:8000/
+curl.exe -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02'
 docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
 ```
 
-В безопасной конфигурации ключ должен поступать из переменной окружения/secret store, а не из статического fallback в исходниках; `DEBUG` должен быть выключен. Базовый Compose публикует порт 8000 только на loopback Windows-хоста. Поэтому HTTP retest выполняйте **в PowerShell на Windows-хосте**, а не в отдельной Kali VM:
+Ожидается DEBUG=False, ключ поступает из environment/secret store, клиентский bundle не содержит серверных credentials. Не используйте динамические имена ресурсов и интерактивные Read-Host prompts.
 
-```powershell
-$RETEST_BASE = 'http://127.0.0.1:8000'
-curl.exe -sS -i "$RETEST_BASE/"
-# Для каждого JS/JSON ресурса подставьте точный путь,
-# который был обнаружен и проверен на первом прогоне:
-$DISCOVERED_PATH = Read-Host 'Введите точный same-origin path JS/JSON ресурса, зафиксированный в первом прогоне'
-if (-not $DISCOVERED_PATH.StartsWith('/') -or $DISCOVERED_PATH.StartsWith('//') -or $DISCOVERED_PATH.Contains('://')) { throw 'Укажите только относительный путь с первого прогона' }
-curl.exe -sS -i "$RETEST_BASE$DISCOVERED_PATH"
-```
-
-Введите путь, зафиксированный в протоколе первого прогона; команда выше отклоняет абсолютные и protocol-relative URL, чтобы retest не ушёл на внешний origin. Если необходимо выполнить retest из Kali VM, создайте SSH local port forward на Windows-хост и обращайтесь к forwarded loopback-порту; host-only IP на порту 8000 штатный Compose не публикует. Отсутствие совпадений в одном HTML-файле не доказывает отсутствие секретов во всём приложении: итоговый вывод должен отдельно перечислять проверенные клиентские ресурсы, tracked-файлы, образ/конфигурацию и границы поиска. Если секрет ранее был доступен постороннему, его нужно отозвать/ротировать; простое удаление из текущего файла не устраняет утечку из Git history или старых образов.
-
-
-### A.3 Проверка Git history без вывода значений совпадений
-
-Текущий git grep проверяет только выбранное состояние файлов. Чтобы проверить все достижимые commits текущего локального репозитория и не печатать значения совпавших строк, выполните в PowerShell из корня checkout:
-
-```powershell
-$commits = git rev-list --all
-foreach ($commit in $commits) {
-    git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|PASSWORD|TOKEN' $commit -- ':!*.lock' |
-        ForEach-Object { $_ -replace '(:[0-9]+):.*', '$1:<REDACTED>' }
-}
-```
-
-git rev-list --all перечисляет commits, достижимые из локальных refs; цикл запускает git grep для каждого commit tree; -n добавляет номер строки, -I пропускает бинарные файлы, -E включает расширенные регулярные выражения. PowerShell -replace оставляет commit/path/номер строки и скрывает содержимое совпадения. Команда может вывести много повторов, но не должна выводить сами значения. Если репозиторий shallow clone, сначала получите полную историю командой git fetch --unshallow; если команда сообщает, что репозиторий не shallow, продолжайте без неё. Учтите, что эта проверка охватывает только refs и commits, имеющиеся в локальном clone, и не анализирует ignored/untracked файлы, container layers, GitHub Actions secrets или внешние secret stores. Любой подтверждённый секрет из истории нужно отозвать/ротировать; переписывание истории не заменяет ротацию.
-
-
-## Приложение B. CLI-разведка публичных ресурсов и поиск секретов
-
-Сначала исследуйте публичную поверхность из Kali, затем выполняйте Whitebox-поиск на checkout ветки `broken`. Не используйте найденные значения для входа во внешние сервисы и не печатайте секреты.
-
-```bash
-export LAB_HOST='127.0.0.1'
-export LAB_BASE="http://$LAB_HOST:8001"
-nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
-whatweb -a 1 "$LAB_BASE/"
-curl -sS "$LAB_BASE/" -o lab02-index.html
-grep -Eo '(src|href)="[^"]+\.(js|json)(\?[^"]*)?"' lab02-index.html | sort -u
-curl -sS "$LAB_BASE/robots.txt" -o lab02-robots.txt
-curl -sS "$LAB_BASE/sitemap.xml" -o lab02-sitemap.xml
-grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|token|password' lab02-index.html lab02-robots.txt lab02-sitemap.xml
-```
-
-Nmap/WhatWeb выполняют ограниченный fingerprint; `curl -o` сохраняет ответы. Первый `grep` извлекает ссылки на JS/JSON из HTML. Для каждого реально найденного URL запросите ресурс отдельно: `curl -sS "$LAB_BASE/ОБНАРУЖЕННЫЙ_ПУТЬ" -o asset.js`; не угадывайте имя bundle. Совпадение имени поля — только triage, не доказательство утечки.
-
-На checkout ветки `broken` выполните в PowerShell/Git Bash на Docker-хосте либо в отдельном локальном clone; эта команда не запускается в терминале Kali без исходников:
-
-```bash
-git branch --show-current
-git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|ACCESS_TOKEN' -- ':!*.lock' | sed -E 's/(:[0-9]+):.*/\1:<REDACTED>/'
-```
-
-Первая команда должна вывести `broken`. `git grep -n -I -E` ищет regex по tracked-файлам и показывает номера строк; `sed` маскирует содержимое совпадений. Для каждого результата отдельно установите назначение, место использования и доступность клиенту. Наличие константы в коде и раскрытие её через HTTP — разные выводы. Retest: публичные ресурсы не содержат секрет, приложение получает новый секрет из окружения, старое значение отозвано.

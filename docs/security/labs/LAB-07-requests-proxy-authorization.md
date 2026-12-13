@@ -39,11 +39,10 @@ Offline endpoint не выполняет сетевой запрос и не о�
 В Kali сначала войдите тестовой учётной записью, откройте поиск источников в интерфейсе библиотеки и зафиксируйте штатный POST в DevTools Network. В теле запроса находятся `title`, `artist` и список допустимых `providers`; произвольный URL назначения не принимается. Для отдельного воспроизведения API используйте cookie-сессию reader из KALI-QUICKSTART. В vulnerable overlay CSRF middleware отключён, а этот view не имеет отдельного csrf_protect decorator; поэтому для данного лабораторного POST достаточно аутентификационной cookie. Не добавляйте несуществующий CSRF token:
 
 ```bash
-export LAB_BASE='http://127.0.0.1:8001'
 curl -sS -i -b reader.cookies \
   -H "Content-Type: application/json" \
   --data '{"title":"LAB07 test","artist":"Synthetic artist","providers":["itunes"]}' \
-  "$LAB_BASE/api/v1/library/tracks/search/"
+  "http://127.0.0.1:8001/api/v1/library/tracks/search/"
 ```
 
 Ответ и исходящий запрос к фиксированному HTTPS API провайдера сохраняйте отдельно. В `_itunes_search()` и `_deezer_search()` используется `requests.get()` без параметра `allow_redirects=False`, то есть применяется штатное следование redirect. Обычная Requests Session также использует proxy-переменные окружения при `trust_env=True`. В Compose сервис `web` получает переменные из `.env`; следовательно, заданный там `HTTPS_PROXY`/`ALL_PROXY` может влиять на исходящий запрос. Репозиторий не задаёт эти переменные в Compose явно, поэтому их фактическое наличие надо подтвердить в целевом окружении, не раскрывая credentials.
@@ -154,95 +153,49 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 
 **Приложения:** E-01 offline request/response; E-02 версия Requests; E-03 call-path analysis; E-04 официальный GHSA advisory; E-05 diff и retest. Не включать реальные proxy credentials.
 
-## Приложение A. Разбор команд и пределы подтверждения
+## Приложение A. Полное CLI-воспроизведение без shell-переменных
 
-curl -sS -i показывает headers/body. Далее проследите исходящий HTTP call path, версию Requests, настройки proxy и контролируемость redirect. Наличие Requests в requirements не доказывает достижимость уязвимого сценария. Текущий HTTP endpoint подготавливает redirected request локально: он не открывает socket. Поэтому proxy_authorization_prepared подтверждает только состояние объекта в памяти. Не называйте offline endpoint сетевой утечкой: он не открывает socket. Отдельный `lab07_proxy_auth_harness.py` доказывает передачу фиктивного заголовка локальному HTTPS sink на loopback, но не достижимость цепочки из пользовательского workflow Playlist Bridge.
+### A.1 Разведка исходящих HTTP-интеграций
 
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/api/v1/library/tracks/search/
+grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' transfer config
+```
 
-### A.1 Команда запуска offline probe
+Последняя команда выполняется на checkout и показывает места вызова Requests. Наличие зависимости без достижимого call path не доказывает уязвимость приложения.
 
-    curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
-
--b прикрепляет cookie jar тестового пользователя; -X POST задаёт метод; -i показывает заголовки и тело; -sS скрывает progress meter и сохраняет ошибки. Текущий endpoint подготавливает redirected request в памяти и не открывает сетевое соединение. Поэтому `proxy_authorization_prepared` подтверждает только наличие заголовка в объекте запроса; этот endpoint остаётся `offline-component`. Отдельный `lab07_proxy_auth_harness.py` проверяет, получает ли локальный HTTPS sink синтетический заголовок через loopback-соединение. Результат harness подтверждает сетевое поведение Requests в контролируемом тесте, но не доказывает достижимость этой цепочки из бизнес-функции приложения.
-
-
-### A.2 Точный offline probe и граница доказательства
+### A.2 Offline probe из Kali
 
 ```bash
 curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
 ```
 
-`-X POST` обязателен: обработчик ограничен `require_POST`; `-b reader.cookies` выполняет login prerequisite; `-i` показывает заголовки и JSON; `-sS` убирает progress, сохраняя ошибки. Ожидается HTTP 200, версия Requests 2.30.0, destination `https://lab-destination.invalid/collect` и `proxy_authorization_prepared: true`. `captured_header` содержит только синтетические dummy credentials из исходника. Endpoint вызывает `Session.resolve_redirects(..., yield_requests=True)` и не открывает socket: это доказательство заголовка в PreparedRequest, а не получения заголовка удалённым сервером и не эксплуатация через пользовательский workflow Playlist Bridge.
+Ответ показывает версию Requests и `proxy_authorization_prepared`. Endpoint не открывает socket: он доказывает только наличие заголовка в PreparedRequest при моделировании redirect, но не получение заголовка origin-сервером.
 
+### A.3 Loopback-only сетевой PoC
 
-### A.3 Подготовка loopback harness в Kali, запуск двух версий и очистка
-
-Harness находится в репозитории. Если рабочая копия проекта доступна Kali через общую папку, перейдите в неё и пропустите clone. Иначе получите отдельную копию только ветки broken:
-
-```bash
-sudo apt update
-sudo apt install -y git python3-venv openssl
-git clone --depth 1 --branch broken https://github.com/pohib/playlist-bridge.git playlist-bridge-lab
-cd playlist-bridge-lab
-```
-
-Установите зависимости в отдельные виртуальные окружения, чтобы не менять системный Python и не смешивать уязвимую и исправленную версии:
+В корне checkout на тестовой машине:
 
 ```bash
-python3 -m venv .venv-lab07-vulnerable
-. .venv-lab07-vulnerable/bin/activate
+python3 -m venv .venv-lab07
+. .venv-lab07/bin/activate
 python -m pip install --upgrade pip
-python -m pip install 'requests==2.30.0'
-python -c "import requests; print('Requests:', requests.__version__)"
+python -m pip install 'requests==2.30.0' 'urllib3<2'
 python scripts/security/lab07_proxy_auth_harness.py --expect leak
-deactivate
-
-python3 -m venv .venv-lab07-fixed
-. .venv-lab07-fixed/bin/activate
-python -m pip install --upgrade pip
-python -m pip install 'requests==2.31.0'
-python -c "import requests; print('Requests:', requests.__version__)"
+python -m pip install --upgrade 'requests==2.31.0'
 python scripts/security/lab07_proxy_auth_harness.py --expect blocked
 deactivate
 ```
 
-Ожидается, что первая версия вернёт JSON с requests_version 2.30.0, origin_received_proxy_authorization=true и external_network_used=false; вторая — requests_version 2.31.0, origin_received_proxy_authorization=false и external_network_used=false. Harness сам создаёт временный сертификат и локальные HTTP CONNECT proxy/HTTPS origin, ограничивает CONNECT только loopback и использует фиктивные proxy credentials. Он не обращается к внешней сети. Не меняйте hostname/порт назначения и не используйте реальные proxy credentials.
+На Requests 2.30.0 ожидается `origin_received_proxy_authorization: true`; на 2.31.0 — `false`. Harness использует только loopback origin/proxy, фиктивные credentials и временный сертификат; `external_network_used` должно быть false. Не используйте реальные proxy credentials и не запускайте harness на публичном интерфейсе.
 
-После сохранения результатов удалите только созданные виртуальные окружения и checkout:
-
-```bash
-cd ..
-rm -rf playlist-bridge-lab/.venv-lab07-vulnerable playlist-bridge-lab/.venv-lab07-fixed
-# Выполняйте следующую строку только если clone был создан именно для этой LAB:
-rm -rf playlist-bridge-lab
-```
-
-Если команды выполнялись внутри каталога playlist-bridge-lab, сначала перейдите в его родительский каталог; не удаляйте каталог, пока не убедитесь, что в нём нет собственных файлов. Эта проверка подтверждает поведение Requests на loopback, но не доказывает, что пользовательский workflow Playlist Bridge достигает атакуемой redirect-цепочки.
-
-
-## Приложение B. CLI-разведка исходящих HTTP-вызовов и проверка Requests
-
-```bash
-export LAB_HOST='127.0.0.1'
-export LAB_BASE="http://$LAB_HOST:8001"
-nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
-whatweb -a 1 "$LAB_BASE/"
-curl -sS "$LAB_BASE/" -o lab07-index.html
-grep -Ein 'webhook|callback|proxy|http://|https://' lab07-index.html
-python3 - <<'PY'
-import requests
-print("Kali Requests:", requests.__version__)
-PY
-Run the version check in PowerShell on the Docker host, from the repository root (not in the separate Kali VM):
+### A.4 Версия в приложении и retest
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('Container Requests:', requests.__version__)"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('Requests:', requests.__version__)"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show requests
 ```
 
-This reports the dependency version used by the target container, not the Kali host.
-curl -sS -i -b reader.cookies -X POST "$LAB_BASE/_lab/cve/requests-redirect/"
-```
+Исправление подтверждается исправленной поддерживаемой версией Requests и отсутствием Proxy-Authorization в redirected origin request в loopback harness. Offline probe не является сетевым доказательством.
 
-Первые команды собирают HTTP fingerprint и ссылки/формы, связанные с внешними интеграциями. На Whitebox-этапе проследите конкретный исходящий call path: использование Requests в зависимостях само по себе не доказывает достижимость CVE. Сравнивайте версии Kali и контейнера: первая команда Python показывает версию Kali, команда Docker — версию приложения. POST вызывает offline probe. Поле `proxy_authorization_prepared=true` подтверждает только наличие синтетического заголовка в PreparedRequest; сетевой запрос этот endpoint не отправляет.
-
-Для сетевого доказательства используйте отдельный loopback harness из основного руководства: receiver должен слушать только localhost, credentials — фиктивные. В отчёте разделяйте upstream behavior, локальный harness и достижимость из бизнес-workflow. Не утверждайте утечку реальных proxy credentials. Retest — patched Requests и отсутствие заголовка в redirect request при сохранении штатного проксирования.

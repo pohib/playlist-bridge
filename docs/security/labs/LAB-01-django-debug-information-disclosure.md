@@ -32,8 +32,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 1. Сформировать уникальный случайный несуществующий путь и запросить его из Kali:
 
-    PATH_MISSING="/__recon_missing_$(date +%s)_not_found__"
-    curl -sS -i "http://127.0.0.1:8001$PATH_MISSING"
+        curl -sS -i http://127.0.0.1:8001/__recon_missing_not_found__/
 
 2. Повторить проверку с некорректным, но безопасным query parameter только на уже обнаруженном GET-маршруте. Не вызывать POST/изменяющие операции ради ошибки.
 3. Сравнить ответ с baseline 404: status, заголовки, размер, HTML title, наличие traceback, абсолютных путей, Django settings и имён модулей.
@@ -131,94 +130,37 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 **Реестр приложений:** E-01 обезличенный HTTP request/response; E-02 заметки разведки; E-03 фрагмент конфигурации/commit; E-04 diff исправления; E-05 результат ретеста. Для каждого артефакта указать имя, дату, SHA-256 и что именно он доказывает.
 
+## Приложение A. Полное CLI-воспроизведение без shell-переменных
 
-## Приложение A. Разбор команд и воспроизведение из Kali
-
-Общий scope/fingerprint и проверка robots.txt/sitemap.xml приведены в KALI-QUICKSTART.md. Для этой LAB выполните только запрос к приложению и диагностический маршрут, найденный на предыдущем этапе:
-
-    curl -sS -i http://127.0.0.1:8001/
-
-В curl -s скрывает progress meter, -S сохраняет сообщения об ошибках, -i добавляет HTTP-заголовки. Сравните status, Server, Content-Type и диагностическое содержимое ответа; наличие debug-страницы подтверждайте по раскрытым настройкам/traceback, а не только по HTTP status.
-
-    PATH_MISSING="/__recon_missing_$(date +%s)_not_found__"
-    printf 'Путь: %s\n' "$PATH_MISSING"
-    curl -sS -i "http://127.0.0.1:8001$PATH_MISSING"
-
-date +%s формирует уникальный суффикс; присваивание сохраняет путь в переменной shell; printf показывает его; $PATH_MISSING подставляет значение в URL. Подтверждение — фактическая Django debug page с URL patterns/внутренними путями, а не просто HTTP 404. После Blackbox проверьте эффективные DEBUG и ROOT_URLCONF командой из раздела Whitebox; не печатайте SECRET_KEY. Ретест — тот же запрос после DEBUG=False: стандартная ошибка без traceback и URL inventory.
-
-
-### A.2 Полный CLI-сценарий из Kali: baseline, обнаружение, подтверждение и retest
-
-Ниже приведён самостоятельный вариант без Burp. Команды выполняются в Kali. Если Kali запущена в отдельной VM, замените адрес на host-only IP машины с Docker; не используйте localhost Kali для сервиса, запущенного на Windows-хосте.
+### A.1 Разведка и baseline (Kali)
 
 ```bash
-export LAB_HOST='127.0.0.1'
-export LAB_BASE="http://$LAB_HOST:8001"
-curl -sS -i "$LAB_BASE/"
-nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
-whatweb -a 1 "$LAB_BASE/"
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/healthz/
+curl -sS -i http://127.0.0.1:8001/__lab01_missing_not_found__/
 ```
 
-Первая команда задаёт базовый URL только для текущего shell. Следующие команды получают baseline HTTP-ответ, проверяют доступность TCP-порта и выполняют низкоинтенсивную идентификацию HTTP-технологий. `-n` отключает DNS-разрешение, `-Pn` пропускает host discovery, `-sT` использует TCP connect scan, `-sV` определяет версии доступных сервисов, `-p 8001` ограничивает проверку портом лабораторного proxy. У WhatWeb `-a 1` — минимальная интенсивность fingerprinting. Эти результаты сами по себе не подтверждают DEBUG.
+Третий запрос создаёт безопасный 404. Подтверждение — Django technical 404 с URL patterns, Request Method/URL или traceback; обычный 404 не подтверждает DEBUG disclosure.
 
-Сформируйте уникальный несуществующий URL и запросите его. Не добавляйте `-L`: перенаправление не должно скрывать первоначальный ответ.
+### A.2 Доказательство
 
 ```bash
-PATH_MISSING="/__lab01_missing_$(date +%s)_not_found__"
-printf 'Probe path: %s\\n' "$PATH_MISSING"
-curl -sS -i "$LAB_BASE$PATH_MISSING"
+curl -sS http://127.0.0.1:8001/__lab01_missing_not_found__/ | grep -Ein 'Django tried these URL patterns|URLconf|urlpatterns|Request Method|Request URL|Exception Type|Exception Value|Traceback'
+curl -sS -D lab01-debug.headers -o lab01-debug.html http://127.0.0.1:8001/__lab01_missing_not_found__/
+sha256sum lab01-debug.headers lab01-debug.html
 ```
 
-`date +%s` создаёт уникальный суффикс, присваивание сохраняет путь, `printf` выводит точное значение для протокола, а `curl -i` показывает статус, заголовки и тело. Ищите именно Django debug page: traceback, URL patterns, внутренние пути или диагностические блоки. HTTP 404 без таких деталей — отрицательный результат. Не вызывайте ошибки изменением данных, повреждением БД или подбором случайных POST-параметров.
+Первая команда выделяет диагностические признаки, вторая сохраняет ответ, третья фиксирует хэши. Перед публикацией удалите из доказательств случайные секреты и cookies.
 
-Если приложение вернуло debug page, зафиксируйте только минимальный обезличенный фрагмент вручную. Не сохраняйте полный HTML-ответ: он может содержать значения настроек и пользовательские данные. Не публикуйте cookies, токены, SECRET_KEY, SQL-параметры и локальные абсолютные пути.
-
-Whitebox-команды выполняются в PowerShell на Windows-хосте из корня репозитория. Они не являются командами Kali:
+### A.3 Whitebox и retest (PowerShell, корень checkout)
 
 ```powershell
-git branch --show-current
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF); print('CSRF_MIDDLEWARE=', 'django.middleware.csrf.CsrfViewMiddleware' in settings.MIDDLEWARE)"
-```
-
-Первая команда должна показать `broken`. Django shell печатает только безопасные эффективные параметры; не запрашивайте `settings.SECRET_KEY` и не выводите всё содержимое `settings`. Сопоставьте `DEBUG` и `ROOT_URLCONF` с HTTP-доказательством: наличие `DEBUG=True` без диагностической страницы означает конфигурационный дефект, но не подтверждённое HTTP-раскрытие в данном прогоне.
-
-Для проверки исправления используйте отдельный безопасный запуск из базового Compose без vulnerable overlay. Сначала остановите лабораторный стек, затем поднимите только штатную конфигурацию:
-
-```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
 docker compose -f compose.yaml up -d --build
-docker compose -f compose.yaml ps
-docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
+curl.exe -sS -i http://127.0.0.1:8000/
+curl.exe -sS -i http://127.0.0.1:8000/__lab01_missing_not_found__/
 ```
 
-Базовый Compose намеренно публикует порт 8000 только на 127.0.0.1 Windows-хоста. Поэтому retest ниже выполняется в PowerShell на этом хосте, а не из отдельной Kali VM:
+Уязвимый профиль должен показать DEBUG=True. После remediation ожидается стандартная error page без диагностических деталей. Не выводите SECRET_KEY.
 
-```powershell
-$path = "/__lab01_retest_$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())_not_found__"
-curl.exe -sS -i "http://127.0.0.1:8000$path"
-```
-
-Если требуется выполнить retest именно из Kali VM, сначала создайте SSH local port forward на Windows-хост и используйте локальный forwarded port. Не обращайтесь к host-only IP на порту 8000: штатный Compose не публикует его на этом интерфейсе.
-
-Ожидается стандартная ошибка без traceback, URL inventory и внутренних настроек. Это проверка безопасного базового deployment profile; она не заменяет проверку исправленного production deployment с его фактическими ingress/proxy настройками. Чтобы вернуться к vulnerable LAB, остановите базовый стек и повторите Quickstart с обоими Compose-файлами. Не запускайте два профиля одновременно в одном Compose project.
-
-
-## Приложение B. Самостоятельная CLI-разведка и подтверждение из Kali
-
-Выполните после KALI-QUICKSTART. Команды не требуют Burp/ZAP и не считают любой HTTP 404 доказательством DEBUG.
-
-```bash
-export LAB_HOST='127.0.0.1'
-export LAB_BASE="http://$LAB_HOST:8001"
-nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
-whatweb -a 1 "$LAB_BASE/"
-curl -sS -D lab01-root.headers -o lab01-root.body "$LAB_BASE/"
-MISSING="/__lab01_missing_$(date +%s)__"
-curl -sS -D lab01-error.headers -o lab01-error.body "$LAB_BASE$MISSING"
-cat lab01-root.headers
-grep -Ein 'django|traceback|settings|urlpatterns|exception' lab01-root.body
-cat lab01-error.headers
-grep -Ein 'traceback|settings|urlpatterns|exception|Request Method|Request URL' lab01-error.body
-```
-
-Nmap проверяет только TCP/8001 без DNS и host discovery; WhatWeb выполняет низкоинтенсивный fingerprint. `curl -D FILE -o FILE` раздельно сохраняет заголовки и тело. Уникальный путь нужен для получения error response, а не для перебора URL. `grep -Ein` ищет диагностические признаки с номерами строк. Совпадение слова Django не подтверждает утечку: проверьте, раскрывает ли ответ traceback, settings или URL patterns. Сохраните обезличенные ответы. Whitebox-проверка эффективного DEBUG/ROOT_URLCONF приведена в разделе 4; не выводите SECRET_KEY. Retest: повторите те же запросы после DEBUG=False; ожидается стандартная error page без traceback и внутренних настроек.

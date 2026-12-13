@@ -108,135 +108,52 @@ rg -n показывает путь и номер строки совпаден�
 
 **Приложения:** E-01 baseline upload; E-02 multipart request/response; E-03 SHA-256 benign marker; E-04 upload validator и playback view; E-05 diff и retest. Указать дату, SHA-256 и назначение каждого артефакта.
 
-## Приложение A. Разбор multipart-команд
+## Приложение A. Полное CLI-воспроизведение без shell-переменных
 
-curl -sS -i показывает заголовки и тело. Найдите реальную форму загрузки через интерфейс и DevTools → Network; зафиксируйте фактический multipart field name. Повторите запрос через curl из этого приложения. Burp Repeater — необязательная альтернатива. В curl -b передаётся сессия; -F формирует multipart; @ прикладывает локальный файл; filename задаёт передаваемое имя; type — заявленный MIME. Используйте только короткий текстовый marker с MZ-префиксом, который не является исполняемым PE. Успех ограничен accepted=true и execution_performed=false. Это доказывает приём содержимого по метаданным, но не выполнение файла и не RCE. Ретест должен отклонить marker и сохранить загрузку допустимого MP3.
+### A.1 Разведка upload поверхности
 
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|type=.file|enctype=.multipart/form-data|audio|upload'
+```
 
-### A.1 Baseline, positive probe и negative control через curl
+Fixture принимает multipart field `audio_file`. Он изолирован в vulnerable URLconf; не утверждайте, что штатная пользовательская загрузка использует этот handler.
 
-Сначала подготовьте небольшой валидный MP3. Если в Kali уже есть тестовый аудиофайл, укажите его путь; иначе установите FFmpeg и создайте односекундный silent MP3:
+### A.2 Baseline MP3, positive marker и negative control
 
 ```bash
 sudo apt update
 sudo apt install -y ffmpeg
-ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -q:a 9 -acodec libmp3lame sample.mp3
-file sample.mp3
-ffprobe -v error -show_entries format=format_name,duration -of default=noprint_wrappers=1 sample.mp3
-```
-
-Затем отправьте созданный файл как baseline:
-
-```bash
-curl -sS -i -b reader.cookies \
-  -F 'audio_file=@sample.mp3;type=audio/mpeg' \
-  http://127.0.0.1:8001/_lab/upload/mime/
-```
-
-Замените `sample.mp3` на путь к вашему небольшому тестовому MP3. Ожидается HTTP 200 и `"accepted": true`. Затем выполните положительную проверку обхода метаданных:
-
-```bash
-printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > proof.bin
-curl -sS -i -b reader.cookies \
-  -F 'audio_file=@proof.bin;filename=proof.exe.mp3;type=audio/mpeg' \
-  http://127.0.0.1:8001/_lab/upload/mime/
-```
-
-И negative control с запрещёнными метаданными:
-
-```bash
-curl -sS -i -b reader.cookies \
-  -F 'audio_file=@proof.bin;filename=proof.exe;type=application/octet-stream' \
-  http://127.0.0.1:8001/_lab/upload/mime/
-```
-
-`printf` создаёт короткий текстовый marker с MZ-префиксом, не являющийся исполняемым PE. В curl `-b` передаёт сессию; `-F` формирует multipart; `audio_file` — имя поля, которое необходимо сверить с фактическим запросом в DevTools; `@` прикладывает локальный файл; `filename` задаёт передаваемое имя; `type` задаёт заявленный MIME. Ожидаемые результаты: валидный MP3 принимается; marker с двойным расширением и audio/mpeg принимается уязвимым handler и возвращает `"content_starts_with_mz": true`, `"execution_performed": false`; negative control отклоняется с HTTP 415. Это подтверждает только обход проверки метаданных, но не выполнение файла и не RCE. Не запускайте загруженный файл. После сохранения обезличенного ответа удалите только локально созданный baseline командой:
-
-```bash
-rm -f sample.mp3 proof.bin
-```
-
-Не удаляйте файлы с другими именами и не очищайте каталог целиком.
-
-В автоматическом `broken-lab-dast` прогоне выполняются metadata-positive baseline (`baseline.mp3` с `audio/mpeg`), negative control (`proof.exe` с `application/octet-stream`, ожидается HTTP 415) и MZ-prefixed double-extension probe (`proof.exe.mp3` с `audio/mpeg`). Baseline использует синтетическое содержимое и подтверждает только принятие заявленных метаданных, а не воспроизводимость аудио. При завершении скрипт удаляет только точные объекты, имена которых получены из ответов DAST и соответствуют UUID-префиксам `lab_uploads/*_baseline.mp3` и `lab_uploads/*_proof.exe.mp3`; каталог целиком не очищается. Очистка выполняется и при ошибке сценария через `trap` (best-effort). При ручном воспроизведении очистите оба загруженных объекта по отдельности. В PowerShell на хосте вставьте точное stored_name из JSON в интерактивный prompt; команда разрешает только имя внутри lab_uploads и передаёт его в контейнер без включения значения в исходный текст команды:
-
-```powershell
-$env:LAB_STORED_NAME = Read-Host 'Точное stored_name из JSON (включая lab_uploads/)'
-if ($env:LAB_STORED_NAME -notmatch '^lab_uploads/[0-9a-f]{32}_[A-Za-z0-9._-]+
-
-### A.2 Автоматизированная проверка vulnerable handler
-
-На Windows-хосте из корня checkout `broken` выполните:
-
-```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabMimeUploadTests
-```
-
-Класс проверяет два сценария: `proof.exe.mp3` с заявленным `audio/mpeg` принимается и сохраняется, при этом `content_starts_with_mz=true` и `execution_performed=false`; файл с запрещёнными метаданными отклоняется с HTTP 415. Тест удаляет созданный им stored object через Django storage. Это **vulnerable regression test**: успешное прохождение подтверждает намеренно небезопасное поведение ветки `broken`, а не исправление. На patched checkout не используйте его как pass-критерий; добавьте отдельный тест, который проверяет отказ для marker-файла, отсутствие storage object и успешную загрузку валидного MP3.
-
-Для ручного retest на исправленном реальном upload endpoint повторите baseline и marker с теми же полями, которые были обнаружены в DevTools. Команды выполняются в Kali; укажите только относительный путь локального приложения и фактическое имя multipart field:
-
-```bash
-read -r -p 'Patched upload path (relative, starts with /): ' PATCHED_UPLOAD_PATH
-read -r -p 'Multipart field name from the captured request: ' UPLOAD_FIELD
-case "$PATCHED_UPLOAD_PATH" in /*) ;; *) printf 'Отказ: нужен относительный путь\\n' >&2; exit 1 ;; esac
-case "$PATCHED_UPLOAD_PATH" in //*|*://*) printf 'Отказ: только локальный origin\\n' >&2; exit 1 ;; esac
-case "$UPLOAD_FIELD" in ''|*[!a-zA-Z0-9_]* ) printf 'Отказ: недопустимое имя поля\\n' >&2; exit 1 ;; esac
-curl -sS -i -b reader.cookies -F "$UPLOAD_FIELD=@sample.mp3;type=audio/mpeg" "http://127.0.0.1:8001$PATCHED_UPLOAD_PATH"
-curl -sS -i -b reader.cookies -F "$UPLOAD_FIELD=@proof.bin;filename=proof.exe.mp3;type=audio/mpeg" "http://127.0.0.1:8001$PATCHED_UPLOAD_PATH"
-```
-
-Ожидается, что допустимый MP3 остаётся доступен, а MZ marker с двойным расширением отклоняется и не создаёт storage object. Если исправленная конфигурация намеренно не публикует LAB endpoint, HTTP 404 подтверждает только route isolation; для проверки upload validation используйте реальный upload route, обнаруженный в первом прогоне.) { throw 'Отказ: путь не соответствует формату созданного LAB upload' }
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T -e "LAB_STORED_NAME=$env:LAB_STORED_NAME" web python manage.py shell -c "import os; from django.core.files.storage import default_storage; name=os.environ['LAB_STORED_NAME']; print('Deleted:', default_storage.delete(name))"
-Remove-Item Env:LAB_STORED_NAME
-```
-
-Повторите команду отдельно для каждого сохранённого объекта. Не удаляйте весь каталог и не подставляйте имя, которое не было получено из ответа собственного тестового upload.
-
-### A.2 Автоматизированная проверка vulnerable handler
-
-На Windows-хосте из корня checkout `broken` выполните:
-
-```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabMimeUploadTests
-```
-
-Класс проверяет два сценария: `proof.exe.mp3` с заявленным `audio/mpeg` принимается и сохраняется, при этом `content_starts_with_mz=true` и `execution_performed=false`; файл с запрещёнными метаданными отклоняется с HTTP 415. Тест удаляет созданный им stored object через Django storage. Это **vulnerable regression test**: успешное прохождение подтверждает намеренно небезопасное поведение ветки `broken`, а не исправление. На patched checkout не используйте его как pass-критерий; добавьте отдельный тест, который проверяет отказ для marker-файла, отсутствие storage object и успешную загрузку валидного MP3.
-
-Для ручного retest на исправленном реальном upload endpoint повторите baseline и marker с теми же полями, которые были обнаружены в DevTools. Команды выполняются в Kali; укажите только относительный путь локального приложения и фактическое имя multipart field:
-
-```bash
-read -r -p 'Patched upload path (relative, starts with /): ' PATCHED_UPLOAD_PATH
-read -r -p 'Multipart field name from the captured request: ' UPLOAD_FIELD
-case "$PATCHED_UPLOAD_PATH" in /*) ;; *) printf 'Отказ: нужен относительный путь\\n' >&2; exit 1 ;; esac
-case "$PATCHED_UPLOAD_PATH" in //*|*://*) printf 'Отказ: только локальный origin\\n' >&2; exit 1 ;; esac
-case "$UPLOAD_FIELD" in ''|*[!a-zA-Z0-9_]* ) printf 'Отказ: недопустимое имя поля\\n' >&2; exit 1 ;; esac
-curl -sS -i -b reader.cookies -F "$UPLOAD_FIELD=@sample.mp3;type=audio/mpeg" "http://127.0.0.1:8001$PATCHED_UPLOAD_PATH"
-curl -sS -i -b reader.cookies -F "$UPLOAD_FIELD=@proof.bin;filename=proof.exe.mp3;type=audio/mpeg" "http://127.0.0.1:8001$PATCHED_UPLOAD_PATH"
-```
-
-Ожидается, что допустимый MP3 остаётся доступен, а MZ marker с двойным расширением отклоняется и не создаёт storage object. Если исправленная конфигурация намеренно не публикует LAB endpoint, HTTP 404 подтверждает только route isolation; для проверки upload validation используйте реальный upload route, обнаруженный в первом прогоне.
-
-
-## Приложение B. CLI-разведка upload endpoint и проверка MIME/расширения
-
-```bash
-export LAB_HOST='127.0.0.1'
-export LAB_BASE="http://$LAB_HOST:8001"
-nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
-whatweb -a 1 "$LAB_BASE/"
-curl -sS "$LAB_BASE/" -o lab09-index.html
-grep -Ein '<form|type=.file|enctype=.multipart/form-data|audio|upload' lab09-index.html
+ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -q:a 9 -acodec libmp3lame lab09-baseline.mp3
+file lab09-baseline.mp3
+ffprobe -v error -show_entries format=format_name,duration -of default=noprint_wrappers=1 lab09-baseline.mp3
+curl -sS -D lab09-baseline.headers -o lab09-baseline.json -b reader.cookies -F 'audio_file=@lab09-baseline.mp3;filename=baseline.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
 printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > lab09-proof.bin
-curl -sS -i -b reader.cookies \
-  -F 'audio_file=@lab09-proof.bin;filename=proof.exe.mp3;type=audio/mpeg' \
-  "$LAB_BASE/_lab/upload/mime/"
-curl -sS -i -b reader.cookies \
-  -F 'audio_file=@lab09-proof.bin;filename=proof.exe;type=application/octet-stream' \
-  "$LAB_BASE/_lab/upload/mime/"
-rm -f lab09-proof.bin
+curl -sS -D lab09-marker.headers -o lab09-marker.json -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
+curl -sS -i -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe;type=application/octet-stream' http://127.0.0.1:8001/_lab/upload/mime/
+cat lab09-baseline.json
+cat lab09-marker.json
+rm -f lab09-baseline.mp3 lab09-proof.bin
 ```
 
-Nmap/WhatWeb определяют сервис; `grep` ищет форму загрузки и multipart field. Фактическое имя поля подтвердите через DevTools; в fixture оно называется `audio_file`. Первый POST заявляет двойное расширение и MIME `audio/mpeg`, хотя содержимое начинается с MZ. Уязвимый fixture ожидает HTTP 200 и `accepted=true`, `content_starts_with_mz=true`, `execution_performed=false`. Второй запрос — negative control с неподдерживаемыми metadata; ожидается HTTP 415. MZ marker — короткий текст, он не является исполняемым PE. Не запускайте настоящий исполняемый файл.
+Baseline должен вернуть accepted=true. Positive marker также принимается и возвращает `content_starts_with_mz=true`, `execution_performed=false`. Negative control должен вернуть HTTP 415. Marker — обычный текст, не исполняемый PE. Не запускайте файл.
 
-Retest: после проверки сигнатуры/контента маскировка отклоняется, валидный MP3 остаётся доступен. Удалите созданные fixture storage objects штатным cleanup helper из основного руководства.
+### A.3 Очистка только двух созданных объектов
+
+В PowerShell на Docker-хосте из корня checkout, где доступен каталог `media`:
+
+```powershell
+python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker.json media
+Remove-Item lab09-baseline.json,lab09-marker.json,lab09-baseline.headers,lab09-marker.headers -ErrorAction SilentlyContinue
+```
+
+Helper удаляет только два допустимых stored_name с UUID-префиксом внутри `media/lab_uploads`; он не очищает каталог целиком. Если helper сообщает 0 удалённых файлов, не используйте широкую очистку.
+
+### A.4 Retest
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabMimeUploadTests
+```
+
+Этот тест на broken подтверждает уязвимый контракт, а не исправление. После remediation повторите A.2 на исправленном пользовательском upload endpoint: валидный MP3 должен приниматься, MZ marker с двойным расширением — отклоняться до сохранения. HTTP 404 на специальном endpoint подтверждает только route isolation.
+

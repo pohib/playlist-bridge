@@ -22,12 +22,11 @@
 CLI-команды для первичной инвентаризации видимой поверхности и OpenAPI (Kali, только локальный origin):
 
 ```bash
-export LAB_BASE='http://127.0.0.1:8001'
-curl -sS "$LAB_BASE/" | grep -Eo '(href|action)="[^"]+"' | sort -u
-curl -sS -i "$LAB_BASE/api/docs/"
-curl -sS -i "$LAB_BASE/api/v1/openapi.json"
+curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|action)="[^"]+"' | sort -u
+curl -sS -i "http://127.0.0.1:8001/api/docs/"
+curl -sS -i "http://127.0.0.1:8001/api/v1/openapi.json"
 test -r /usr/share/seclists/Discovery/Web-Content/common.txt
-ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "$LAB_BASE/FUZZ" -mc all -fc 404 -rate 5 -t 5
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "http://127.0.0.1:8001/FUZZ" -mc all -fc 404 -rate 5 -t 5
 ```
 
 После discovery повторите фактический object-read request с owner.cookies и reader.cookies. ffuf не используется для перебора UUID: идентификаторы берутся только из собственных synthetic responses.
@@ -119,79 +118,37 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 **Приложения:** E-01 описание двух ролей и синтетических данных; E-02 owner request/response; E-03 attacker request/response; E-04 queryset/diff; E-05 retest. Указать дату, SHA-256 и содержание каждого доказательства.
 
-## Приложение A. Разбор команд IDOR-проверки
+## Приложение A. Полное CLI-воспроизведение без shell-переменных
 
-Найдите запрос чтения плейлиста через интерфейс и DevTools Network и используйте две независимые сессии owner и reader. Флаг curl -b прикрепляет cookie jar соответствующего пользователя; не смешивайте файлы сессий. Сначала owner должен получить собственный объект, затем reader запрашивает тот же UUID. IDOR подтверждается только если reader получает заранее известные приватные данные; HTTP 200 без проверки тела недостаточно. Контроль — собственный объект reader и несуществующий UUID.
-
-
-### A.1 Команды сравнения субъектов
-
-    curl -sS -i -b owner.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
-    curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
-    curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
-
--b прикрепляет cookie jar соответствующего пользователя; owner.cookies и reader.cookies должны быть получены в независимых сессиях. Первый UUID — плейлист owner, второй — собственный плейлист reader, оба создаются `scripts/security/broken_lab_dast_bootstrap.py`. Первый запрос — owner control (200), второй — IDOR proof от reader (ошибочно 200 с owner track marker), третий — negative control (reader читает собственный объект, 200). Для других аккаунтов используйте UUID из фактического HTTP-ответа. Сначала owner должен получить объект, затем reader запрашивает тот же ID. Сравните JSON body и заранее известный приватный marker, а не только HTTP status. Ретест должен запретить чужой ID и сохранить доступ к собственному объекту. Для проверки исправленного реального маршрута используйте URL, метод и ID, зафиксированные на этапе discovery (не подставляйте лабораторный /_lab/ URL, если он исключён из protected URLconf):
+### A.1 Разведка объектных маршрутов (Kali)
 
 ```bash
-read -r -p 'Path собственного объекта reader (начинается с /): ' READER_OBJECT_PATH
-read -r -p 'Path объекта owner для проверки запрета (начинается с /): ' OWNER_OBJECT_PATH
-for path in "$READER_OBJECT_PATH" "$OWNER_OBJECT_PATH"; do
-  case "$path" in /*) ;; *) printf 'Отказ: путь должен начинаться с /\\n' >&2; exit 1 ;; esac
-  case "$path" in //*|*://*) printf 'Отказ: разрешён только относительный путь на локальном origin\\n' >&2; exit 1 ;; esac
-done
-curl -sS -i -b reader.cookies "http://127.0.0.1:8001$READER_OBJECT_PATH"
-curl -sS -i -b reader.cookies "http://127.0.0.1:8001$OWNER_OBJECT_PATH"
+curl -sS -i http://127.0.0.1:8001/library/
+curl -sS -i http://127.0.0.1:8001/api/docs/
+curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
+curl -sS http://127.0.0.1:8001/ | grep -Eo 'href="[^"]+"|action="[^"]+"'
 ```
 
-Ожидается доступ к собственному объекту и отказ/404 для чужого; сверяйте тело и отсутствие чужих markers, а не только статус. Если реальный endpoint использует другой метод или параметры, повторите фактический запрос из DevTools, сохранив все поля кроме идентификатора объекта.
+Bootstrap создаёт фиксированные синтетические UUID, поэтому ниже нет необходимости искать или подставлять идентификаторы.
 
-
-**Подготовка сессий и synthetic fixtures:** см. [KALI-QUICKSTART.md](KALI-QUICKSTART.md), разделы 2–4.
-
-
-### A.2 Полный CLI-сценарий: baseline владельца, подмена ID, negative control и retest
-
-Получите отдельные owner.cookies и reader.cookies по KALI-QUICKSTART.md, раздел 4. Не объединяйте cookie jars и не передавайте пароль в командной строке. В подготовленном bootstrap используются два известных synthetic UUID:
+### A.2 Owner baseline, reader baseline, IDOR и negative control
 
 ```bash
-export LAB_BASE='http://127.0.0.1:8001'
-OWNER_ID='30000000-0000-4000-8000-000000000001'
-READER_ID='40000000-0000-4000-8000-000000000002'
-MISSING_ID='50000000-0000-4000-8000-000000000099'
-curl -sS -i -b owner.cookies "$LAB_BASE/_lab/idor/playlists/$OWNER_ID/"
-curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/$READER_ID/"
-curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/$OWNER_ID/"
-curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/$MISSING_ID/"
+curl -sS -i -b owner.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000-0000-4000-8000-000000000099/
 ```
 
-Переменные задают только идентификаторы синтетических объектов. Первый запрос — owner control: владелец получает собственный приватный плейлист. Второй — reader control: читатель получает собственный плейлист. Третий — проверка IDOR: тот же reader запрашивает UUID владельца. Четвёртый — negative control с несуществующим UUID. -b выбирает сессию субъекта; -i показывает статус и заголовки; -sS скрывает progress meter и сохраняет ошибки. На уязвимом маршруте ожидается HTTP 200 для первых трёх запросов, причём третий ответ содержит LAB DAST owner private playlist и LAB DAST owner private track; несуществующий объект должен вернуть 404. Одного HTTP 200 недостаточно — сравните JSON body с заранее известными synthetic markers.
+Ожидается: owner читает свой объект (200); reader читает свой объект (200); reader ошибочно читает owner object (200 с title `LAB DAST owner private playlist` и owner track marker); отсутствующий UUID возвращает 404. IDOR подтверждён только при наличии чужого приватного содержимого в третьем ответе.
 
-Если bootstrap использует другой набор фикстур или создавались собственные тестовые объекты, замените UUID на значения, полученные из реальных ответов владельца. Не перебирайте идентификаторы и не проверяйте чужие реальные аккаунты.
-
-Whitebox-проверка выполняется в PowerShell на Windows-хосте:
-
-```powershell
-rg -n "insecure_playlist_export|LibraryPlaylist.objects|get_object_or_404|library_profile|profile_id" transfer config
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabIdorTests
-```
-
-rg -n выводит файл и номер строки для проверки view, queryset и связи с профилем. Django test class проверяет, что owner читает объект и что уязвимый обработчик ошибочно отдаёт его другому пользователю. Этот тест — regression proof уязвимого сценария, а не тест исправленного кода. После исправления добавьте/запустите отдельный regression test, где owner получает 200, reader получает 403/404 и тело ответа не содержит чужих полей. Проверяйте отдельно соседние update/delete/export операции: этот LAB подтверждает только чтение.
-
-
-## Приложение B. CLI-разведка объектного API и сравнение субъектов
+### A.3 Retest защищённого маршрута
 
 ```bash
-export LAB_HOST='127.0.0.1'
-export LAB_BASE="http://$LAB_HOST:8001"
-nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
-whatweb -a 1 "$LAB_BASE/"
-curl -sS "$LAB_BASE/" -o lab04-index.html
-grep -Eo 'href="[^"]+"|action="[^"]+"' lab04-index.html | sort -u
-curl -sS -i -b owner.cookies "$LAB_BASE/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/"
-curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/"
-curl -sS -i -b reader.cookies "$LAB_BASE/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/"
+curl -sS -i -b owner.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/
+curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/40000000-0000-4000-8000-000000000002/
+curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/
 ```
 
-Nmap/WhatWeb выполняют fingerprint; `grep -Eo` извлекает ссылки и form actions из HTML. Фактические API-вызовы дополнительно найдите через DevTools → Network при открытии плейлиста. Первый GET — контроль владельца; второй — тот же UUID от reader; третий — контроль доступа reader к собственному UUID. Cookie jars должны быть независимыми и созданы по KALI-QUICKSTART.
+Ожидается, что owner и reader видят только собственные объекты, а reader не получает owner metadata. Если fixtures не загружены в базу защищённого профиля, HTTP 404/пустой объект не доказывает исправление — сначала выполните bootstrap из KALI-QUICKSTART.
 
-IDOR подтверждён только если второй ответ раскрывает приватный title/track marker объекта owner. HTTP 200 без сравнения содержимого недостаточен. Ожидаемые ответы fixture: owner 200, reader на чужой объект ошибочно 200, reader на свой объект 200. Сохраните обезличенные JSON-ответы. Retest: reader получает 403/404 на чужой UUID, но сохраняет доступ к своему объекту; owner продолжает читать свой объект.
