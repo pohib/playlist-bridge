@@ -445,7 +445,7 @@ def insecure_django_range_lookup(request):
                 )
                 # Force the playlist join without adding a bound parameter
                 # ahead of the vulnerable bilateral-transform parameters.
-                .filter(source_track__playlist__id__isnull=False)
+                .filter(source_track__playlist__title__isnull=False)
                 .filter(
                     source_track__title__lab_bilateral_lower__in=[
                         None,
