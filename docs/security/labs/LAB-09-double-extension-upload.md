@@ -162,7 +162,7 @@ rg -n показывает путь и номер строки совпаден�
 3. Установить, куда сохраняется файл и какие имена/пути доступны пользователю. Команда показывает storage API и формирование имени, не перечисляя содержимое media:
 
    ```bash
-   rg -n -C 4 'default_storage|MEDIA_ROOT|stored_name|save\\(|name=' transfer/vulnerable_views.py transfer
+   rg -n -C 4 'default_storage|MEDIA_ROOT|stored_name|save\(|name=' transfer/vulnerable_views.py transfer
    ```
 
 4. Сопоставить с защищённой реализацией transfer/services/library_upload_management.py: allowlist суффиксов, лимит размера и проверка аудиосигнатуры:
@@ -174,13 +174,13 @@ rg -n показывает путь и номер строки совпаден�
 5. Проследить playback route transfer/library_local_playback_views.py: он открывает файл как bytes и возвращает StreamingHttpResponse; он не вызывает shell/subprocess и не запускает загруженный файл:
 
    ```bash
-   rg -n -C 5 'StreamingHttpResponse|default_storage|subprocess|Popen|os\\.system|shell=True' transfer/library_local_playback_views.py
+   rg -n -C 5 'StreamingHttpResponse|default_storage|subprocess|Popen|os\.system|shell=True' transfer/library_local_playback_views.py
    ```
 
 6. Зафиксировать, что штатный playback в текущей реализации является передачей байтов клиенту, а не серверным исполнением. Команда проверяет отсутствие process-execution sinks в playback view:
 
    ```bash
-   rg -n 'subprocess|Popen|os\\.system|eval\\(|exec\\(' transfer/library_local_playback_views.py
+   rg -n 'subprocess|Popen|os\.system|eval\(|exec\(' transfer/library_local_playback_views.py
    ```
 
    Пустой вывод — отсутствие этих маркеров в указанном файле, а не доказательство безопасности всех компонентов приложения.
