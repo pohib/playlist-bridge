@@ -118,10 +118,15 @@ def validate_guides(errors: list[str]) -> None:
             errors.append(f"{path.name}: cannot locate ordered Blackbox and Whitebox sections")
         else:
             blackbox_text = text[blackbox_start.start():whitebox_start.start()]
-            if not re.search(r"^#{3,4} .*?(?:эксплуатац|exploit)", blackbox_text, re.IGNORECASE | re.MULTILINE):
+            exploit_section = re.search(
+                r"^#{3,4} .*?(?:эксплуатац|exploit)[^\n]*\n([\s\S]*?)(?=^#{1,4} |\\Z)",
+                blackbox_text,
+                re.IGNORECASE | re.MULTILINE,
+            )
+            if not exploit_section:
                 errors.append(f"{path.name}: missing a dedicated exploitation subsection inside Blackbox")
-            elif not re.search(r"```bash[\s\S]*?```", blackbox_text, re.IGNORECASE):
-                errors.append(f"{path.name}: Blackbox exploitation subsection has no fenced Bash commands")
+            elif not re.search(r"```bash[\s\S]*?```", exploit_section.group(1), re.IGNORECASE):
+                errors.append(f"{path.name}: exploitation subsection has no directly runnable Bash commands")
 
         # Guides keep executable commands beside the corresponding methodology
         # step. Do not require a second, duplicated Appendix A transcript.
