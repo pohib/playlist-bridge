@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify the fixed Django truncatechars_html behavior in an isolated runtime."""
 
-from django import get_version
+import django
 from django.conf import settings
 from django.template import Context, Engine
 from django.utils.safestring import mark_safe
@@ -26,7 +26,7 @@ def render(value: str) -> str:
 
 
 def main() -> None:
-    version = get_version()
+    version = django.get_version()
     if version != EXPECTED_VERSION:
         raise SystemExit(
             f"Expected patched Django {EXPECTED_VERSION}, got {version}"
