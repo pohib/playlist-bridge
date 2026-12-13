@@ -593,6 +593,7 @@ class BrokenLabDjangoCve2026Tests(TestCase):
         )
         self.assertTrue(payload["range_variant"]["query_completed"])
         self.assertGreaterEqual(payload["range_variant"]["synthetic_result_count"], 1)
+        self.assertEqual(payload["range_variant"]["synthetic_titles"], ["LAB-13 synthetic range canary"])
         self.assertEqual(payload["in_variant"]["transform"], "bilateral")
         self.assertEqual(payload["in_variant"]["json_key_transform"], "candidates__x%sy")
         self.assertEqual(payload["in_variant"]["rhs_count"], 3)

@@ -362,7 +362,7 @@ import sys
 
 payload = json.load(open(sys.argv[1], encoding="utf-8"))
 variant = payload["range_variant"]
-if not variant["query_completed"] or variant["synthetic_result_count"] < 1:
+if not variant["query_completed"] or "LAB DAST reader private playlist" not in variant["synthetic_titles"]:
     raise SystemExit(f"LAB-13 range query did not return the reader canary: {variant}")
 PY
 grep -q '"lookup": "in"' "$TMP_DIR/lab13.json"
