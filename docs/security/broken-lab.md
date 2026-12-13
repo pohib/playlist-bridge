@@ -38,7 +38,7 @@
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
 ```
 
-Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются Django 6.1.3, GDAL с системной библиотекой, NLTK 3.9.4, его обязательные runtime-зависимости (`click`, `joblib`, `regex`, `tqdm`) и Requests 2.30.0. В CI эти же уязвимые версии и необходимые runtime-зависимости устанавливаются только в изолированное окружение job `tests` ветки `broken`, чтобы выполнить regression tests CVE-сценариев. Они не устанавливаются в обычный CI/Docker image. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются. В текущем CI job `broken-lab-dast` также проверяет LAB-13 и LAB-14: ORM SQLi сценарии и безопасную запись синтетического TIFF в выделенный временный каталог.
+Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются Django 6.1.3, GDAL с системной библиотекой, NLTK 3.9.4, его обязательные runtime-зависимости (`click`, `joblib`, `regex`, `tqdm`) и Requests 2.30.0. В CI эти же уязвимые версии и необходимые runtime-зависимости устанавливаются только в изолированное окружение job `tests` ветки `broken`, чтобы выполнить regression tests CVE-сценариев. Они не устанавливаются в обычный CI/Docker image. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются. В текущем CI job `broken-lab-dast` также проверяет LAB-13 и LAB-14: LAB-13 требует фактические synthetic canaries из обоих ORM-векторов (`range` и bilateral `__in`), а LAB-14 проверяет безопасную запись синтетического TIFF в выделенный временный каталог.
 
 ## 2. Запуск CI и политика проверок
 
