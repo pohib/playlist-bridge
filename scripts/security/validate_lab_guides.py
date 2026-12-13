@@ -56,7 +56,7 @@ def validate_guides(errors: list[str]) -> None:
             "preconditions": re.search(r"предуслов|precondition", text, re.IGNORECASE),
             "tools": re.search(r"инструмент|tooling|Burp|Nmap|WhatWeb|curl", text, re.IGNORECASE),
             "CLI walkthrough": re.search(
-                r"^#{1,4} .*?(?:Приложение A|разбор команд|command walkthrough)",
+                r"^#{1,4} .*?(?:Приложение A|разбор команд|command walkthrough|Командный сценарий)",
                 text,
                 re.IGNORECASE | re.MULTILINE,
             ),
@@ -110,22 +110,21 @@ def validate_guides(errors: list[str]) -> None:
         if not re.search(r"\bcurl\b", text, re.IGNORECASE):
             errors.append(f"{path.name}: missing CLI-first curl workflow")
 
-        appendix_match = re.search(
-            r"^## Приложение A\b[\s\S]*?(?=^## |\Z)",
-            text,
-            re.IGNORECASE | re.MULTILINE,
-        )
-        appendix_text = appendix_match.group(0) if appendix_match else ""
-        if not re.search(r"\`\`\`bash\s*\n[\s\S]*?\`\`\`", appendix_text):
-            errors.append(
-                f"{path.name}: Appendix A must contain a fenced, directly executable Bash walkthrough"
+        # Guides keep executable commands beside the corresponding methodology
+        # step. Do not require a second, duplicated Appendix A transcript.
+        bash_blocks = re.findall(r"```bash\\s*\\n([\\s\\S]*?)```", text, re.IGNORECASE)
+        if not bash_blocks:
+            errors.append(f"{path.name}: missing fenced Bash commands for Kali walkthrough")
+        elif not any(
+            re.search(
+                r"^\\s*(?:curl|python3|sqlmap|ffuf|nmap|whatweb|nikto|git|sha256sum|file|docker)\\b",
+                block,
+                re.IGNORECASE | re.MULTILINE,
             )
-        elif not re.search(
-            r"^\s*(?:curl|python3|sqlmap|ffuf|nmap|whatweb|nikto|git|sha256sum|file)\b",
-            appendix_text,
-            re.IGNORECASE | re.MULTILINE,
+            for block in bash_blocks
         ):
-            errors.append(f"{path.name}: Appendix A Bash block has no executable CLI command")
+            errors.append(f"{path.name}: Bash walkthrough has no directly executable CLI command")
+
 
         # Shared scope/fingerprint commands belong in KALI-QUICKSTART, not in
         # every LAB. Keep each guide focused on its vulnerability-specific flow.
