@@ -47,6 +47,14 @@ curl -sS -i http://127.0.0.1:8001/sitemap.xml
 curl -sS http://127.0.0.1:8001/ | grep -Eo '(href|src)="[^"]+"'
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет GET запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS -i http://127.0.0.1:8001/robots.txt` — Отправляет GET запрос на `http://127.0.0.1:8001/robots.txt`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS -i http://127.0.0.1:8001/sitemap.xml` — Отправляет GET запрос на `http://127.0.0.1:8001/sitemap.xml`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS http://127.0.0.1:8001/ | grep -Eo '(href|src)="[^"]+"'` — Отправляет GET запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки.
+
+
 В базовом шаблоне подключён конкретный JS: `/static/transfer/js/app.js?v=20261129-02`. Получите его без угадывания пути:
 
 ```bash
@@ -54,6 +62,13 @@ curl -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8001/static/t
 grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js
 sha256sum lab02-app.js
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'` — Отправляет GET запрос на `http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-D` сохраняет response headers в указанный файл; `-o` сохраняет response body в указанный файл.
+- `grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js` — `grep` ищет заданный шаблон в полученном HTML/файле; `-E` включает расширенное регулярное выражение, `-i` игнорирует регистр, `-n` показывает номера строк, `-F` ищет буквальную строку, `-o` выводит только совпавший фрагмент.
+- `sha256sum lab02-app.js` — `sha256sum` вычисляет SHA-256 перечисленных файлов, чтобы связать доказательства с паспортом тест-кейса.
+
 
 Совпадение имени поля — только повод проверить контекст. Не выводите и не копируйте секрет в отчёт; публичный client ID не равен client secret.
 
@@ -73,6 +88,11 @@ sha256sum lab02-app.js
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY))"
 ```
 
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY))"` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
+
 ### Командный сценарий: Whitebox-поиск и эффективная конфигурация
 
 ```powershell
@@ -80,6 +100,13 @@ git branch --show-current
 git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | ForEach-Object { $_ -replace '(:[0-9]+):.*', '$1:<REDACTED>' }
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
 ```
+
+**Пояснение каждой команды:**
+
+- `git branch --show-current` — `git branch --show-current` выводит текущую ветку; для лабораторного прогона ожидается `broken`.
+- `git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | ForEach-Object { $_ -replace '(:[0-9]+):.*', '$1:<REDACTED>' }` — `git grep` ищет шаблон только в отслеживаемых Git файлах; исключения после `--` ограничивают типы файлов.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
 
 Первая команда должна показать `broken`. Git grep ищет tracked-файлы, PowerShell маскирует совпавшее содержимое, Django shell показывает наличие/длину ключа без раскрытия значения.
 
@@ -116,6 +143,15 @@ curl.exe -sS -i http://127.0.0.1:8000/
 curl.exe -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02'
 docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml down` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `down` останавливает и удаляет контейнеры этого Compose-проекта.
+- `docker compose -f compose.yaml up -d --build` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `up` запускает сервисы; `--build` пересобирает образы; `-d` запускает в фоне.
+- `curl.exe -sS -i http://127.0.0.1:8000/` — Отправляет GET запрос на `http://127.0.0.1:8000/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl.exe -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02'` — Отправляет GET запрос на `http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-D` сохраняет response headers в указанный файл; `-o` сохраняет response body в указанный файл.
+- `docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
 
 Ожидается DEBUG=False, ключ поступает из environment/secret store, клиентский bundle не содержит серверных credentials. Все запросы ниже используют фиксированные пути, без интерактивного ввода и shell-переменных.
 

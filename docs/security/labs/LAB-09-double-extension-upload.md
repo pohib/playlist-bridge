@@ -39,6 +39,12 @@ curl -sS -i http://127.0.0.1:8001/
 curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|type=.file|enctype=.multipart/form-data|audio|upload'
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+- `curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|type=.file|enctype=.multipart/form-data|audio|upload'` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках.
+
+
 Fixture принимает multipart field `audio_file`. Он изолирован в vulnerable URLconf; не утверждайте, что штатная пользовательская загрузка использует этот handler.
 
 
@@ -60,6 +66,22 @@ cat lab09-marker.json
 rm -f lab09-baseline.mp3 lab09-proof.bin
 ```
 
+**Пояснение каждой команды:**
+
+- `sudo apt update` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `sudo apt install -y ffmpeg` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -q:a 9 -acodec libmp3lame lab09-baseline.mp3` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `file lab09-baseline.mp3` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `ffprobe -v error -show_entries format=format_name,duration -of default=noprint_wrappers=1 lab09-baseline.mp3` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `curl -sS -D lab09-baseline.headers -o lab09-baseline.json -b reader.cookies -F 'audio_file=@lab09-baseline.mp3;filename=baseline.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/upload/mime/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-D` сохраняет headers в файл; `-o` сохраняет response body; `-b` отправляет cookies из соответствующего jar; `-F` отправляет multipart/form-data.
+- `printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > lab09-proof.bin` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `curl -sS -D lab09-marker.headers -o lab09-marker.json -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/upload/mime/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-D` сохраняет headers в файл; `-o` сохраняет response body; `-b` отправляет cookies из соответствующего jar; `-F` отправляет multipart/form-data.
+- `curl -sS -i -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe;type=application/octet-stream' http://127.0.0.1:8001/_lab/upload/mime/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/upload/mime/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar; `-F` отправляет multipart/form-data.
+- `cat lab09-baseline.json` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `cat lab09-marker.json` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `rm -f lab09-baseline.mp3 lab09-proof.bin` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+
+
 Baseline должен вернуть accepted=true. Positive marker также принимается и возвращает `content_starts_with_mz=true`, `execution_performed=false`. Negative control должен вернуть HTTP 415. Marker — обычный текст, не исполняемый PE. Не запускайте файл.
 
 
@@ -75,6 +97,12 @@ Baseline должен вернуть accepted=true. Positive marker также �
 rg -n "insecure_mime_upload|audio_file|content_type|stored_name|default_storage|execution_performed|MEDIA_ROOT" transfer config
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "from django.conf import settings; print('MEDIA_ROOT_CONFIGURED=', bool(settings.MEDIA_ROOT))"
 ```
+
+**Пояснение каждой команды:**
+
+- `rg -n "insecure_mime_upload|audio_file|content_type|stored_name|default_storage|execution_performed|MEDIA_ROOT" transfer config` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "from django.conf import settings; print('MEDIA_ROOT_CONFIGURED=', bool(settings.MEDIA_ROOT))"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
 
 rg -n показывает путь и номер строки совпадения; сопоставьте обработчик, multipart field, MIME/suffix проверки и storage. Django-команда выводит только факт конфигурации MEDIA_ROOT, не абсолютный путь и не содержимое каталога.
 
@@ -106,6 +134,12 @@ python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker
 Remove-Item lab09-baseline.json,lab09-marker.json,lab09-baseline.headers,lab09-marker.headers -ErrorAction SilentlyContinue
 ```
 
+**Пояснение каждой команды:**
+
+- `python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker.json media` — Запускает лабораторный helper с явно указанными файлами/режимом; helper ограничивает действия созданными LAB-артефактами.
+- `Remove-Item lab09-baseline.json,lab09-marker.json,lab09-baseline.headers,lab09-marker.headers -ErrorAction SilentlyContinue` — `Remove-Item` удаляет только перечисленные временные файлы.
+
+
 Helper удаляет только два допустимых stored_name с UUID-префиксом внутри `media/lab_uploads`; он не очищает каталог целиком. Если helper сообщает 0 удалённых файлов, не используйте широкую очистку.
 
 
@@ -115,6 +149,11 @@ Helper удаляет только два допустимых stored_name с UU
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabMimeUploadTests
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabMimeUploadTests` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает regression test.
+
 
 Этот тест на broken подтверждает уязвимый контракт, а не исправление. После remediation повторите A.2 на исправленном пользовательском upload endpoint: валидный MP3 должен приниматься, MZ marker с двойным расширением — отклоняться до сохранения. HTTP 404 на специальном endpoint подтверждает только route isolation.
 

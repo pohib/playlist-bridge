@@ -54,6 +54,14 @@ curl -sS -i http://127.0.0.1:8001/accounts/register/
 curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|method=|action=|csrfmiddlewaretoken'
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет GET запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS -i http://127.0.0.1:8001/accounts/login/` — Отправляет GET запрос на `http://127.0.0.1:8001/accounts/login/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS -i http://127.0.0.1:8001/accounts/register/` — Отправляет GET запрос на `http://127.0.0.1:8001/accounts/register/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|method=|action=|csrfmiddlewaretoken'` — Отправляет GET запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки.
+
+
 В этой лабораторной работе изменяющий fixture endpoint фиксирован: `POST /_lab/csrf/change-state/`. Он не является утверждением, что такой маршрут присутствует в обычном пользовательском интерфейсе.
 
 
@@ -70,6 +78,12 @@ rg -n "CsrfViewMiddleware|csrf_exempt|insecure_csrf_state_change|lab_csrf_value"
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE=', 'django.middleware.csrf.CsrfViewMiddleware' in settings.MIDDLEWARE); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
 ```
 
+**Пояснение каждой команды:**
+
+- `rg -n "CsrfViewMiddleware|csrf_exempt|insecure_csrf_state_change|lab_csrf_value" config transfer` — `rg` рекурсивно ищет указанное выражение по файлам исходного кода.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE=', 'django.middleware.csrf.CsrfViewMiddleware' in settings.MIDDLEWARE); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
+
 rg -n показывает места подключения/отключения middleware, декораторы исключения, обработчик и session marker; Django shell печатает только безопасные эффективные настройки.
 2. Проследите URL до `insecure_csrf_state_change`.
 3. Убедитесь, что view действительно меняет сессионное состояние.
@@ -82,6 +96,11 @@ rg -n показывает места подключения/отключени�
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCsrfTests
 ```
 
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCsrfTests` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает указанный regression test.
+
+
 Зафиксируйте фактический вывод. В тесте должны быть две ветки: vulnerable POST без токена проходит; контрольная конфигурация с middleware отклоняет запрос без токена и принимает с корректным токеном.
 
 ### Командный сценарий: POST без CSRF-токена и контроль сессии
@@ -90,6 +109,12 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 curl -sS -D lab03-csrf.headers -o lab03-csrf.json -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-CLI-PROOF' http://127.0.0.1:8001/_lab/csrf/change-state/
 curl -sS -i -X POST --data-urlencode 'value=LAB-CSRF-NO-SESSION' http://127.0.0.1:8001/_lab/csrf/change-state/
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS -D lab03-csrf.headers -o lab03-csrf.json -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-CLI-PROOF' http://127.0.0.1:8001/_lab/csrf/change-state/` — Отправляет POST запрос на `http://127.0.0.1:8001/_lab/csrf/change-state/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-D` сохраняет response headers в указанный файл; `-o` сохраняет response body в указанный файл; `-b` отправляет cookies из указанного cookie jar; `-X POST` задаёт метод POST; `--data-urlencode` URL-кодирует передаваемые поля.
+- `curl -sS -i -X POST --data-urlencode 'value=LAB-CSRF-NO-SESSION' http://127.0.0.1:8001/_lab/csrf/change-state/` — Отправляет POST запрос на `http://127.0.0.1:8001/_lab/csrf/change-state/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод; `-X POST` задаёт метод POST; `--data-urlencode` URL-кодирует передаваемые поля.
+
 
 Первый запрос должен вернуть HTTP 200 и JSON `{"changed":true,"value":"LAB-CSRF-CLI-PROOF"}`, хотя CSRF token не передан. Второй запрос без сессии должен перенаправляться на login. Это доказывает отсутствие CSRF-проверки у fixture handler, но не автоматически доказывает cross-site отправку cookie браузером.
 
@@ -112,6 +137,12 @@ curl -sS -i -X POST --data-urlencode 'value=LAB-CSRF-NO-SESSION' http://127.0.0.
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE_ENABLED=', any('CsrfViewMiddleware' in item for item in settings.MIDDLEWARE))"
 curl.exe -sS -i -b reader.cookies -X POST --data-urlencode "value=LAB-CSRF-PROTECTED-ROUTE" http://127.0.0.1:8000/_lab/csrf/change-state/
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE_ENABLED=', any('CsrfViewMiddleware' in item for item in settings.MIDDLEWARE))"` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере.
+- `curl.exe -sS -i -b reader.cookies -X POST --data-urlencode "value=LAB-CSRF-PROTECTED-ROUTE" http://127.0.0.1:8000/_lab/csrf/change-state/` — Отправляет POST запрос на `http://127.0.0.1:8000/_lab/csrf/change-state/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод; `-b` отправляет cookies из указанного cookie jar; `-X POST` задаёт метод POST; `--data-urlencode` URL-кодирует передаваемые поля.
+
 
 В vulnerable profile middleware отсутствует. HTTP 404 на порту 8000 подтверждает только, что специальный LAB endpoint не опубликован в защищённом URLconf. Полноценный retest исправления требует включённого middleware и отдельной проверки реального state-changing view: POST без токена отклонён, штатная форма с токеном работает. Не называйте route isolation исправлением CSRF.
 

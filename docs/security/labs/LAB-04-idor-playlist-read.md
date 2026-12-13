@@ -52,6 +52,14 @@ curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
 curl -sS http://127.0.0.1:8001/ | grep -Eo 'href="[^"]+"|action="[^"]+"'
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/library/` — Отправляет GET запрос на `http://127.0.0.1:8001/library/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS -i http://127.0.0.1:8001/api/docs/` — Отправляет GET запрос на `http://127.0.0.1:8001/api/docs/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json` — Отправляет GET запрос на `http://127.0.0.1:8001/api/v1/openapi.json`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS http://127.0.0.1:8001/ | grep -Eo 'href="[^"]+"|action="[^"]+"'` — Отправляет GET запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки.
+
+
 Bootstrap создаёт фиксированные синтетические UUID, поэтому ниже нет необходимости искать или подставлять идентификаторы.
 
 
@@ -74,6 +82,11 @@ Bootstrap создаёт фиксированные синтетические U
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabIdorTests
 ```
 
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabIdorTests` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает указанный regression test.
+
+
 Ожидаемая структура теста: owner читает свой объект; tester также читает чужой объект на vulnerable view. Убедитесь, что тест действительно проверяет уникальное содержимое, а не только HTTP 200.
 
 ### Командный сценарий: сравнение owner/reader и подтверждение IDOR
@@ -84,6 +97,14 @@ curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000
 curl -sS -D lab04-idor.headers -o lab04-idor.json -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
 curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000-0000-4000-8000-000000000099/
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS -i -b owner.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/` — Отправляет GET запрос на `http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод; `-b` отправляет cookies из указанного cookie jar.
+- `curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/` — Отправляет GET запрос на `http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод; `-b` отправляет cookies из указанного cookie jar.
+- `curl -sS -D lab04-idor.headers -o lab04-idor.json -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/` — Отправляет GET запрос на `http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-D` сохраняет response headers в указанный файл; `-o` сохраняет response body в указанный файл; `-b` отправляет cookies из указанного cookie jar.
+- `curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000-0000-4000-8000-000000000099/` — Отправляет GET запрос на `http://127.0.0.1:8001/_lab/idor/playlists/50000000-0000-4000-8000-000000000099/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод; `-b` отправляет cookies из указанного cookie jar.
+
 
 Ожидается: owner читает свой объект (200); reader читает свой объект (200); reader ошибочно читает owner object (200 с title `LAB DAST owner private playlist` и owner track marker); отсутствующий UUID возвращает 404. IDOR подтверждён только при наличии чужого приватного содержимого в третьем ответе.
 
@@ -107,6 +128,13 @@ curl -sS -i -b owner.cookies http://127.0.0.1:8000/library/30000000-0000-4000-80
 curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/40000000-0000-4000-8000-000000000002/
 curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS -i -b owner.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/` — Отправляет GET запрос на `http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод; `-b` отправляет cookies из указанного cookie jar.
+- `curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/40000000-0000-4000-8000-000000000002/` — Отправляет GET запрос на `http://127.0.0.1:8000/library/40000000-0000-4000-8000-000000000002/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод; `-b` отправляет cookies из указанного cookie jar.
+- `curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/` — Отправляет GET запрос на `http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод; `-b` отправляет cookies из указанного cookie jar.
+
 
 Ожидается, что owner и reader видят только собственные объекты, а reader не получает owner metadata. Если fixtures не загружены в базу защищённого профиля, HTTP 404/пустой объект не доказывает исправление — сначала выполните bootstrap из KALI-QUICKSTART.
 

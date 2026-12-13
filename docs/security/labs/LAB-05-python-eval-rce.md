@@ -51,6 +51,14 @@ curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
 curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|textarea|input|expression|evaluate'
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers.
+- `curl -sS -i http://127.0.0.1:8001/api/docs/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/api/docs/`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers.
+- `curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/api/v1/openapi.json`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers.
+- `curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|textarea|input|expression|evaluate'` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и показывает ошибки.
+
+
 Fixture endpoint `/_lab/rce/evaluate/` изолирован в vulnerable URLconf и не обязан иметь ссылку в интерфейсе. В отчёте отделяйте обнаружение реального workflow от проверки заранее известного учебного endpoint.
 
 
@@ -67,6 +75,12 @@ rg -n "insecure_expression_evaluator|eval[(]|exec[(]|compile[(]|expression" tran
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os; print('WEB_UID=', os.getuid(), 'WEB_GID=', os.getgid())"
 ```
 
+**Пояснение каждой команды:**
+
+- `rg -n "insecure_expression_evaluator|eval[(]|exec[(]|compile[(]|expression" transfer config` — `rg` ищет вызов/функцию в исходниках и показывает файл/строку.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os; print('WEB_UID=', os.getuid(), 'WEB_GID=', os.getgid())"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
+
 rg -n показывает путь и номер строки каждого совпадения; шаблон ищет уязвимый view, вызовы eval/exec/compile и имя входного поля. Команда внутри web-контейнера выводит только UID/GID процесса, не переменные окружения и не секреты.
 
 1. Проследить маршрут до `insecure_expression_evaluator`.
@@ -81,6 +95,11 @@ rg -n показывает путь и номер строки каждого с
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests
 ```
 
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает названный regression test.
+
+
 Фактический вывод теста является доказательством только после успешного запуска. Зафиксируйте тестовую команду и commit SHA.
 
 ### Командный сценарий: безопасный PoC выполнения выражения
@@ -90,6 +109,13 @@ curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=1+1' http://1
 curl -sS -D lab05-rce.headers -o lab05-rce.json -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-CLI-MARKER')" http://127.0.0.1:8001/_lab/rce/evaluate/
 curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=__import__(invalid)' http://127.0.0.1:8001/_lab/rce/evaluate/
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=1+1' http://127.0.0.1:8001/_lab/rce/evaluate/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/rce/evaluate/`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers; `-b` отправляет cookies из jar; `-X POST` задаёт POST; `--data-urlencode` кодирует поля формы/query.
+- `curl -sS -D lab05-rce.headers -o lab05-rce.json -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-CLI-MARKER')" http://127.0.0.1:8001/_lab/rce/evaluate/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/rce/evaluate/`. `-sS` скрывает progress meter и показывает ошибки; `-D` сохраняет headers; `-o` сохраняет body; `-b` отправляет cookies из jar; `-X POST` задаёт POST; `--data-urlencode` кодирует поля формы/query.
+- `curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=__import__(invalid)' http://127.0.0.1:8001/_lab/rce/evaluate/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/rce/evaluate/`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers; `-b` отправляет cookies из jar; `-X POST` задаёт POST; `--data-urlencode` кодирует поля формы/query.
+
 
 Первый запрос — арифметический baseline и должен вернуть result `2`. Второй должен вернуть `LAB-RCE-CLI-MARKER`, подтверждая выполнение произвольного Python expression. Третий — negative control, ожидается HTTP 400. PoC не читает файлы, секреты и environment, не открывает сеть и не создаёт persistence.
 
@@ -112,6 +138,13 @@ rg -n "eval\(|insecure_expression_evaluator" transfer config
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests
 curl.exe -sS -i -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-RETEST')" http://127.0.0.1:8000/_lab/rce/evaluate/
 ```
+
+**Пояснение каждой команды:**
+
+- `rg -n "eval\(|insecure_expression_evaluator" transfer config` — `rg` ищет вызов/функцию в исходниках и показывает файл/строку.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает названный regression test.
+- `curl.exe -sS -i -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-RETEST')" http://127.0.0.1:8000/_lab/rce/evaluate/` — Отправляет HTTP-запрос на `http://127.0.0.1:8000/_lab/rce/evaluate/`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers; `-b` отправляет cookies из jar; `-X POST` задаёт POST; `--data-urlencode` кодирует поля формы/query.
+
 
 Тест на broken подтверждает намеренно уязвимое поведение, а HTTP 404 на порту 8000 — только изоляцию учебного endpoint. После исправления реального пользовательского workflow повторите его безопасный baseline и убедитесь, что ввод трактуется как данные, а не Python expression.
 

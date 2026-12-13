@@ -156,6 +156,12 @@ curl -sS -i http://127.0.0.1:8001/
 curl -sS http://127.0.0.1:8001/ | grep -Ein 'preview|truncate|description|comment|title'
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+- `curl -sS http://127.0.0.1:8001/ | grep -Ein 'preview|truncate|description|comment|title'` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках.
+
+
 Изолированный endpoint проверяет два upstream API Django. Он не доказывает, что пользовательский preview приложения вызывает эти API.
 
 На Docker-хосте:
@@ -163,6 +169,11 @@ curl -sS http://127.0.0.1:8001/ | grep -Ein 'preview|truncate|description|commen
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('Django:', django.get_version())"
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('Django:', django.get_version())"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
 
 
 
@@ -173,6 +184,12 @@ curl -sS --get --cookie reader.cookies --data-urlencode 'text=x" data-lab-xss="1
 grep -F '<div id="lab-preview" data-preview="x" data-lab-xss="1">' lab12-filter.html
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS --get --cookie reader.cookies --data-urlencode 'text=x" data-lab-xss="1' --data-urlencode 'limit=18' http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/ -o lab12-filter.html` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-o` сохраняет response body; `--data-urlencode` кодирует параметр; `--get` помещает параметры в query string.
+- `grep -F '<div id="lab-preview" data-preview="x" data-lab-xss="1">' lab12-filter.html` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
+
+
 
 
 ### Командный сценарий: HTTP-проверка Truncator.chars(html=True)
@@ -182,6 +199,13 @@ curl -sS --get --cookie reader.cookies --data-urlencode 'text=x" data-lab-xss="1
 grep -F '<div id="lab-preview" data-preview="x" data-lab-xss="1">' lab12-truncator.html
 sha256sum lab12-filter.html lab12-truncator.html
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS --get --cookie reader.cookies --data-urlencode 'text=x" data-lab-xss="1' --data-urlencode 'limit=18' --data-urlencode 'method=truncator' http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/ -o lab12-truncator.html` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-o` сохраняет response body; `--data-urlencode` кодирует параметр; `--get` помещает параметры в query string.
+- `grep -F '<div id="lab-preview" data-preview="x" data-lab-xss="1">' lab12-truncator.html` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
+- `sha256sum lab12-filter.html lab12-truncator.html` — `sha256sum` вычисляет SHA-256 сохранённых доказательств.
+
 
 Оба ответа на уязвимой версии должны содержать отдельный атрибут `data-lab-xss="1"`. Это inert DOM marker, не выполнение JavaScript. `Truncator.chars(html=True)` возвращает обычную строку; fixture отдельно применяет `mark_safe`, моделируя ошибочное доверие вызывающего к HTML-aware результату.
 
@@ -194,6 +218,11 @@ sha256sum lab12-filter.html lab12-truncator.html
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c 'import django; print(django.get_version())'
 ```
 
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c 'import django; print(django.get_version())'` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
+
 2. Проверьте использование фильтра и контекст шаблона:
 
 ```bash
@@ -204,6 +233,16 @@ grep -n 'Truncator(value).chars(limit, html=True)' transfer/vulnerable_views.py
 grep -n 'data-preview' transfer/templates/transfer/lab12_django_truncatechars_html.html
 grep -n 'Django==6.1.3' requirements-vulnerable.txt
 ```
+
+**Пояснение каждой команды:**
+
+- `grep -n -A35 -B5 'def insecure_django_truncatechars_html' transfer/vulnerable_views.py` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
+- `grep -n 'mark_safe' transfer/vulnerable_views.py` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
+- `grep -n 'truncatechars_html' transfer/templates/transfer/lab12_django_truncatechars_html.html` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
+- `grep -n 'Truncator(value).chars(limit, html=True)' transfer/vulnerable_views.py` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
+- `grep -n 'data-preview' transfer/templates/transfer/lab12_django_truncatechars_html.html` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
+- `grep -n 'Django==6.1.3' requirements-vulnerable.txt` — `grep` проверяет наличие точного HTML/текстового маркера; `-F` ищет буквальную строку, `-i` игнорирует регистр, `-n` выводит номера строк.
+
 
 3. Обратите внимание на `mark_safe(value)` в view и `truncatechars_html` в шаблоне: это воспроизводит штатный путь Django template filter. Фильтр помечен `is_safe=True`, поэтому safe-вход сохраняет статус safe при выводе. В реальном приложении нельзя применять `mark_safe` к произвольному пользовательскому вводу; здесь вход ограничен текстом без угловых скобок, чтобы изолировать CVE-предусловие.
 4. Сопоставьте поведение с официальным исправлением: Django изменил финальную ветку `Truncator.chars()`, чтобы экранировать chunk, который точно заполняет оставшуюся длину. Исправление для ветки Django 6.1 вошло в 6.1.4. В данном стенде намеренно закреплена версия 6.1.3 только в vulnerable overlay.
@@ -229,12 +268,24 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web \
 docker compose -f compose.yaml -f compose.vulnerable.yaml restart web
 ```
 
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web  python -m pip install --no-deps 'Django==6.1.4'` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml restart web` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay.
+
+
 После перезапуска повторите запрос из раздела 5.2. Ожидается, что кавычки в значении будут представлены как `&quot;`, а `data-lab-xss` больше не будет отдельным DOM-атрибутом. Затем проверьте штатный preview и обычные страницы приложения. Для возврата к воспроизводимому уязвимому состоянию пересоздайте overlay с build:
 
 ```bash
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
 docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml down` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `down` останавливает лабораторный профиль.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `up` запускает сервисы; `--build` пересобирает образы.
+
 
 Эта операция пересоздаёт лабораторное окружение; используйте только отдельную тестовую базу и synthetic data.
 
@@ -256,6 +307,12 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python scripts/security/verify_lab12_fixed_django.py
 curl.exe -sS -i --get --data-urlencode 'text=x" data-lab-xss="1' --data-urlencode 'limit=18' http://127.0.0.1:8000/_lab/cve/django-truncatechars-html/
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python scripts/security/verify_lab12_fixed_django.py` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+- `curl.exe -sS -i --get --data-urlencode 'text=x" data-lab-xss="1' --data-urlencode 'limit=18' http://127.0.0.1:8000/_lab/cve/django-truncatechars-html/` — Отправляет HTTP-запрос на `http://127.0.0.1:8000/_lab/cve/django-truncatechars-html/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `--data-urlencode` кодирует параметр; `--get` помещает параметры в query string.
+
 
 Проверка должна подтвердить исправленную upstream-версию и отсутствие sibling-атрибута в обоих режимах. HTTP 404 на защищённом профиле подтверждает только изоляцию учебного маршрута.
 

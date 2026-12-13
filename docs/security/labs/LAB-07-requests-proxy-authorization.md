@@ -89,6 +89,13 @@ curl -sS -i http://127.0.0.1:8001/api/v1/library/tracks/search/
 grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' transfer config
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers.
+- `curl -sS -i http://127.0.0.1:8001/api/v1/library/tracks/search/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/api/v1/library/tracks/search/`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers.
+- `grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' transfer config` — `grep` ищет маркер/шаблон в HTTP-ответе или исходнике; `-F` ищет буквальную строку, `-E` включает regex, `-i` игнорирует регистр, `-n` выводит номера строк.
+
+
 Последняя команда выполняется на checkout и показывает места вызова Requests. Наличие зависимости без достижимого call path не доказывает уязвимость приложения.
 
 
@@ -98,6 +105,11 @@ grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' tra
 ```bash
 curl -sS -D lab07-requests.headers -o lab07-requests.json -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS -D lab07-requests.headers -o lab07-requests.json -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/cve/requests-redirect/`. `-sS` скрывает progress meter и показывает ошибки; `-D` сохраняет headers; `-o` сохраняет body; `-b` отправляет cookies из jar; `-X POST` задаёт POST.
+
 
 Ответ показывает версию Requests и `proxy_authorization_prepared`. Endpoint не открывает socket: он доказывает только наличие заголовка в PreparedRequest при моделировании redirect, но не получение заголовка origin-сервером.
 
@@ -118,6 +130,18 @@ python scripts/security/lab07_proxy_auth_harness.py --expect blocked
 deactivate
 ```
 
+**Пояснение каждой команды:**
+
+- `python3 -m venv .venv-lab07` — `python3 -m venv` создаёт изолированное окружение, не меняя системный Python.
+- `. .venv-lab07/bin/activate` — Выполняет указанную проверку в рамках текущего шага; область действия ограничена локальным тестовым стендом.
+- `python -m pip install --upgrade pip` — `python -m pip` устанавливает/обновляет пакет в активном virtual environment.
+- `python -m pip install 'requests==2.30.0' 'urllib3<2'` — `python -m pip` устанавливает/обновляет пакет в активном virtual environment.
+- `python scripts/security/lab07_proxy_auth_harness.py --expect leak` — Запускает лабораторный helper; переданный флаг выбирает ожидаемое поведение для PoC.
+- `python -m pip install --upgrade 'requests==2.31.0'` — `python -m pip` устанавливает/обновляет пакет в активном virtual environment.
+- `python scripts/security/lab07_proxy_auth_harness.py --expect blocked` — Запускает лабораторный helper; переданный флаг выбирает ожидаемое поведение для PoC.
+- `deactivate` — `deactivate` выходит из virtual environment.
+
+
 На Requests 2.30.0 ожидается `origin_received_proxy_authorization: true`; на 2.31.0 — `false`. Harness использует только loopback origin/proxy, фиктивные credentials и временный сертификат; `external_network_used` должно быть false. Не используйте реальные proxy credentials и не запускайте harness на публичном интерфейсе.
 
 
@@ -130,6 +154,13 @@ rg -n "requests|_itunes_search|_deezer_search|search_library_sources|requests\\.
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('REQUESTS_VERSION=', requests.__version__)"
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os,urllib.parse; [(lambda v: print(name+'_SET=', bool(v), name+'_HAS_USERINFO=', bool(urllib.parse.urlsplit(v).username or urllib.parse.urlsplit(v).password) if v else False))(os.environ.get(name,'')) for name in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy')]"
 ```
+
+**Пояснение каждой команды:**
+
+- `rg -n "requests|_itunes_search|_deezer_search|search_library_sources|requests\\.get|resolve_redirects|rebuild_proxies" requirements*.txt transfer config scripts` — `rg` ищет вызов/функцию в исходниках и показывает файл/строку.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('REQUESTS_VERSION=', requests.__version__)"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os,urllib.parse; [(lambda v: print(name+'_SET=', bool(v), name+'_HAS_USERINFO=', bool(urllib.parse.urlsplit(v).username or urllib.parse.urlsplit(v).password) if v else False))(os.environ.get(name,'')) for name in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy')]"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
 
 Команда rg показывает call sites и dependency constraints. Python-команды выводят только версию Requests и булевы признаки наличия proxy-переменных/userinfo; сами URL, логины и пароли не печатаются. Запускайте только в локальном тестовом контейнере.
 2. Проследить `insecure_requests_redirect_probe` и helper `_requests_https_redirect_probe`.
@@ -157,6 +188,12 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('Requests:', requests.__version__)"
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show requests
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('Requests:', requests.__version__)"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show requests` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
 
 Исправление подтверждается исправленной поддерживаемой версией Requests и отсутствием Proxy-Authorization в redirected origin request в loopback harness. Offline probe не является сетевым доказательством.
 

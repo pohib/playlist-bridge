@@ -193,6 +193,17 @@ ffuf -u http://127.0.0.1:8001/FUZZ -w /usr/share/seclists/Discovery/Web-Content/
 ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 2 -t 2 -noninteractive
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+- `curl -sS -i http://127.0.0.1:8001/accounts/login/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/accounts/login/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+- `curl -sS -i http://127.0.0.1:8001/accounts/register/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/accounts/register/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+- `curl -sS -i http://127.0.0.1:8001/robots.txt` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/robots.txt`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+- `curl -sS -i http://127.0.0.1:8001/sitemap.xml` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/sitemap.xml`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+- `ffuf -u http://127.0.0.1:8001/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 5 -t 5 -noninteractive` — `ffuf` выполняет ограниченный discovery: `FUZZ` заменяется словами из `-w`, `-mc` включает статусы, `-fc` исключает статусы, `-rate` ограничивает скорость, `-t` задаёт потоки.
+- `ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 2 -t 2 -noninteractive` — `ffuf` выполняет ограниченный discovery: `FUZZ` заменяется словами из `-w`, `-mc` включает статусы, `-fc` исключает статусы, `-rate` ограничивает скорость, `-t` задаёт потоки.
+
+
 Вторая команда ffuf проверяет ограниченный префикс изолированных LAB routes. Результат ffuf — кандидат; подтвердите его HTTP-запросами ниже.
 
 
@@ -230,6 +241,14 @@ curl -sS -i -b staff.cookies http://127.0.0.1:8001/_lab/admin/
 curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/
 curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/admin/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar.
+- `curl -sS -i -b staff.cookies http://127.0.0.1:8001/_lab/admin/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/admin/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar.
+- `curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/control/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar.
+- `curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/control/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar.
+
 
 Уязвимый fixture ошибочно возвращает reader JSON с `is_staff=false` и административными агрегатами; защищённая `/control/` должна отклонить reader. Сравните поля ответа, а не только HTTP status.
 
@@ -350,6 +369,11 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 curl -sS -i http://127.0.0.1:8001/accounts/login/
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/accounts/login/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/accounts/login/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+
+
 Lockout проверяйте только на одноразовой учётной записи по сценарию раздела 7.3: ровно пять последовательных неверных попыток и одна корректная попытка после порога. Не запускайте словари, параллельные запросы, смену IP или повторные попытки после блокировки.
 
 
@@ -361,6 +385,12 @@ Lockout проверяйте только на одноразовой учётн
 rg -n "console_dashboard|console_users|staff_member_required|permission_required|is_superuser|has_perm|PAIR_FAILURE_LIMIT|login_is_throttled|record_login_failure|AdminAuditEvent|UserSecurityEvent" config transfer
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py check
 ```
+
+**Пояснение каждой команды:**
+
+- `rg -n "console_dashboard|console_users|staff_member_required|permission_required|is_superuser|has_perm|PAIR_FAILURE_LIMIT|login_is_throttled|record_login_failure|AdminAuditEvent|UserSecurityEvent" config transfer` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py check` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
 
 rg -n выводит файл и номер строки для проверки view, permission checks, throttle и audit event paths; manage.py check проверяет конфигурацию Django, но не заменяет ручную проверку каждой роли и endpoint.
 
@@ -489,6 +519,13 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 curl.exe -sS -i -b reader.cookies http://127.0.0.1:8000/control/
 curl.exe -sS -i -b staff.cookies http://127.0.0.1:8000/control/
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает regression test.
+- `curl.exe -sS -i -b reader.cookies http://127.0.0.1:8000/control/` — Отправляет HTTP-запрос на `http://127.0.0.1:8000/control/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar.
+- `curl.exe -sS -i -b staff.cookies http://127.0.0.1:8000/control/` — Отправляет HTTP-запрос на `http://127.0.0.1:8000/control/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar.
+
 
 Тест на broken подтверждает уязвимый fixture, а не исправление. Reader должен получить redirect/denial на защищённой панели; staff получает только разрешённую staff-поверхность. Отдельно проверяйте permissions для каждой административной операции: `is_staff` не эквивалентен superuser.
 

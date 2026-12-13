@@ -50,6 +50,13 @@ curl -sS -i http://127.0.0.1:8001/healthz/
 curl -sS -i http://127.0.0.1:8001/__lab01_missing_not_found__/
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет GET запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS -i http://127.0.0.1:8001/healthz/` — Отправляет GET запрос на `http://127.0.0.1:8001/healthz/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl -sS -i http://127.0.0.1:8001/__lab01_missing_not_found__/` — Отправляет GET запрос на `http://127.0.0.1:8001/__lab01_missing_not_found__/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+
+
 Третий запрос создаёт безопасный 404. Подтверждение — Django technical 404 с URL patterns, Request Method/URL или traceback; обычный 404 не подтверждает DEBUG disclosure.
 
 
@@ -67,6 +74,11 @@ curl -sS -i http://127.0.0.1:8001/__lab01_missing_not_found__/
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
 ```
 
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере.
+
+
 ## 5. Эксплуатация и доказательство
 
 Эксплуатация в рамках этой LAB — получение debug-страницы через обычный HTTP-запрос, не извлечение секретов. Сопоставьте один запрос и один ответ, укажите, какие именно сведения раскрыты и кому доступен endpoint (анонимно или после входа).
@@ -78,6 +90,13 @@ curl -sS http://127.0.0.1:8001/__lab01_missing_not_found__/ | grep -Ein 'Django 
 curl -sS -D lab01-debug.headers -o lab01-debug.html http://127.0.0.1:8001/__lab01_missing_not_found__/
 sha256sum lab01-debug.headers lab01-debug.html
 ```
+
+**Пояснение каждой команды:**
+
+- `curl -sS http://127.0.0.1:8001/__lab01_missing_not_found__/ | grep -Ein 'Django tried these URL patterns|URLconf|urlpatterns|Request Method|Request URL|Exception Type|Exception Value|Traceback'` — Отправляет GET запрос на `http://127.0.0.1:8001/__lab01_missing_not_found__/`. `-sS` скрывает progress meter, но показывает сетевые ошибки.
+- `curl -sS -D lab01-debug.headers -o lab01-debug.html http://127.0.0.1:8001/__lab01_missing_not_found__/` — Отправляет GET запрос на `http://127.0.0.1:8001/__lab01_missing_not_found__/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-D` сохраняет response headers в указанный файл; `-o` сохраняет response body в указанный файл.
+- `sha256sum lab01-debug.headers lab01-debug.html` — `sha256sum` вычисляет SHA-256 перечисленных файлов, чтобы связать доказательства с паспортом тест-кейса.
+
 
 Первая команда выделяет диагностические признаки, вторая сохраняет ответ, третья фиксирует хэши. Перед публикацией удалите из доказательств случайные секреты и cookies.
 
@@ -108,6 +127,15 @@ docker compose -f compose.yaml up -d --build
 curl.exe -sS -i http://127.0.0.1:8000/
 curl.exe -sS -i http://127.0.0.1:8000/__lab01_missing_not_found__/
 ```
+
+**Пояснение каждой команды:**
+
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `exec` запускает команду в работающем контейнере.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml down` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `down` останавливает и удаляет контейнеры этого Compose-проекта.
+- `docker compose -f compose.yaml up -d --build` — Команда Docker Compose управляет тестовым профилем. `-f` объединяет базовый Compose-файл с vulnerable overlay; `up` запускает сервисы; `--build` пересобирает образы; `-d` запускает в фоне.
+- `curl.exe -sS -i http://127.0.0.1:8000/` — Отправляет GET запрос на `http://127.0.0.1:8000/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+- `curl.exe -sS -i http://127.0.0.1:8000/__lab01_missing_not_found__/` — Отправляет GET запрос на `http://127.0.0.1:8000/__lab01_missing_not_found__/`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-i` включает HTTP status и response headers в вывод.
+
 
 Уязвимый профиль должен показать DEBUG=True. После remediation ожидается стандартная error page без диагностических деталей. Не выводите SECRET_KEY.
 

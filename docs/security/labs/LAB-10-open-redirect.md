@@ -55,6 +55,13 @@ curl -sS http://127.0.0.1:8001/ | grep -Ein 'href=|action=|next=|return=|redirec
 curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -i http://127.0.0.1:8001/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+- `curl -sS http://127.0.0.1:8001/ | grep -Ein 'href=|action=|next=|return=|redirect=|continue='` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках.
+- `curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/api/v1/openapi.json`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
+
+
 Fixture принимает GET-параметр `next` на `/_lab/redirect/`. Это изолированный учебный обработчик; не утверждайте, что он является реальным пользовательским workflow приложения.
 
 
@@ -66,6 +73,12 @@ curl -sS -D lab10-redirect.headers -o lab10-redirect.body --get --data-urlencode
 curl -sS -D - -o /dev/null --get --data-urlencode 'next=/accounts/login/' http://127.0.0.1:8001/_lab/redirect/
 ```
 
+**Пояснение каждой команды:**
+
+- `curl -sS -D lab10-redirect.headers -o lab10-redirect.body --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/` — Отправляет HTTP-запрос на `https://redirect-target.invalid/lab-proof`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-D` сохраняет headers в файл; `-o` сохраняет response body; `--data-urlencode` кодирует параметр; `--get` помещает параметры в query string.
+- `curl -sS -D - -o /dev/null --get --data-urlencode 'next=/accounts/login/' http://127.0.0.1:8001/_lab/redirect/` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/_lab/redirect/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-D` сохраняет headers в файл; `-o` сохраняет response body; `--data-urlencode` кодирует параметр; `--get` помещает параметры в query string; `-o` отбрасывает body, оставляя нужные headers.
+
+
 Для внешнего значения ожидается HTTP 302 и `Location: https://redirect-target.invalid/lab-proof`; внутренний контроль должен вернуть `Location: /accounts/login/`. Не добавляйте `-L`: curl не должен переходить по внешнему адресу. Домен `.invalid` зарезервирован.
 
 
@@ -76,6 +89,11 @@ curl -sS -D - -o /dev/null --get --data-urlencode 'next=/accounts/login/' http:/
 ```powershell
 rg -n "insecure_open_redirect|HttpResponseRedirect|safe_provider_source_url|redirect[(]|next" config transfer
 ```
+
+**Пояснение каждой команды:**
+
+- `rg -n "insecure_open_redirect|HttpResponseRedirect|safe_provider_source_url|redirect[(]|next" config transfer` — Выполняет указанную локальную проверку; параметры ограничивают область действия соответствующим маршрутом и тестовыми данными.
+
 
 rg -n выводит файл и номер строки совпадения. Сопоставьте источник параметра next с вызовом redirect/HttpResponseRedirect и отдельно проверьте безопасную allowlist-логику safe_provider_source_url.
 
@@ -113,6 +131,11 @@ rg -n выводит файл и номер строки совпадения. �
 ```powershell
 curl.exe -sS -D - -o NUL --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/
 ```
+
+**Пояснение каждой команды:**
+
+- `curl.exe -sS -D - -o NUL --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/` — Отправляет HTTP-запрос на `https://redirect-target.invalid/lab-proof`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-D` сохраняет headers в файл; `-o` сохраняет response body; `--data-urlencode` кодирует параметр; `--get` помещает параметры в query string; `-o` отбрасывает body, оставляя нужные headers.
+
 
 HTTP 404 означает, что учебный handler не опубликован в защищённом URLconf. Это не доказывает отсутствие open redirect в других бизнес-маршрутах; каждый такой маршрут должен проверяться отдельным тестом. Не вводите путь вручную и не подставляйте неизвестный endpoint.
 
