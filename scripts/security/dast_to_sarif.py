@@ -284,6 +284,10 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
                 200, "GET", "lab_dast_reader", "/_lab/cve/django-truncatechars-html/",
                 ('data-preview="ordinary-preview"',),
             ),
+            "truncator-ordinary-preview-control": (
+                200, "GET", "lab_dast_reader", "/_lab/cve/django-truncatechars-html/",
+                ('data-preview="ordinary-preview"',),
+            ),
         },
     }
 
