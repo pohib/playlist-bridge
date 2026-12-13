@@ -383,6 +383,10 @@ jobs:
               bash scripts/security/broken_lab_dast_check.sh \
                 http://127.0.0.1:8001 "$DAST_PASSWORD" /reports
             '
+      - name: Verify and clean up LAB-14 TIFF from host
+        if: always() && steps.lab_dast.outcome == 'success'
+        run: |
+          docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; p=Path('/tmp/playlist-bridge-lab14/lab14-dast-proof.tif'); b=p.read_bytes(); assert b[:4] in (bytes.fromhex('49492a00'),bytes.fromhex('4d4d002a')); print('LAB14_TIFF_SIZE=',len(b)); p.unlink(); d=p.parent; d.rmdir() if d.exists() and not any(d.iterdir()) else None"
       - name: Convert confirmed LAB findings to SARIF
         id: lab_sarif
         if: always() && steps.lab_dast.outcome == 'success'

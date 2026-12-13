@@ -374,14 +374,10 @@ grep -q '"cve": "CVE-2026-124827"' "$TMP_DIR/lab14.json"
 grep -q '"written": true' "$TMP_DIR/lab14.json"
 grep -q '"execution_performed": false' "$TMP_DIR/lab14.json"
 grep -q '"file_content_executed": false' "$TMP_DIR/lab14.json"
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; p=Path('/tmp/playlist-bridge-lab14/lab14-dast-proof.tif'); b=p.read_bytes(); assert b[:4] in (bytes.fromhex('49492a00'),bytes.fromhex('4d4d002a')); print('LAB14_TIFF_SIZE=',len(b))"
 printf 'PASS LAB-14 RasterField synthetic TIFF write (HTTP %s; no execution)\n' "$status" >> "$REPORT"
 record_finding "14" "$BASE_URL/_lab/cve/django-rasterfield-write/" "POST" \
   "Reader submitted a fixed TIFF basename; the handler assigned and evaluated a GDAL raster definition through RasterField" "$status" "$TMP_DIR/lab14.json" \
   "GDAL created a one-pixel TIFF under /tmp/playlist-bridge-lab14; the response recorded size and SHA-256 and explicitly reported execution_performed=false" "lab_dast_reader"
-
-# Remove only the two known LAB-14 DAST filenames from the disposable web container.
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; d=Path('/tmp/playlist-bridge-lab14'); [(d/n).unlink(missing_ok=True) for n in ('lab14-dast-proof.tif',)]; d.rmdir() if d.exists() and not any(d.iterdir()) else None" >/dev/null 2>&1 || true
 
 printf 'Completed: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$REPORT"
 cat "$REPORT"
