@@ -63,10 +63,10 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; from transfer.models import LibraryPlaylist; u=get_user_model().objects.get(username='lab_dast_reader'); LibraryPlaylist.objects.get_or_create(profile=u.library_profile, title='LAB-13 synthetic range canary', defaults={'provider': LibraryPlaylist.Provider.MANUAL})"
 ```
 
-5. Создать синтетический transfer item для второго upstream-варианта __in:
+6. Создать отдельный synthetic track и transfer item для второго upstream-варианта `__in`. Используется точный canary playlist из предыдущего шага, а не произвольный первый playlist профиля:
 
 ```bash
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; from transfer.models import LibraryPlaylist,LibraryTrack,LibraryTransfer,LibraryTransferItem; u=get_user_model().objects.get(username='lab_dast_reader'); p=LibraryPlaylist.objects.filter(profile=u.library_profile).first(); t=LibraryTrack.objects.filter(playlist=p).first(); tr,_=LibraryTransfer.objects.get_or_create(profile=u.library_profile,source_playlist=p,target_provider=LibraryPlaylist.Provider.SPOTIFY,provider_playlist_id='lab13-synthetic-target'); LibraryTransferItem.objects.get_or_create(transfer=tr,source_track=t,defaults={'position':0,'candidates':{'x%sy':'LAB-13-IN-CANARY'}})"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; from transfer.models import LibraryPlaylist,LibraryTrack,LibraryTransfer,LibraryTransferItem; u=get_user_model().objects.get(username='lab_dast_reader'); p=LibraryPlaylist.objects.get(profile=u.library_profile,title='LAB-13 synthetic range canary'); t,_=LibraryTrack.objects.get_or_create(playlist=p,title='LAB-13 synthetic range track',defaults={'artist':'Synthetic LAB13 Artist'}); tr,_=LibraryTransfer.objects.get_or_create(profile=u.library_profile,source_playlist=p,target_provider=LibraryPlaylist.Provider.SPOTIFY,provider_playlist_id='lab13-synthetic-target'); LibraryTransferItem.objects.get_or_create(transfer=tr,source_track=t,defaults={'position':0,'candidates':{'x%sy':'LAB-13-IN-CANARY'}})"
 ```
 
 ## 4. Инструменты
