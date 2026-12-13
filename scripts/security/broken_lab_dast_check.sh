@@ -329,10 +329,16 @@ record_control "$TMP_DIR/control-12.json" "truncator-ordinary-preview-control" \
 
 printf 'PASS LAB-12 both Django entry points: template filter HTTP %s, Truncator API HTTP %s; controls HTTP %s/%s\\n' \
   "$status" "$truncator_status" "$control_status" "$truncator_control_status" >> "$REPORT"
+{
+  printf 'Template filter response\\n'
+  cat "$TMP_DIR/django-truncatechars.html"
+  printf '\\nTruncator.chars(html=True) response\\n'
+  cat "$TMP_DIR/django-truncator.html"
+} > "$TMP_DIR/django-truncatechars-combined.html"
 record_finding "12" "$BASE_URL/_lab/cve/django-truncatechars-html/" "GET" \
   "Reader supplied an 18-character exact-length marker to both Django 6.1.3 truncatechars_html and Truncator.chars(html=True)" \
-  "$status" "$TMP_DIR/django-truncatechars.html" \
-  "Both affected upstream entry points produced the sibling data-lab-xss attribute; ordinary-text controls for both paths did not. No JavaScript was executed by CI" \
+  "$status" "$TMP_DIR/django-truncatechars-combined.html" \
+  "Both affected upstream entry points produced the sibling data-lab-xss attribute; ordinary-text controls for both paths did not. The evidence excerpt contains both positive HTTP response bodies. No JavaScript was executed by CI" \
   "lab_dast_reader" "$TMP_DIR/control-12.json"
 
 printf 'Completed: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$REPORT"
