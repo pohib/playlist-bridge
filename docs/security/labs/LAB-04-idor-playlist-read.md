@@ -35,50 +35,50 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "http://127.0.0.
 
 1. Записать источник обнаружения, метод, путь, формат ID, параметры, статус и поля ответа. После обнаружения маршрута сохраните ответ с заголовками и телом:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab04-discovered.headers -o lab04-discovered.json -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
    head -n 1 lab04-discovered.headers
    wc -c lab04-discovered.json
-   \`\`\`
+   ```
 
    URL должен быть подтверждён через интерфейс/DevTools до выполнения команды. Запишите method, status, Content-Type и формат UUID.
 
 2. Под учётной записью lab_dast_owner запросить собственный приватный плейлист и сохранить baseline request/response:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab04-owner.headers -o lab04-owner.json -b owner.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
    head -n 1 lab04-owner.headers
    grep -Eo 'LAB DAST owner private playlist|LAB DAST owner' lab04-owner.json
-   \`\`\`
+   ```
 
    Ожидается HTTP 200 и собственный синтетический маркер владельца. Сохраните фактический ответ.
 
 3. Под учётной записью lab_dast_reader запросить собственный приватный плейлист и сохранить второй baseline:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab04-reader.headers -o lab04-reader.json -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
    head -n 1 lab04-reader.headers
    grep -Eo 'LAB DAST reader private playlist|LAB DAST reader' lab04-reader.json
-   \`\`\`
+   ```
 
    Ожидается HTTP 200 и собственный синтетический маркер reader. Не используйте cookie jar владельца для этого запроса.
 
 4. Сравнить структуру ответов и убедиться, что объекты имеют разные synthetic UUID. Команда показывает только заранее известные тестовые идентификаторы и проверяет, что они различаются:
 
-   \`\`\`bash
+   ```bash
    printf '%s\n' 'owner=30000000-0000-4000-8000-000000000001' 'reader=40000000-0000-4000-8000-000000000002'
    diff -u <(jq -S 'keys' lab04-owner.json) <(jq -S 'keys' lab04-reader.json) || true
-   \`\`\`
+   ```
 
    Различие UUID подтверждает, что fixtures относятся к разным объектам; одинаковая структура JSON сама по себе не является уязвимостью.
 
 5. Повторить запрос lab_dast_reader, заменив только ID объекта на UUID плейлиста lab_dast_owner. Не меняйте cookie, method или остальные поля:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab04-cross-user.headers -o lab04-cross-user.json -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
    head -n 1 lab04-cross-user.headers
    grep -Eo 'LAB DAST owner private playlist|LAB DAST owner' lab04-cross-user.json
-   \`\`\`
+   ```
 
    Положительное доказательство — reader получает HTTP 200 и уникальный приватный маркер owner. Если marker отсутствует, не объявляйте IDOR подтверждённым.
 
@@ -114,39 +114,39 @@ Bootstrap создаёт фиксированные синтетические U
 
 1. Проследите URL в config/vulnerable_urls.py:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 3 'idor/playlists|insecure_playlist_export' config/vulnerable_urls.py
-   \`\`\`
+   ```
 
 2. Изучите insecure_playlist_export и определите, какие параметры получает view:
 
-   \`\`\`bash
+   ```bash
    rg -n -A 45 'def insecure_playlist_export' transfer/vulnerable_views.py
-   \`\`\`
+   ```
 
 3. Сравните queryset по UUID с queryset, ограниченным request.user.library_profile. Команда находит уязвимую и эталонную выборки:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 5 'insecure_playlist_export|secure_playlist|library_profile|objects\.get|filter\(' transfer/vulnerable_views.py transfer
-   \`\`\`
+   ```
 
 4. Проверьте модель LibraryPlaylist, связь профиля и приватность:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 6 'class LibraryPlaylist|library_profile|is_private|owner' transfer/models.py transfer
-   \`\`\`
+   ```
 
 5. Найдите соседние views, использующие тот же идентификатор, и отдельно проверьте каждый метод:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 3 'playlist_id|playlist_uuid|LibraryPlaylist|uuid' transfer/*views.py transfer
-   \`\`\`
+   ```
 
 6. Проверьте, не маскирует ли UI отсутствие авторизации скрытием кнопки. Команда находит шаблонные и клиентские условия отображения, но не заменяет проверку backend:
 
-   \`\`\`bash
+   ```bash
    rg -n 'playlist.*(export|private|delete|edit)|is_staff|has_perm|permission' transfer/templates transfer/static/transfer
-   \`\`\`
+   ```
 
 ## 6. Автоматизированное воспроизведение
 
