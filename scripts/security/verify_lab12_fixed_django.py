@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Verify the fixed Django truncatechars_html behavior in an isolated runtime."""
 
-from django.conf import settings
 from django import get_version
+from django.conf import settings
 from django.template import Context, Engine
 from django.utils.safestring import mark_safe
 
