@@ -1,10 +1,10 @@
-from django.test import Client, SimpleTestCase
+from django.test import Client, TestCase
 
 from scripts.security.compare_openapi_routes import compare_route_coverage
 from scripts.security.export_django_routes import build_route_inventory
 
 
-class OpenAPIRouteCoverageTests(SimpleTestCase):
+class OpenAPIRouteCoverageTests(TestCase):
     def test_published_openapi_covers_every_versioned_runtime_route(self):
         response = Client().get("/api/v1/openapi.json")
         self.assertEqual(response.status_code, 200)
