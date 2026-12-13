@@ -287,17 +287,54 @@ curl.exe -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " ht
 
 Все Blackbox-запросы, разведка и эксплуатационная проверка выполняются из Kali. Проверка Django test suite в CI/на машине сборки — отдельная регрессионная проверка и не заменяет HTTP-тест с Kali.
 
-1. Повторить штатный запрос поиска от имени `lab_dast_reader` и подтвердить, что он возвращает только записи его профиля.
-2. Повторить тот же обнаруженный запрос с контрольным значением, содержащим кавычку/логический оператор.
-3. Сравнить vulnerable и ORM reference ответы.
-4. Зафиксировать версии Kali-инструментов и PostgreSQL. Версию PostgreSQL получить на машине-хосте из контейнера либо через разрешённую диагностическую страницу; не раскрывать DB credentials:
+1. Повторить штатный запрос поиска от имени lab_dast_reader и подтвердить, что он возвращает только записи его профиля:
 
-    nmap --version | head -n 2
-    curl --version | head -n 1
-    if command -v burpsuite >/dev/null 2>&1; then dpkg-query -W -f='${Version}\n' burpsuite; else printf 'Burp Suite не установлен (необязательный инструмент)\n'; fi
+   \`\`\`bash
+   curl -sS -D lab08-retest-reader.headers -o lab08-retest-reader.json -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
+   grep -F 'LAB DAST reader private playlist' lab08-retest-reader.json
+   if grep -Fq 'LAB DAST owner private playlist' lab08-retest-reader.json; then echo 'FAIL: owner record visible'; else echo 'PASS: owner record absent'; fi
+   \`\`\`
 
-5. Сохранить только обезличенные HTTP-запросы/ответы, synthetic IDs и результат. Удалить cookies, CSRF, пароли и любые реальные данные из копий для отчёта.
-6. Регрессионный pytest запускать в CI на PostgreSQL 17; локальная проверка SQLi не должна переключать БД на SQLite. Результат CI фиксировать по конкретному commit SHA и URL workflow run.
+2. Повторить тот же обнаруженный запрос с контрольным значением, содержащим кавычку/логический оператор:
+
+   \`\`\`bash
+   curl -sS -D lab08-retest-probe.headers -o lab08-retest-probe.json -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/sqli/playlists/
+   head -n 1 lab08-retest-probe.headers
+   \`\`\`
+
+3. Сравнить vulnerable и ORM reference ответы:
+
+   \`\`\`bash
+   curl -sS -D lab08-retest-reference.headers -o lab08-retest-reference.json -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/reference/sqli/playlists/
+   diff -u <(jq -S . lab08-retest-probe.json) <(jq -S . lab08-retest-reference.json) || true
+   \`\`\`
+
+4. Зафиксировать версии Kali-инструментов и PostgreSQL. Версию PostgreSQL получить на машине-хосте из контейнера; не раскрывать DB credentials:
+
+   \`\`\`bash
+   nmap --version | head -n 2
+   curl --version | head -n 1
+   if command -v burpsuite >/dev/null 2>&1; then dpkg-query -W burpsuite; else printf 'Burp Suite не установлен (необязательный инструмент)\n'; fi
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec db psql -U playlist -d playlist -Atc 'SHOW server_version;'
+   \`\`\`
+
+   Если фактические имя БД/пользователя отличаются, используйте значения Compose без вывода пароля. Команда psql запрашивает только server_version.
+
+5. Сохранить только обезличенные HTTP-запросы/ответы, synthetic IDs и результат. Удалить cookies, CSRF, пароли и реальные данные из копий для отчёта:
+
+   \`\`\`bash
+   sed -E 's/^(Cookie|Set-Cookie|Authorization|X-CSRFToken):.*/\1: <REDACTED>/I' lab08-retest-reader.headers > lab08-retest-reader.headers.redacted
+   sha256sum lab08-retest-reader.headers.redacted lab08-retest-reader.json lab08-retest-probe.headers lab08-retest-probe.json
+   \`\`\`
+
+6. Регрессионный pytest запускается в CI на PostgreSQL 17; локальная проверка SQLi не должна переключать БД на SQLite. Результат CI фиксируется по commit SHA и URL workflow run:
+
+   \`\`\`bash
+   gh run list --repo pohib/playlist-bridge --branch broken --commit "$(git rev-parse HEAD)" --limit 1
+   gh run view --repo pohib/playlist-bridge --log
+   \`\`\`
+
+   Убедитесь, что head SHA запуска совпадает с текущим commit; не переносите результат старого workflow.
 
 ## 8. Материалы для отчётной документации
 
