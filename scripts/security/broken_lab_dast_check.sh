@@ -325,7 +325,7 @@ fi
 record_control "$TMP_DIR/control-12.json" "truncator-ordinary-preview-control" \
   "$BASE_URL/_lab/cve/django-truncatechars-html/?method=truncator" "GET" \
   "Reader ordinary-text baseline through Truncator.chars(html=True) does not create a sibling HTML attribute" \
-  "lab_dast_reader" "$truncator_control_status" "$TMP_DIR/django-truncatechars-control.html"
+  "lab_dast_reader" "$truncator_control_status" "$TMP_DIR/django-truncator-control.html"
 
 printf 'PASS LAB-12 both Django entry points: template filter HTTP %s, Truncator API HTTP %s; controls HTTP %s/%s\\n' \
   "$status" "$truncator_status" "$control_status" "$truncator_control_status" >> "$REPORT"
