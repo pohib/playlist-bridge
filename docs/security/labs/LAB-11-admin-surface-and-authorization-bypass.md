@@ -266,15 +266,67 @@ ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Con
 
 ### 6.1 Проверка реально обнаруженной защищённой панели
 
-1. Защищённый маршрут этой версии — `GET /control/`.
-2. Выполнить baseline под staff: `curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/`.
-3. Повторить тот же GET под reader: `curl -sS -D lab11-reader-control.headers -o lab11-reader-control.body -b reader.cookies http://127.0.0.1:8001/control/`.
-4. Сравнить status, Location и body; не переносить cookie между ролями.
-4. Повторить для каждого обнаруженного раздела чтения и отдельно для POST-only операций. Не отправлять destructive POST.
-5. Проверить прямой запрос без открытия страницы в браузере.
-6. Проверить GET на POST-only операциях: ожидается 405.
-7. Проверить POST без CSRF: ожидается 403.
-8. Сопоставить S1 без permissions и S1 с конкретным permission: доступ должен соответствовать permission, а не только is_staff.
+1. Защищённый маршрут этой версии — GET /control/. Сначала зафиксируйте baseline под staff:
+
+   \`\`\`bash
+   curl -sS -D lab11-staff-control.headers -o lab11-staff-control.body -b staff.cookies http://127.0.0.1:8001/control/
+   head -n 1 lab11-staff-control.headers
+   \`\`\`
+
+2. Повторить тот же GET под reader:
+
+   \`\`\`bash
+   curl -sS -D lab11-reader-control.headers -o lab11-reader-control.body -b reader.cookies http://127.0.0.1:8001/control/
+   head -n 1 lab11-reader-control.headers
+   \`\`\`
+
+3. Сравнить status, Location и body; не переносить cookie между ролями:
+
+   \`\`\`bash
+   diff -u <(grep -iE '^(HTTP/|Location:|Content-Type:)' lab11-staff-control.headers) <(grep -iE '^(HTTP/|Location:|Content-Type:)' lab11-reader-control.headers) || true
+   diff -u lab11-staff-control.body lab11-reader-control.body || true
+   \`\`\`
+
+4. Повторить проверку для каждого обнаруженного раздела чтения. Для изолированного endpoint используйте reader/staff/superuser sessions отдельно:
+
+   \`\`\`bash
+   curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/
+   curl -sS -i -b staff.cookies http://127.0.0.1:8001/_lab/admin/
+   curl -sS -i -b superuser.cookies http://127.0.0.1:8001/_lab/admin/
+   \`\`\`
+
+   Не отправляйте destructive POST. Запись/удаление проверяется только на отдельных обратимых synthetic objects и в отдельном тест-кейсе.
+
+5. Проверить прямой запрос без открытия страницы в браузере. Это тот же безопасный GET, выполненный напрямую из Kali:
+
+   \`\`\`bash
+   curl -sS -D lab11-direct-reader.headers -o lab11-direct-reader.body -b reader.cookies http://127.0.0.1:8001/control/
+   \`\`\`
+
+6. Проверить разрешённые HTTP methods без выполнения операции изменения состояния. Используйте OPTIONS и прочитайте Allow:
+
+   \`\`\`bash
+   curl -sS -i -X OPTIONS http://127.0.0.1:8001/control/
+   curl -sS -i -X OPTIONS http://127.0.0.1:8001/_lab/admin/
+   \`\`\`
+
+   Не отправляйте GET на POST-only endpoint и не проверяйте method enforcement через реальную мутацию.
+
+7. Проверить CSRF только на выделенном безопасном state-change fixture из LAB-03 или в исправленном профиле, где middleware действительно включён. Для текущего broken overlay ожидаемое отсутствие CSRF middleware уже фиксируется в LAB-03; не заявляйте здесь 403, если фактический ответ другой.
+
+   \`\`\`bash
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE_ENABLED=', any('CsrfViewMiddleware' in item for item in settings.MIDDLEWARE))"
+   \`\`\`
+
+8. Сопоставить staff без конкретных permissions и superuser. Команда сравнивает только статусы и заголовки защищённого маршрута:
+
+   \`\`\`bash
+   curl -sS -D lab11-staff-permission.headers -o /dev/null -b staff.cookies http://127.0.0.1:8001/control/
+   curl -sS -D lab11-superuser-permission.headers -o /dev/null -b superuser.cookies http://127.0.0.1:8001/control/
+   grep -iE '^(HTTP/|Location:|Allow:)' lab11-staff-permission.headers lab11-superuser-permission.headers
+   \`\`\`
+
+   Доступ должен соответствовать серверной permission policy, а не только скрытию ссылки или is_staff.
 
 Для подтверждения дефекта нужны чувствительные данные/операция, полученные субъектом без полномочий. Сам факт редиректа U1 на login или отсутствие ссылки в меню не является уязвимостью.
 
