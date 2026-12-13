@@ -38,51 +38,51 @@ OpenAPI/HTML/ffuf формируют только кандидатов. Кажд
 
 1. Для обнаруженного redirect workflow сохранить штатный запрос и ответ, включая Location. Для изолированного fixture baseline без параметра:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab10-baseline.headers -o lab10-baseline.body http://127.0.0.1:8001/_lab/redirect/
    head -n 1 lab10-baseline.headers
    grep -i '^Location:' lab10-baseline.headers || true
-   \`\`\`
+   ```
 
    Используйте этот endpoint только после подтверждения его наличия через интерфейс/URL discovery; он является отдельным учебным маршрутом.
 
 2. Повторить запрос без параметра и с относительным внутренним путём:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab10-internal.headers -o lab10-internal.body --get --data-urlencode 'next=/accounts/login/' http://127.0.0.1:8001/_lab/redirect/
    head -n 1 lab10-internal.headers
    grep -i '^Location:' lab10-internal.headers || true
-   \`\`\`
+   ```
 
 3. Изменить только значение обнаруженного параметра на безопасный адрес https://redirect-target.invalid/lab-proof и отправить запрос:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab10-external.headers -o lab10-external.body --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/
    head -n 1 lab10-external.headers
    grep -i '^Location:' lab10-external.headers || true
-   \`\`\`
+   ```
 
    Не добавляйте -L: curl не должен переходить по Location.
 
 4. Не открывать внешний адрес и не использовать реальные OAuth callback/домены. Для проверки убедитесь, что ответ не содержит автоматического перехода со стороны клиента; команда ниже выводит только Location и status:
 
-   \`\`\`bash
+   ```bash
    grep -iE '^(HTTP/|Location:)' lab10-external.headers
-   \`\`\`
+   ```
 
 5. Сравнить status и Location с baseline. Если параметр не влияет на Location или внешний host нормализуется в allowlist, уязвимость не подтверждена:
 
-   \`\`\`bash
+   ```bash
    diff -u <(grep -iE '^(HTTP/|Location:)' lab10-baseline.headers) <(grep -iE '^(HTTP/|Location:)' lab10-external.headers) || true
-   \`\`\`
+   ```
 
 6. Если UI не показывает подходящего параметра, проверить опубликованные HTML/JS/OpenAPI и выполнить ограниченный ffuf discovery только на http://127.0.0.1:8001; каждый кандидат подтвердить вручную:
 
-   \`\`\`bash
+   ```bash
    curl -sS http://127.0.0.1:8001/ | grep -Ein 'href=|action=|next=|return=|redirect=|continue='
    curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
    ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u 'http://127.0.0.1:8001/FUZZ' -mc all -fc 404 -rate 5 -t 5
-   \`\`\`
+   ```
 
    ffuf выдаёт кандидатов, но не подтверждает redirect. Не используйте -L ни в одном тестовом запросе.
 
@@ -142,39 +142,39 @@ rg -n выводит файл и номер строки совпадения. �
 
 1. Проследить маршрут /_lab/redirect/ в config/vulnerable_urls.py:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'lab/redirect|insecure_open_redirect' config/vulnerable_urls.py
-   \`\`\`
+   ```
 
 2. Проверить insecure_open_redirect в transfer/vulnerable_views.py:
 
-   \`\`\`bash
+   ```bash
    rg -n -A 35 'def insecure_open_redirect' transfer/vulnerable_views.py
-   \`\`\`
+   ```
 
 3. Установить источник next и способ передачи в HttpResponseRedirect:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 5 'request\\.GET|get\\("next"|HttpResponseRedirect|insecure_open_redirect' transfer/vulnerable_views.py
-   \`\`\`
+   ```
 
 4. Зафиксировать отсутствие проверки схемы, hostname и allowlist. Команда находит проверки и их отсутствие оценивается по контексту функции:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'urlsplit|urlparse|allowed_hosts|allowlist|safe_provider_source_url|HttpResponseRedirect' transfer/vulnerable_views.py transfer
-   \`\`\`
+   ```
 
 5. Сравнить с безопасными местами приложения, где URL источника проверяется через safe_provider_source_url. Не утверждать, что реальная бизнес-функция уязвима: LAB-10 — специально добавленный изолированный тестовый endpoint:
 
-   \`\`\`bash
+   ```bash
    rg -n -A 45 'def safe_provider_source_url|safe_provider_source_url\\(' transfer
-   \`\`\`
+   ```
 
 6. Подтвердить, что приложение не выполняет сетевой запрос к next; это redirect браузера, не SSRF. Команда ищет сетевые вызовы рядом с handler:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 5 'insecure_open_redirect|requests\\.|urllib|httpx|urlopen|HttpResponseRedirect' transfer/vulnerable_views.py
-   \`\`\`
+   ```
 
    Наличие HttpResponseRedirect означает ответ браузеру с Location; само по себе оно не означает, что сервер обращается к указанному адресу.
 
