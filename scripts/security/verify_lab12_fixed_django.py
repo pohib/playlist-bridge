@@ -3,7 +3,6 @@
 
 import importlib
 
-
 django = importlib.import_module("django")
 django_conf = importlib.import_module("django.conf")
 django_template = importlib.import_module("django.template")
