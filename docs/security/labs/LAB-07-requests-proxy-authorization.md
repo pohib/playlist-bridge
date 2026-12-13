@@ -183,6 +183,27 @@ deactivate
 
 На Requests 2.30.0 ожидается `origin_received_proxy_authorization: true`; на 2.31.0 — `false`. Harness использует только loopback origin/proxy, фиктивные credentials и временный сертификат; `external_network_used` должно быть false. Не используйте реальные proxy credentials и не запускайте harness на публичном интерфейсе.
 
+### 3.5 Эксплуатация уязвимости в Blackbox
+
+CVE-2023-32681 относится к утечке Proxy-Authorization при redirect в Requests. Сначала подтвердите подготовку заголовка в offline harness; этот шаг не отправляет сеть и не доказывает получение заголовка удалённым сервером.
+
+```bash
+python3 - <<'PY'
+import requests
+from requests import Request
+session = requests.Session()
+session.trust_env = False
+session.proxies = {"https": "http://127.0.0.1:9"}
+prepared = session.prepare_request(Request("GET", "https://lab-destination.invalid/collect"))
+prepared.headers["Proxy-Authorization"] = "Basic bGFiOmZha2U="
+print("requests_version=", requests.__version__)
+print("proxy_authorization_prepared=", "Proxy-Authorization" in prepared.headers)
+print("destination=", prepared.url)
+PY
+```
+
+Для подтверждения реальной сетевой утечки используйте только описанный далее loopback harness и фиксированный локальный sink. Не направляйте запросы на публичные серверы; offline результат оформляйте как component-level evidence, а не как доказанную эксплуатацию удалённого call path.
+
 
 ## 4. Whitebox — анализ достижимости
 
