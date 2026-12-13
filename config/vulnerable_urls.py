@@ -4,6 +4,7 @@ from django.urls import path
 
 from transfer.vulnerable_views import (
     insecure_admin_console,
+    insecure_django_truncatechars_html,
     insecure_csrf_state_change,
     insecure_expression_evaluator,
     insecure_mime_upload,
@@ -68,5 +69,10 @@ urlpatterns = [
         "_lab/cve/requests-redirect/",
         insecure_requests_redirect_probe,
         name="lab_insecure_requests_redirect_probe",
+    ),
+    path(
+        "_lab/cve/django-truncatechars-html/",
+        insecure_django_truncatechars_html,
+        name="lab_insecure_django_truncatechars_html",
     ),
 ]

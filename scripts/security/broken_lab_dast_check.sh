@@ -270,5 +270,39 @@ record_control "$TMP_DIR/control-11.json" "protected-control-denial" "$BASE_URL/
 printf 'PASS LAB-11 lab/protected admin boundary (lab HTTP %s, protected HTTP %s)\n' "$status" "$control_status" >> "$REPORT"
 record_finding "11" "$BASE_URL/_lab/admin/" "GET" "Ordinary authenticated user requested administrative data; protected /control/ denied access with HTTP $control_status" "$status" "$TMP_DIR/admin.json" "Response exposed staff account data to is_staff=false user; protected control panel denied the same session" "lab_dast_reader" "$TMP_DIR/control-11.json"
 
+# Django CVE-2026-115868: an exact-length final chunk is rendered into an HTML attribute.
+# The harmless data-lab-xss marker proves attribute breakout without executing JavaScript.
+status="$(curl --silent --show-error --output "$TMP_DIR/django-truncatechars.html" --write-out '%{http_code}' \
+  --cookie "$READER_JAR" --get \
+  --data-urlencode 'text=x" data-lab-xss="1' \
+  --data-urlencode 'limit=18' \
+  "$BASE_URL/_lab/cve/django-truncatechars-html/")"
+[[ "$status" == "200" ]]
+grep -Fq '<div id="lab-preview" data-preview="x" data-lab-xss="1">' "$TMP_DIR/django-truncatechars.html"
+grep -Fq 'data-django-version="6.1.3"' "$TMP_DIR/django-truncatechars.html"
+
+control_status="$(curl --silent --show-error --output "$TMP_DIR/django-truncatechars-control.html" --write-out '%{http_code}' \
+  --cookie "$READER_JAR" --get \
+  --data-urlencode 'text=ordinary-preview' \
+  --data-urlencode 'limit=18' \
+  "$BASE_URL/_lab/cve/django-truncatechars-html/")"
+[[ "$control_status" == "200" ]]
+grep -Fq '<div id="lab-preview" data-preview="ordinary-preview">' "$TMP_DIR/django-truncatechars-control.html"
+if grep -Fq 'data-lab-xss="1"' "$TMP_DIR/django-truncatechars-control.html"; then
+  printf 'LAB-12 ordinary-text control unexpectedly contained the breakout marker\n' >&2
+  exit 1
+fi
+record_control "$TMP_DIR/control-12.json" "ordinary-preview-control" \
+  "$BASE_URL/_lab/cve/django-truncatechars-html/" "GET" \
+  "Reader ordinary-text baseline does not create a sibling HTML attribute" \
+  "lab_dast_reader" "$control_status" "$TMP_DIR/django-truncatechars-control.html"
+
+printf 'PASS LAB-12 Django truncatechars_html attribute breakout (HTTP %s; control HTTP %s)\n' "$status" "$control_status" >> "$REPORT"
+record_finding "12" "$BASE_URL/_lab/cve/django-truncatechars-html/" "GET" \
+  "Reader supplied an 18-character exact-length marker rendered by Django 6.1.3 truncatechars_html inside data-preview" \
+  "$status" "$TMP_DIR/django-truncatechars.html" \
+  "The response contains a sibling data-lab-xss attribute created by an unescaped quote and reports Django 6.1.3; no JavaScript was executed by CI" \
+  "lab_dast_reader" "$TMP_DIR/control-12.json"
+
 printf 'Completed: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$REPORT"
 cat "$REPORT"

@@ -26,7 +26,7 @@ YouTube Music и Apple Music пока не являются полноценны
 
 Полный пофайловый справочник см. в [FILES.md](FILES.md).
 
-Практические руководства по проверке безопасности изолированной ветки `broken`: [Kali Quickstart и LAB-01…LAB-11](docs/security/labs/KALI-QUICKSTART.md). Эти инструкции предназначены только для локального/host-only стенда; не запускайте vulnerable overlay в публичной сети.
+Практические руководства по проверке безопасности изолированной ветки `broken`: [Kali Quickstart и LAB-01…LAB-12](docs/security/labs/KALI-QUICKSTART.md). Эти инструкции предназначены только для локального/host-only стенда; не запускайте vulnerable overlay в публичной сети.
 
 ## Архитектура
 
@@ -280,7 +280,7 @@ API использует браузерную сессию и CSRF-защиту.
 
 ## Безопасность
 
-План покрытия и следующие этапы security testing: [дорожная карта LAB](docs/security/ROADMAP.md). Связь 11 LAB с подразделами методики и экспериментальной апробацией: [матрица покрытия методики](docs/security/METHODOLOGY-COVERAGE-MATRIX.md). Практический порядок ручной разведки из Kali без вспомогательного recon-wrapper: [рабочая тетрадь Blackbox](docs/security/blackbox-recon-workbook.md); пошаговые сценарии и безопасные PoC: [руководства LAB](docs/security/labs/).
+План покрытия и следующие этапы security testing: [дорожная карта LAB](docs/security/ROADMAP.md). Связь 12 LAB с подразделами методики и экспериментальной апробацией: [матрица покрытия методики](docs/security/METHODOLOGY-COVERAGE-MATRIX.md). Практический порядок ручной разведки из Kali без вспомогательного recon-wrapper: [рабочая тетрадь Blackbox](docs/security/blackbox-recon-workbook.md); пошаговые сценарии и безопасные PoC: [руководства LAB](docs/security/labs/).
 
 - OAuth state/PKCE и серверное хранение зашифрованных пользовательских credentials.
 - CSRF-защита форм и session-bound API; ownership checks для пользовательских объектов.

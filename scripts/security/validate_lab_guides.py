@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LAB_DIR = ROOT / "docs/security/labs"
 MATRIX = ROOT / "docs/security/METHODOLOGY-COVERAGE-MATRIX.md"
-EXPECTED_LABS = 11
+EXPECTED_LABS = 12
 REQUIRED_MATRIX_SECTIONS = {
     *(f"2.{number}" for number in range(1, 13)),
     *(f"3.{number}" for number in range(1, 10)),
@@ -338,6 +338,7 @@ def validate_vulnerable_route_isolation(errors: list[str]) -> None:
         "LAB-09-double-extension-upload.md": "_lab/upload/mime/",
         "LAB-10-open-redirect.md": "_lab/redirect/",
         "LAB-11-admin-surface-and-authorization-bypass.md": "_lab/admin/",
+        "LAB-12-django-truncatechars-html-xss.md": "_lab/cve/django-truncatechars-html/",
     }
     for filename, route in route_contracts.items():
         guide_path = LAB_DIR / filename

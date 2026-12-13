@@ -91,6 +91,15 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "description": "An ordinary authenticated user could read the deliberately exposed LAB admin-surface endpoint while the protected control panel denied access.",
         "remediation": "Enforce server-side staff/superuser permissions on every administrative view and object; default-deny, audit authorization checks, and retest with ordinary, staff, and superuser roles.",
     },
+    "12": {
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 314},
+        "title": "Django truncatechars_html HTML attribute injection",
+        "cwe": "CWE-79",
+        "cve": "CVE-2026-115868",
+        "severity": "medium",
+        "description": "An exact-length untrusted text value was returned as safe HTML by the affected Django 6.1.3 truncatechars_html filter and broke out of an HTML attribute. CI used an inert marker and did not execute JavaScript.",
+        "remediation": "Upgrade Django to 6.1.4 or a newer supported security release, avoid rendering user-controlled safe HTML in attributes, retain template autoescaping, and retest the exact-length input and ordinary preview.",
+    },
 }
 
 def _security_score(severity: str) -> str | None:
@@ -259,6 +268,8 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         "09": (200, "POST multipart", "lab_dast_reader", "/_lab/upload/mime/", ('"accepted": true', '"content_starts_with_mz": true', '"execution_performed": false')),
         "10": (302, "GET", "anonymous", "/_lab/redirect/", ("Location: https://redirect-target.invalid/lab-proof",)),
         "11": (200, "GET", "lab_dast_reader", "/_lab/admin/", ('"is_staff": false', "lab_dast_staff")),
+        "12": (200, "GET", "lab_dast_reader", "/_lab/cve/django-truncatechars-html/",
+               ('data-preview="x" data-lab-xss="1"', 'data-django-version="6.1.3"')),
     }
     control_specs = {
         "04": {"owner-baseline": (200, "GET", "lab_dast_owner", "/_lab/idor/playlists/", ("LAB DAST owner private track",))},
@@ -268,6 +279,12 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
             "rejected-metadata-control": (415, "POST multipart", "lab_dast_reader", "/_lab/upload/mime/", ()),
         },
         "11": {"protected-control-denial": (302, "GET", "lab_dast_reader", "/control/", ())},
+        "12": {
+            "ordinary-preview-control": (
+                200, "GET", "lab_dast_reader", "/_lab/cve/django-truncatechars-html/",
+                ('data-preview="ordinary-preview"',),
+            ),
+        },
     }
 
     def validate_controls(lab_id: str, finding: dict[str, Any], target: str) -> list[dict[str, Any]]:

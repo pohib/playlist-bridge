@@ -1,4 +1,6 @@
 # Installed only by the broken Compose overlay and the isolated broken-branch CI test job.
+# Django 6.1.3: CVE-2026-115868 (truncatechars_html XSS; fixed in 6.1.4).
+Django==6.1.3
 # NLTK <= 3.9.4: CVE-2026-78683 (unsafe pickle deserialization in TransitionParser).
 nltk==3.9.4
 # NLTK core runtime dependencies are installed explicitly because this file is installed with --no-deps.

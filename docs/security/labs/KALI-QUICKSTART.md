@@ -1,4 +1,4 @@
-# Kali Quickstart для LAB-01…LAB-11
+# Kali Quickstart для LAB-01…LAB-12
 
 Общий этап подготовки. Он не заменяет профильный гайд: после настройки стенда вернитесь к конкретной LAB.
 
@@ -126,6 +126,7 @@ Burp Suite не является обязательной зависимость
 | LAB-09 | `curl -F` для multipart и проверки metadata-only acceptance | DevTools; Burp Repeater — необязательная альтернатива |
 | LAB-10 | `curl -D -` для `Location`, без `-L` | DevTools; Burp Repeater — необязательная альтернатива |
 | LAB-11 | `ffuf`, `nikto`, `curl` с отдельными сессиями ролей | ZAP Spider/Passive Scan и Burp по желанию |
+| LAB-12 | `curl`, `grep`, браузер DevTools для точного HTML attribute-breakout marker и проверки Django version | `pip`/Django shell для patched-version retest |
 
 Обнаружение реального маршрута выполняйте через навигацию приложения и DevTools Network. Если маршрут и поля уже подтверждены в текущем LAB, повторяйте запрос командой `curl` из Приложения A. Не подставляйте выдуманные endpoint/параметры и не считайте ответ HTTP 200 доказательством без анализа тела и состояния.
 

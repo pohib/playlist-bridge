@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
 from django.http import HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
@@ -306,3 +306,40 @@ def insecure_admin_console(request):
         ),
         "total_accounts": User.objects.count(),
     })
+
+
+@login_required
+@never_cache
+@require_GET
+def insecure_django_truncatechars_html(request):
+    """Reproduce CVE-2026-115868 in Django's truncatechars_html filter.
+
+    The exact-length final chunk is returned as safe HTML by affected Django
+    versions. Rendering that value inside an HTML attribute permits attribute
+    breakout. The endpoint is available only in the isolated vulnerable URLconf.
+    """
+    from django import get_version
+    from django.template.defaultfilters import truncatechars_html
+
+    value = request.GET.get("text", 'x" data-lab-xss="1')
+    if len(value) > 256:
+        return JsonResponse({"error": "text is too long"}, status=400)
+
+    try:
+        limit = int(request.GET.get("limit", "18"))
+    except ValueError:
+        return JsonResponse({"error": "limit must be an integer"}, status=400)
+    if not 1 <= limit <= 256:
+        return JsonResponse({"error": "limit must be between 1 and 256"}, status=400)
+
+    preview = truncatechars_html(value, limit)
+    return render(
+        request,
+        "transfer/lab12_django_truncatechars_html.html",
+        {
+            "preview": preview,
+            "input_length": len(value),
+            "limit": limit,
+            "django_version": get_version(),
+        },
+    )

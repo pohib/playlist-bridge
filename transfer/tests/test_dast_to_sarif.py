@@ -26,6 +26,10 @@ def _lab_finding(lab_id, endpoint, body, status=200, method="GET", role="lab_das
         "11": [{"name": "protected-control-denial", "endpoint": "http://127.0.0.1:8001/control/",
                 "request": {"method": "GET", "description": "Protected control panel denial", "role": "lab_dast_reader"},
                 "response": {"status": 302, "body_excerpt": ""}}],
+        "12": [{"name": "ordinary-preview-control",
+                "endpoint": "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
+                "request": {"method": "GET", "description": "Ordinary text preview baseline", "role": "lab_dast_reader"},
+                "response": {"status": 200, "body_excerpt": 'data-preview="ordinary-preview"'}}],
     }
     finding = {
         "lab_id": lab_id,
@@ -90,6 +94,10 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
                 "11", "http://127.0.0.1:8001/_lab/admin/",
                 '"is_staff": false lab_dast_staff',
             ),
+            _lab_finding(
+                "12", "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
+                '<div id="lab-preview" data-preview="x" data-lab-xss="1"> data-django-version="6.1.3"',
+            ),
         ],
     }), encoding="utf-8")
 
@@ -99,7 +107,7 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
     assert {item["ruleId"] for item in run["results"]} == {
         "BROKEN-LAB-01", "BROKEN-LAB-03", "BROKEN-LAB-04",
         "BROKEN-LAB-05", "BROKEN-LAB-06", "BROKEN-LAB-08",
-        "BROKEN-LAB-09", "BROKEN-LAB-10", "BROKEN-LAB-11",
+        "BROKEN-LAB-09", "BROKEN-LAB-10", "BROKEN-LAB-11", "BROKEN-LAB-12",
     }
     expected_locations = {
         "BROKEN-LAB-01": ("config/settings_vulnerable.py", 7),
@@ -111,6 +119,7 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
         "BROKEN-LAB-09": ("transfer/vulnerable_views.py", 39),
         "BROKEN-LAB-10": ("transfer/vulnerable_views.py", 206),
         "BROKEN-LAB-11": ("transfer/vulnerable_views.py", 294),
+        "BROKEN-LAB-12": ("transfer/vulnerable_views.py", 314),
     }
     for result in run["results"]:
         physical = result["locations"][0]["physicalLocation"]
@@ -122,11 +131,14 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
     assert first["properties"]["verification"] == "live-http"
     assert first["properties"]["http_status"] == 404
     assert "Django tried these URL patterns" in first["message"]["text"]
-    for lab_id in ("04", "08", "09", "11"):
+    for lab_id in ("04", "08", "09", "11", "12"):
         item = next(result for result in run["results"] if result["ruleId"] == f"BROKEN-LAB-{lab_id}")
         assert item["properties"]["controls"]
     nltk_result = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-06")
     assert nltk_result["properties"]["cve"] == "CVE-2026-78683"
+    django_result = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-12")
+    assert django_result["properties"]["cve"] == "CVE-2026-115868"
+    assert django_result["properties"]["cwe"] == "CWE-79"
     assert "CWE-215" in next(
         rule for rule in run["tool"]["driver"]["rules"] if rule["id"] == "BROKEN-LAB-01"
     )["properties"]["tags"]
@@ -324,6 +336,8 @@ def test_lab07_offline_component_probe_is_validated_but_never_emitted_to_sarif(t
                          status=302, method="GET", role="anonymous"),
             _lab_finding("11", "http://127.0.0.1:8001/_lab/admin/",
                          '"is_staff": false lab_dast_staff'),
+            _lab_finding("12", "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
+                         '<div id="lab-preview" data-preview="x" data-lab-xss="1"> data-django-version="6.1.3"'),
         ],
         "component_probes": [{
             "lab_id": "07",
@@ -343,7 +357,7 @@ def test_lab07_offline_component_probe_is_validated_but_never_emitted_to_sarif(t
     sarif = build_sarif([], report)
     result_ids = {item["ruleId"] for item in sarif["runs"][0]["results"]}
     assert "BROKEN-LAB-07" not in result_ids
-    assert len(result_ids) == 9
+    assert len(result_ids) == 10
 
 
 @pytest.mark.parametrize("overrides, message", [
@@ -380,7 +394,7 @@ def test_lab07_offline_component_probe_rejects_overstated_or_inapplicable_eviden
         build_sarif([], report)
 
 
-@pytest.mark.parametrize("lab_id", ["04", "08", "09", "11"])
+@pytest.mark.parametrize("lab_id", ["04", "08", "09", "11", "12"])
 def test_broken_lab_sarif_rejects_missing_control_evidence(tmp_path, lab_id):
     report = tmp_path / "broken-lab-dast.json"
     payload = {
@@ -397,6 +411,8 @@ def test_broken_lab_sarif_rejects_missing_control_evidence(tmp_path, lab_id):
             _lab_finding("09", "http://127.0.0.1:8001/_lab/upload/mime/", '"accepted": true "content_starts_with_mz": true "execution_performed": false', method="POST multipart"),
             _lab_finding("10", "http://127.0.0.1:8001/_lab/redirect/", "Location: https://redirect-target.invalid/lab-proof", status=302, role="anonymous"),
             _lab_finding("11", "http://127.0.0.1:8001/_lab/admin/", '"is_staff": false lab_dast_staff'),
+            _lab_finding("12", "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
+                         '<div id="lab-preview" data-preview="x" data-lab-xss="1"> data-django-version="6.1.3"'),
         ],
     }
     finding = next(item for item in payload["findings"] if item["lab_id"] == lab_id)
