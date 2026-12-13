@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Verify the fixed Django truncatechars_html behavior in an isolated runtime."""
 
+from django.conf import settings
 from django import get_version
 from django.template import Context, Engine
 from django.utils.safestring import mark_safe
+
+
+if not settings.configured:
+    settings.configure(USE_I18N=False, DEFAULT_CHARSET="utf-8")
 
 
 EXPECTED_VERSION = "6.1.4"
