@@ -50,8 +50,6 @@ curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|src)="[^"]+"'
 3. Использовать результаты проверки robots.txt и sitemap.xml из общего этапа Quickstart; повторно запрашивать их только при обнаружении новых связанных ресурсов. Проверить опубликованную документацию API. После пассивного обхода допускается низкоскоростной ffuf discovery на локальном стенде с common.txt, rate 5 и t 5; не запускать массовый recursive crawl.
 
    ```bash
-   curl -sS -i http://127.0.0.1:8001/robots.txt
-   curl -sS -i http://127.0.0.1:8001/sitemap.xml
    curl -sS -i http://127.0.0.1:8001/api/docs/
    curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
    ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u 'http://127.0.0.1:8001/FUZZ' -mc all -fc 404 -rate 5 -t 5
@@ -97,8 +95,6 @@ curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|src)="[^"]+"'
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
-curl -sS -i http://127.0.0.1:8001/robots.txt
-curl -sS -i http://127.0.0.1:8001/sitemap.xml
 curl -sS http://127.0.0.1:8001/ | grep -Eo '(href|src)="[^"]+"'
 ```
 
