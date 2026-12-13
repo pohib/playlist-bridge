@@ -110,6 +110,19 @@ def validate_guides(errors: list[str]) -> None:
         if not re.search(r"\bcurl\b", text, re.IGNORECASE):
             errors.append(f"{path.name}: missing CLI-first curl workflow")
 
+        # Every LAB must contain a distinct vulnerability-specific exploitation
+        # step inside its Blackbox flow, with runnable commands beside the prose.
+        blackbox_start = re.search(r"^## \\d+\\. Blackbox", text, re.IGNORECASE | re.MULTILINE)
+        whitebox_start = re.search(r"^## \\d+\\. Whitebox", text, re.IGNORECASE | re.MULTILINE)
+        if not blackbox_start or not whitebox_start or whitebox_start.start() <= blackbox_start.start():
+            errors.append(f"{path.name}: cannot locate ordered Blackbox and Whitebox sections")
+        else:
+            blackbox_text = text[blackbox_start.start():whitebox_start.start()]
+            if not re.search(r"^#{3,4} .*?(?:эксплуатац|exploit)", blackbox_text, re.IGNORECASE | re.MULTILINE):
+                errors.append(f"{path.name}: missing a dedicated exploitation subsection inside Blackbox")
+            elif not re.search(r"```bash[\\s\\S]*?```", blackbox_text, re.IGNORECASE):
+                errors.append(f"{path.name}: Blackbox exploitation subsection has no fenced Bash commands")
+
         # Guides keep executable commands beside the corresponding methodology
         # step. Do not require a second, duplicated Appendix A transcript.
         bash_blocks = re.findall(r"```bash\s*\n([\s\S]*?)```", text, re.IGNORECASE)
