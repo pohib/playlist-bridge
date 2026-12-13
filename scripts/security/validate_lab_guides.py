@@ -91,7 +91,7 @@ def validate_guides(errors: list[str]) -> None:
             if "[" in row or "]" in row:
                 errors.append(f"{path.name}: CVSS row still contains an unfilled template")
             if not re.search(
-                r"NOT_SCORED|не оценивалось|Upstream CVSS",
+                r"NOT_SCORED|не оценивалось|Upstream CVSS|CVE upstream|CVSS:\\d\\.\\d/",
                 row,
                 re.IGNORECASE,
             ):
