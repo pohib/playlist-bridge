@@ -155,7 +155,7 @@ rg -n выводит файл и номер строки совпадения. �
 3. Установить источник next и способ передачи в HttpResponseRedirect:
 
    ```bash
-   rg -n -C 5 'request\\.GET|get\\("next"|HttpResponseRedirect|insecure_open_redirect' transfer/vulnerable_views.py
+   rg -n -C 5 'request\.GET|get\("next"|HttpResponseRedirect|insecure_open_redirect' transfer/vulnerable_views.py
    ```
 
 4. Зафиксировать отсутствие проверки схемы, hostname и allowlist. Команда находит проверки и их отсутствие оценивается по контексту функции:
@@ -167,13 +167,13 @@ rg -n выводит файл и номер строки совпадения. �
 5. Сравнить с безопасными местами приложения, где URL источника проверяется через safe_provider_source_url. Не утверждать, что реальная бизнес-функция уязвима: LAB-10 — специально добавленный изолированный тестовый endpoint:
 
    ```bash
-   rg -n -A 45 'def safe_provider_source_url|safe_provider_source_url\\(' transfer
+   rg -n -A 45 'def safe_provider_source_url|safe_provider_source_url\(' transfer
    ```
 
 6. Подтвердить, что приложение не выполняет сетевой запрос к next; это redirect браузера, не SSRF. Команда ищет сетевые вызовы рядом с handler:
 
    ```bash
-   rg -n -C 5 'insecure_open_redirect|requests\\.|urllib|httpx|urlopen|HttpResponseRedirect' transfer/vulnerable_views.py
+   rg -n -C 5 'insecure_open_redirect|requests\.|urllib|httpx|urlopen|HttpResponseRedirect' transfer/vulnerable_views.py
    ```
 
    Наличие HttpResponseRedirect означает ответ браузеру с Location; само по себе оно не означает, что сервер обращается к указанному адресу.
