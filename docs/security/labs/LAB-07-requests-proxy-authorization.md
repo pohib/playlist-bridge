@@ -185,25 +185,31 @@ deactivate
 
 ### 3.5 Эксплуатация уязвимости в Blackbox
 
-CVE-2023-32681 относится к утечке Proxy-Authorization при redirect в Requests. Сначала подтвердите подготовку заголовка в offline harness; этот шаг не отправляет сеть и не доказывает получение заголовка удалённым сервером.
+Выполните реальный redirect PoC только в loopback harness. Он поднимает локальные proxy/origin listeners, использует фиктивные credentials и не обращается к внешней сети. Сравните уязвимую и исправленную версии Requests:
 
 ```bash
-python3 - <<'PY'
-import requests
-from requests import Request
-session = requests.Session()
-session.trust_env = False
-session.proxies = {"https": "http://127.0.0.1:9"}
-prepared = session.prepare_request(Request("GET", "https://lab-destination.invalid/collect"))
-prepared.headers["Proxy-Authorization"] = "Basic bGFiOmZha2U="
-print("requests_version=", requests.__version__)
-print("proxy_authorization_prepared=", "Proxy-Authorization" in prepared.headers)
-print("destination=", prepared.url)
-PY
+python3 -m venv .venv-lab07
+. .venv-lab07/bin/activate
+python -m pip install --upgrade pip
+python -m pip install 'requests==2.30.0' 'urllib3<2'
+python scripts/security/lab07_proxy_auth_harness.py --expect leak
+python -m pip install --upgrade 'requests==2.31.0'
+python scripts/security/lab07_proxy_auth_harness.py --expect blocked
+deactivate
 ```
 
-Для подтверждения реальной сетевой утечки используйте только описанный далее loopback harness и фиксированный локальный sink. Не направляйте запросы на публичные серверы; offline результат оформляйте как component-level evidence, а не как доказанную эксплуатацию удалённого call path.
+**Пояснение команд:**
 
+- `python3 -m venv .venv-lab07` создаёт отдельное окружение, не меняя системный Python.
+- `. .venv-lab07/bin/activate` активирует его в текущем shell.
+- `python -m pip install --upgrade pip` обновляет pip только внутри окружения.
+- `python -m pip install 'requests==2.30.0' 'urllib3<2'` устанавливает версию из затронутого диапазона.
+- `python scripts/security/lab07_proxy_auth_harness.py --expect leak` запускает локальный PoC и ожидает, что loopback origin получит Proxy-Authorization.
+- `python -m pip install --upgrade 'requests==2.31.0'` устанавливает исправленную версию.
+- `python scripts/security/lab07_proxy_auth_harness.py --expect blocked` повторяет тот же сценарий и ожидает, что заголовок не попадёт origin.
+- `deactivate` завершает работу в virtual environment.
+
+Ожидаемый результат: Requests 2.30.0 — `origin_received_proxy_authorization: true`; Requests 2.31.0 — `false`; в обоих случаях `external_network_used: false`. Это подтверждает компонентную эксплуатацию CVE-2023-32681 в изолированном loopback harness. Не используйте реальные proxy credentials и не запускайте PoC на публичном интерфейсе.
 
 ## 4. Whitebox — анализ достижимости
 
