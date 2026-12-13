@@ -203,7 +203,7 @@ deactivate
 
 На Requests 2.30.0 ожидается `origin_received_proxy_authorization: true`; на 2.31.0 — `false`. Harness использует только loopback origin/proxy, фиктивные credentials и временный сертификат; `external_network_used` должно быть false. Не используйте реальные proxy credentials и не запускайте harness на публичном интерфейсе.
 
-### 3.5 Эксплуатация уязвимости в Blackbox
+### 3.6 Эксплуатация уязвимости в Blackbox
 
 Выполните реальный redirect PoC только в loopback harness. Он поднимает локальные proxy/origin listeners, использует фиктивные credentials и не обращается к внешней сети. Сравните уязвимую и исправленную версии Requests:
 
