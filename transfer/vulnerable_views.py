@@ -387,13 +387,17 @@ def insecure_django_range_lookup(request):
     if profile is None:
         return JsonResponse({"error": "library profile not found"}, status=404)
 
+    # psycopg uses %s for bind parameters and requires %% to represent a
+    # literal percent in parameterized SQL. Django compiles the doubled alias
+    # to the intended percent-bearing SQL identifier at the driver boundary.
+    orm_alias = "lab%%sy" if connection.vendor == "postgresql" else "lab%sy"
     alias = "lab%sy"
     try:
         # Upstream __range vector: percent-bearing alias plus three RHS values.
         range_queryset = (
             LibraryPlaylist.objects.filter(profile=profile)
-            .annotate(**{alias: Value("M", output_field=CharField())})
-            .filter(**{f"{alias}__range": [lower, upper, extra]})
+            .annotate(**{orm_alias: Value("M", output_field=CharField())})
+            .filter(**{f"{orm_alias}__range": [lower, upper, extra]})
         )
         range_titles = list(range_queryset.values_list("title", flat=True))
         range_error = None
@@ -412,6 +416,7 @@ def insecure_django_range_lookup(request):
             register_lookup(CharField, LabBilateralLower),
             mock.patch.object(connection.ops, "max_in_list_size", return_value=2),
         ):
+            json_key = "x%%sy" if connection.vendor == "postgresql" else "x%sy"
             in_queryset = (
                 LibraryTransferItem.objects.filter(
                     source_track__playlist__profile=profile,
@@ -423,7 +428,7 @@ def insecure_django_range_lookup(request):
                         "LAB-13-IN-SECOND-MARKER",
                     ]
                 )
-                .values("candidates__x%sy", "source_track__title")
+                .values(f"candidates__{json_key}", "source_track__title")
             )
             in_rows = list(in_queryset)
         in_error = None
