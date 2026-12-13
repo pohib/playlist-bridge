@@ -108,6 +108,19 @@ curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|method=|action=|csrfmiddlewar
 ## 4. Blackbox-гипотеза и ограничения
 
 Гипотеза: сервер не требует CSRF-токен для state-changing POST. Положительный same-origin тест подтверждает отсутствие токенной проверки, но не доказывает, что браузер стороннего сайта отправит cookie. SameSite=Lax/Strict, Origin/Referer validation и другие браузерные ограничения могут влиять на эксплуатируемость.
+### 3.4 Эксплуатация уязвимости в Blackbox
+
+Выполните state-changing POST от имени отдельной тестовой учётной записи без CSRF-токена. Значение marker синтетическое и ограничено сессией LAB.
+
+```bash
+curl -sS -D lab03-exploit.headers -o lab03-exploit.json -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-EXPLOIT-MARKER' http://127.0.0.1:8001/_lab/csrf/change-state/
+head -n 1 lab03-exploit.headers
+grep -F '"changed": true' lab03-exploit.json
+grep -F 'LAB-CSRF-EXPLOIT-MARKER' lab03-exploit.json
+```
+
+HTTP 200 и изменённое состояние подтверждают отсутствие серверной CSRF-проверки для этого POST. Это доказывает недостаток token enforcement, но само по себе не доказывает, что браузерная cross-site атака проходит SameSite/Origin ограничения. Не используйте чужие сессии и реальные изменяющие операции.
+
 
 ## 5. Whitebox — первопричина
 
