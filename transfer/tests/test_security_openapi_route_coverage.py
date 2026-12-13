@@ -20,6 +20,17 @@ class OpenAPIRouteCoverageTests(TestCase):
             ),
         )
 
+    def test_openapi_document_endpoint_is_not_a_business_api_path(self):
+        result = compare_route_coverage(
+            {"routes": [
+                {"route": "/api/v1/openapi.json"},
+                {"route": "/api/v1/status/"},
+            ]},
+            {"servers": [{"url": "/api/v1"}], "paths": {"/status/": {"get": {}}}},
+        )
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["runtime_api_path_count"], 1)
+
     def test_comparison_normalizes_django_converters_and_openapi_parameters(self):
         result = compare_route_coverage(
             {"routes": [{"route": "/api/v1/tracks/<uuid:track_id>/"}]},

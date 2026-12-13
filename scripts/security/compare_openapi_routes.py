@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 ROUTE_PARAMETER = re.compile(r"<(?:(?:str|int|slug|uuid|path):)?([A-Za-z_][A-Za-z0-9_]*)>")
+OPENAPI_DOCUMENT_PATH = "/api/v1/openapi.json"
 
 
 def _normalize_path(value: str) -> str:
@@ -34,10 +35,13 @@ def _openapi_paths(schema: dict[str, Any]) -> set[str]:
 def compare_route_coverage(
     inventory: dict[str, Any], schema: dict[str, Any]
 ) -> dict[str, Any]:
+    # The schema document serves the contract; requiring it to document itself
+    # would create a circular, non-API entry in the coverage comparison.
     runtime_paths = {
         _normalize_path(route["route"])
         for route in inventory.get("routes", [])
         if str(route.get("route", "")).startswith("/api/v1/")
+        and _normalize_path(str(route.get("route", ""))) != OPENAPI_DOCUMENT_PATH
     }
     documented_paths = _openapi_paths(schema)
     missing_docs = sorted(runtime_paths - documented_paths)
@@ -50,8 +54,9 @@ def compare_route_coverage(
         "documented_paths_without_runtime_route": stale_docs,
         "complete": not missing_docs and not stale_docs,
         "interpretation": (
-            "Path-level comparison only. It does not prove HTTP methods, authentication, "
-            "authorization, request schemas, or runtime behavior."
+            "Path-level comparison only. The OpenAPI document endpoint is excluded "
+            "because it publishes the contract being checked. This does not prove HTTP "
+            "methods, authentication, authorization, request schemas, or runtime behavior."
         ),
     }
 
