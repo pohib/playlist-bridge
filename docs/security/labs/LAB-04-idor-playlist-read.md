@@ -126,10 +126,10 @@ curl -sS http://127.0.0.1:8001/ | grep -Eo 'href="[^"]+"|action="[^"]+"'
 Bootstrap создаёт фиксированные синтетические UUID, поэтому ниже нет необходимости искать или подставлять идентификаторы.
 
 
-## 4. Blackbox-гипотеза
+### 3.4 Blackbox-гипотеза
 
 Если один и тот же объект доступен владельцу и постороннему аутентифицированному пользователю после подмены UUID, вероятно, backend не применяет object-level authorization. Не утверждайте изменение/удаление данных: этот маршрут подтверждает только чтение.
-### 3.4 Эксплуатация уязвимости в Blackbox
+### 3.5 Эксплуатация уязвимости в Blackbox
 
 Сравните доступ к синтетическому объекту владельца с обычной сессией reader. UUID создан bootstrap-скриптом LAB; запрос не меняет объект.
 
@@ -143,7 +143,7 @@ grep -F 'LAB DAST owner private track' lab04-exploit.json
 Если reader получает объект и трек владельца, IDOR подтверждён. Для контроля выполните тот же запрос с owner cookie jar и сравните содержимое. Не подбирайте UUID за пределами синтетического набора.
 
 
-## 5. Whitebox — первопричина
+## 4. Whitebox — первопричина
 
 1. Проследите URL в config/vulnerable_urls.py:
 
@@ -181,7 +181,7 @@ grep -F 'LAB DAST owner private track' lab04-exploit.json
    rg -n 'playlist.*(export|private|delete|edit)|is_staff|has_perm|permission' transfer/templates transfer/static/transfer
    ```
 
-## 6. Автоматизированное воспроизведение
+## 5. Автоматизированное воспроизведение
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabIdorTests
@@ -214,7 +214,7 @@ curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000
 Ожидается: owner читает свой объект (200); reader читает свой объект (200); reader ошибочно читает owner object (200 с title `LAB DAST owner private playlist` и owner track marker); отсутствующий UUID возвращает 404. IDOR подтверждён только при наличии чужого приватного содержимого в третьем ответе.
 
 
-## 7. Оценка риска
+## 6. Оценка риска
 
 - **CWE-639:** Authorization Bypass Through User-Controlled Key.
 - Предусловие: действующая учётная запись и получение/угадывание UUID чужого объекта.
@@ -222,7 +222,7 @@ curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000
 - UUID снижает угадываемость, но не заменяет проверку владельца.
 - GET сценарий не доказывает влияние на целостность/доступность.
 
-## 8. Рекомендации по устранению уязвимости и ретест
+## 7. Рекомендации по устранению уязвимости и ретест
 
 Получать объект из queryset, уже ограниченного текущим профилем, либо применять централизованную object-level policy. Повторить запросы `lab_dast_owner`/`lab_dast_reader`: собственный объект доступен; чужой возвращает согласованный 404/403. Проверить экспорт, вложенные треки, update/delete endpoints и регрессионные тесты.
 
@@ -244,7 +244,7 @@ curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8
 Ожидается, что owner и reader видят только собственные объекты, а reader не получает owner metadata. Если fixtures не загружены в базу защищённого профиля, HTTP 404/пустой объект не доказывает исправление — сначала выполните bootstrap из KALI-QUICKSTART.
 
 
-## 9. Материалы для отчётной документации
+## 8. Материалы для отчётной документации
 
 Сохранить два аккаунта/роли, UUID синтетического объекта, baseline owner request, attacker request/response, список раскрытых полей, исходный queryset и исправленный queryset, вывод теста.
 
