@@ -402,9 +402,11 @@ def insecure_django_range_lookup(request):
         range_rows = list(range_queryset.values_list(orm_alias, "title"))
         range_titles = [title for _, title in range_rows]
         range_error = None
+        range_error_detail = None
     except (DatabaseError, FieldError, TypeError, ValueError) as exc:
         range_titles = []
         range_error = type(exc).__name__
+        range_error_detail = str(exc)[:500]
 
     class LabBilateralLower(Lower):
         lookup_name = "lab_bilateral_lower"
@@ -448,6 +450,7 @@ def insecure_django_range_lookup(request):
             "extra_rhs_marker": extra,
             "query_completed": range_error is None,
             "query_error": range_error,
+            "query_error_detail": range_error_detail,
             "synthetic_result_count": len(range_titles),
             "synthetic_titles": range_titles,
         },
