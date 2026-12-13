@@ -13,7 +13,9 @@
 | Исправленные версии | Django 6.1.4, 6.0.11, 5.2.20 |
 | Компонент | django.contrib.gis.db.models.RasterField + GDAL |
 | PoC boundary | Только однопиксельный TIFF в /tmp/playlist-bridge-lab14/; без webshell, автозагрузки, запуска кода и записи вне выделенного каталога |
-| CVSS | 9.8 — Critical (оценка CVE upstream); фактические границы PoC и подтверждённое влияние стенда описаны отдельно ниже |
+| CVSS 3.1 для этого LAB | **8.8 — High**; CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H |
+| CVSS 4.0 для этого LAB | **8.7 — High**; CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N |
+| CVE upstream | CVSS 3.1 **8.8 High**; CVSS 4.0 **8.7 High** — upstream vector также учитывает PR:L |
 | WSTG | Not applicable — GeoDjango RasterField assignment/file-write не имеет прямого отдельного WSTG test ID; связать с CWE-73 |
 
 Django подтверждает, что присваивание raster data definition с пользовательским name и нестандартным driver может заставить GDAL записать файл по контролируемому пути. RasterField доступен через ModelForm/admin/writable serializer; исправление устанавливает editable=False по умолчанию и отклоняет dict/JSON с non-default driver, если значение не обёрнуто в доверенный GDALRaster. См. официальный advisory: https://www.djangoproject.com/weblog/2026/dec/02/security-releases/

@@ -13,7 +13,9 @@
 | Исправленные версии | Django 6.1.4, 6.0.11, 5.2.20 |
 | Вектор | __range с alias, содержащим %, и более чем двумя RHS-значениями |
 | PoC boundary | Только синтетические записи текущего пользователя; read-only; без изменения схемы, чужих данных или stacked queries |
-| CVSS | 9.8 — Critical (оценка CVE upstream); фактические границы PoC и подтверждённое влияние стенда описаны отдельно ниже |
+| CVSS 3.1 для этого LAB | **8.8 — High**; CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H (эксплуатационный endpoint требует авторизованную reader-сессию) |
+| CVSS 4.0 для этого LAB | **8.7 — High**; CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N |
+| CVE upstream | CVSS 3.1 **9.8 Critical** (PR:N); CVSS 4.0 **9.3 Critical** (PR:N) — оценка Django CVE в общем случае, а не данного защищённого авторизацией маршрута |
 | WSTG | WSTG-INPV-05 — Testing for SQL Injection |
 
 Django указывает, что уязвимость затрагивает range и in lookups при использовании alias/key transform с %. Для __range нужен некорректный набор более чем из двух RHS-значений; этот LAB воспроизводит именно данный вариант. См. официальный advisory: https://www.djangoproject.com/weblog/2026/dec/02/security-releases/

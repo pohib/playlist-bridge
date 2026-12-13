@@ -1,18 +1,20 @@
-# DAST findings in Code Scanning
+# DAST evidence and SARIF reporting
 
-This file is the stable repository location used by SARIF records produced from
-authenticated OWASP ZAP scans. Each alert retains its exact runtime endpoint,
-HTTP method, parameter, evidence, scanner rule ID, CWE (when supplied), and
-remediation in the SARIF result properties. The finding's Code Scanning location points here because a runtime URL is not
-a source-code file path. Runtime endpoint, request, response and verification
-details are preserved in SARIF properties and message text.
+The scanners and scenario tests perform detection. The SARIF adapter does not
+scan source code or send HTTP requests: it validates structured results that
+have already been produced, then maps a confirmed scanner rule or LAB scenario
+ID to severity, CWE/CVE metadata, remediation, and a source-code navigation
+range. This metadata mapping is deliberately explicit so that a result is
+labelled consistently; it is not itself proof that a vulnerability exists.
 
-For the isolated vulnerable LAB overlay, SARIF locations point to this evidence
-catalog. An alert is emitted only from a structured JSON record containing the
-actual target, request method, test role, HTTP status, response excerpt, and
-proof description. The converter independently checks the expected response
-status and proof fragments; it does not parse PASS strings or search source-code
-class/function names to decide whether a vulnerability exists.
+For the isolated vulnerable LAB overlay, broken_lab_dast_check.sh performs
+the live HTTP requests and checks response behavior, role boundaries, status
+codes, control requests, and synthetic evidence. The Requests redirect issue
+(LAB-07) is verified by a separate loopback component harness, not by HTTP
+testing of this Django application. The adapter rejects incomplete or
+unexpected evidence before it emits a SARIF result. Its scenario IDs and
+expected response checks are hand-authored regression tests, not general
+automatic discovery of arbitrary vulnerabilities.
 
 ## Result categories
 
@@ -24,9 +26,13 @@ class/function names to decide whether a vulnerability exists.
   loopback-only overlay. The offline Requests component probe is deliberately
   excluded from web DAST findings because it does not perform a live HTTP exploit.
 
-LAB-02 is not emitted by HTTP DAST. Static secrets and configuration are reviewed
-through whitebox inspection and secret-scanning tools; the pipeline must not
-manufacture an HTTP finding for a scenario that has no HTTP proof.
+LAB-02 is not emitted by HTTP DAST. Static secrets and configuration require
+secret scanning and explicit configuration analysis. Dependency advisories
+(LAB-06/LAB-07/LAB-12/LAB-13/LAB-14) are best identified by SCA, while runtime
+exploitability still needs a targeted test. Generic Bandit, Semgrep, CodeQL,
+ZAP, and Trivy runs are complementary and do not guarantee discovery of all
+fourteen application-specific scenarios without dedicated rules, authenticated
+test cases, and dependency checks.
 
 SARIF locations are navigation anchors, not a substitute for the full evidence
 artifact. Review the matching workflow artifact for the complete ZAP or LAB

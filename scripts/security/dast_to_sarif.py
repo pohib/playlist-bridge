@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Convert OWASP ZAP JSON and verified live-HTTP LAB evidence to SARIF 2.1.0.
+"""Normalize scanner output and independently verified LAB test evidence to SARIF.
 
-The LAB adapter requires structured request/response evidence and independently
-checks route, role, status, response proof, and complete scenario coverage. It
-does not infer findings from transcript markers or source-code names.
+This module is a reporter/validator, not a vulnerability detector. Live LAB
+checks are executed by broken_lab_dast_check.sh (and the offline component
+harness); this module validates their structured evidence and maps each
+scenario ID to its rule metadata and source-code navigation location.
 """
 from __future__ import annotations
 
@@ -96,9 +97,18 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "title": "Django ORM range lookup SQL injection precondition",
         "cwe": "CWE-89",
         "cve": "CVE-2026-132092",
-        "severity": "critical",
-        "cvss": "9.8",
-        "description": "Both upstream lookup preconditions were exercised: a percent-bearing alias with three range RHS values, and a bilateral __in lookup with a percent-bearing JSON key transform. Results were restricted to synthetic reader-owned records.",
+        "severity": "high",
+        "cvss": "8.8",
+        "cvss_version": "3.1",
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+        "cvss_v4": "8.7",
+        "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+        "upstream_cvss": "9.8",
+        "upstream_cvss_version": "3.1",
+        "upstream_cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "upstream_cvss_v4": "9.3",
+        "upstream_cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+        "description": "The upstream CVE is rated CVSS 3.1 9.8 (PR:N), but this LAB's HTTP exploit route requires an authenticated reader (PR:L). The scenario-specific score is therefore 8.8 High; the PoC exercises the percent-bearing range alias and records the bilateral __in driver rejection without claiming successful extraction.",
         "remediation": "Upgrade Django to 6.1.4, 6.0.11, or 5.2.20 as appropriate; never derive ORM aliases or key transforms from untrusted input; validate range lookups to exactly two typed values.",
     },
     "14": {
@@ -106,9 +116,18 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "title": "Django RasterField server-side file write",
         "cwe": "CWE-73",
         "cve": "CVE-2026-124827",
-        "severity": "critical",
-        "cvss": "9.8",
-        "description": "An authenticated reader caused GDAL to create a synthetic one-pixel TIFF when the lazy RasterField descriptor evaluated a user-influenced raster definition; the PoC confined output to a disposable temporary directory and did not execute it.",
+        "severity": "high",
+        "cvss": "8.8",
+        "cvss_version": "3.1",
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+        "cvss_v4": "8.7",
+        "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+        "upstream_cvss": "8.8",
+        "upstream_cvss_version": "3.1",
+        "upstream_cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+        "upstream_cvss_v4": "8.7",
+        "upstream_cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+        "description": "An authenticated reader caused GDAL to create a synthetic one-pixel TIFF when the lazy RasterField descriptor evaluated a user-influenced raster definition; the route requires PR:L and the PoC confines output to a disposable temporary directory without executing it.",
         "remediation": "Upgrade Django to 6.1.4, 6.0.11, or 5.2.20 as appropriate; do not expose RasterField through admin, ModelForms, or writable serializers to untrusted users; reject untrusted raster definitions and validate GDAL paths/drivers.",
     },
     "12": {
@@ -441,7 +460,18 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
                 "severity": spec["severity"],
                 "precision": "very-high",
                 "security-severity": _security_score(spec["severity"], spec.get("cvss")),
-                **({"cvss": spec["cvss"]} if spec.get("cvss") else {}),
+                **({
+                    "cvss": spec["cvss"],
+                    "cvss_version": spec["cvss_version"],
+                    "cvss_vector": spec["cvss_vector"],
+                    "cvss_v4": spec["cvss_v4"],
+                    "cvss_v4_vector": spec["cvss_v4_vector"],
+                    "upstream_cvss": spec["upstream_cvss"],
+                    "upstream_cvss_version": spec["upstream_cvss_version"],
+                    "upstream_cvss_vector": spec["upstream_cvss_vector"],
+                    "upstream_cvss_v4": spec["upstream_cvss_v4"],
+                    "upstream_cvss_v4_vector": spec["upstream_cvss_v4_vector"],
+                } if spec.get("cvss") else {}),
             },
         }
         properties = {
@@ -458,7 +488,12 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         if spec.get("cve"):
             properties["cve"] = spec["cve"]
         if spec.get("cvss"):
-            properties["cvss"] = spec["cvss"]
+            for key in (
+                "cvss", "cvss_version", "cvss_vector", "cvss_v4", "cvss_v4_vector",
+                "upstream_cvss", "upstream_cvss_version", "upstream_cvss_vector",
+                "upstream_cvss_v4", "upstream_cvss_v4_vector",
+            ):
+                properties[key] = spec[key]
         results.append(_result(
             rule_id, title, description, spec["severity"],
             artifact_uri, spec["cwe"],

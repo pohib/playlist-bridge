@@ -161,15 +161,24 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
     assert django_result["properties"]["cve"] == "CVE-2026-115868"
     assert django_result["properties"]["cwe"] == "CWE-79"
     rules_by_id = {rule["id"]: rule for rule in run["tool"]["driver"]["rules"]}
-    for lab_id, cve in (("13", "CVE-2026-132092"), ("14", "CVE-2026-124827")):
+    expected_scores = {
+        "13": {"cve": "CVE-2026-132092", "upstream_cvss": "9.8", "upstream_cvss_v4": "9.3"},
+        "14": {"cve": "CVE-2026-124827", "upstream_cvss": "8.8", "upstream_cvss_v4": "8.7"},
+    }
+    for lab_id, expected in expected_scores.items():
         finding = next(item for item in run["results"] if item["ruleId"] == f"BROKEN-LAB-{lab_id}")
         rule = rules_by_id[f"BROKEN-LAB-{lab_id}"]
-        assert finding["properties"]["severity"] == "critical"
-        assert finding["properties"]["cvss"] == "9.8"
-        assert finding["properties"]["cve"] == cve
-        assert rule["properties"]["severity"] == "critical"
-        assert rule["properties"]["security-severity"] == "9.8"
-        assert rule["properties"]["cvss"] == "9.8"
+        for properties in (finding["properties"], rule["properties"]):
+            assert properties["severity"] == "high"
+            assert properties["cvss"] == "8.8"
+            assert properties["cvss_version"] == "3.1"
+            assert properties["cvss_vector"] == "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
+            assert properties["cvss_v4"] == "8.7"
+            assert properties["cvss_v4_vector"] == "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+            assert properties["upstream_cvss"] == expected["upstream_cvss"]
+            assert properties["upstream_cvss_v4"] == expected["upstream_cvss_v4"]
+        assert finding["properties"]["cve"] == expected["cve"]
+        assert rule["properties"]["security-severity"] == "8.8"
     assert "CWE-215" in next(
         rule for rule in run["tool"]["driver"]["rules"] if rule["id"] == "BROKEN-LAB-01"
     )["properties"]["tags"]
