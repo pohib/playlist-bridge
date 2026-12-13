@@ -597,7 +597,7 @@ class BrokenLabDjangoCve2026Tests(TestCase):
         self.assertEqual(payload["in_variant"]["transform"], "bilateral")
         self.assertEqual(payload["in_variant"]["json_key_transform"], "candidates__x%sy")
         self.assertEqual(payload["in_variant"]["rhs_count"], 3)
-        self.assertTrue(payload["in_variant"]["query_completed"])
+        self.assertTrue(payload["in_variant"]["query_completed"], payload["in_variant"])
         self.assertEqual(payload["in_variant"]["synthetic_result_count"], 1)
         self.assertEqual(payload["in_variant"]["synthetic_markers"], ["LAB-13-IN-CANARY"])
 
