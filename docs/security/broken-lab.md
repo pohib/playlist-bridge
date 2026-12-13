@@ -38,7 +38,7 @@
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
 ```
 
-Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются Django 6.1.3, GDAL с системной библиотекой, NLTK 3.9.4, его обязательные runtime-зависимости (`click`, `joblib`, `regex`, `tqdm`) и Requests 2.30.0. В CI эти же уязвимые версии и необходимые runtime-зависимости устанавливаются только в изолированное окружение job `tests` ветки `broken`, чтобы выполнить regression tests CVE-сценариев. Они не устанавливаются в обычный CI/Docker image. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются.
+Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются Django 6.1.3, GDAL с системной библиотекой, NLTK 3.9.4, его обязательные runtime-зависимости (`click`, `joblib`, `regex`, `tqdm`) и Requests 2.30.0. В CI эти же уязвимые версии и необходимые runtime-зависимости устанавливаются только в изолированное окружение job `tests` ветки `broken`, чтобы выполнить regression tests CVE-сценариев. Они не устанавливаются в обычный CI/Docker image. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются. В текущем CI job `broken-lab-dast` также проверяет LAB-13 и LAB-14: ORM SQLi сценарии и безопасную запись синтетического TIFF в выделенный временный каталог.
 
 ## 2. Запуск CI и политика проверок
 
@@ -1022,6 +1022,10 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 | LAB-08 | [SQL-инъекция в поиске плейлистов](labs/LAB-08-sqli-playlist-search.md) |
 | LAB-09 | [Upload: двойное расширение и MIME](labs/LAB-09-double-extension-upload.md) |
 | LAB-10 | [Open Redirect: параметр next](labs/LAB-10-open-redirect.md) |
+| LAB-11 | [Административная поверхность и обход авторизации](labs/LAB-11-admin-surface-and-authorization-bypass.md) |
+| LAB-12 | [Django truncatechars_html XSS](labs/LAB-12-django-truncatechars-html-xss.md) |
+| LAB-13 | [Django ORM range lookup SQL injection](labs/LAB-13-django-range-lookup-sqli.md) |
+| LAB-14 | [GeoDjango RasterField server-side file write](labs/LAB-14-django-rasterfield-file-write.md) |
 
 Каждый самостоятельный документ завершается полным паспортом тест-кейса для отчётной документации: ID, CWE/CVE, CVSS и обоснование, объект/версия, точка входа, предусловия, привилегии, инструменты, разведка, гипотеза, точные шаги, ожидаемый/фактический результат, доказательства, влияние CIA, первопричина, риск, исправление, retest, регрессия и шаблон формулировки. Заполняйте фактические поля после выполнения теста.
 
