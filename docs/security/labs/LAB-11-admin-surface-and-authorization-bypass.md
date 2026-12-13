@@ -398,51 +398,51 @@ rg -n выводит файл и номер строки для проверки
 
 1. Проследить config/urls.py → transfer/urls.py → конкретный admin view. Команда показывает цепочку URL include и admin paths:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'admin|control|console|include\\(' config/urls.py transfer/urls.py
-   \`\`\`
+   ```
 
 2. Проверить наличие staff_member_required, permission_required, is_superuser и объектных permission checks:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 3 'staff_member_required|permission_required|is_superuser|has_perm|has_perms|user_passes_test' transfer
-   \`\`\`
+   ```
 
 3. Для каждого endpoint проследить decorator order и HTTP method decorators:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 5 '@(login_required|staff_member_required|permission_required|require_GET|require_POST|require_http_methods|csrf_exempt)' transfer
-   \`\`\`
+   ```
 
 4. Проверить, что POST mutations защищены CSRF и не выполняются через GET:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'csrf_exempt|CsrfViewMiddleware|require_POST|require_http_methods|request\\.method|def .*delete|def .*update' config transfer
-   \`\`\`
+   ```
 
 5. Проверить, что доступ к конкретным объектам ограничен queryset/permission, а не только скрытием кнопки:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'request\\.user|library_profile|filter\\(.*user|has_perm|object_permission|permission' transfer
-   \`\`\`
+   ```
 
 6. Проверить login throttle: ключи счётчика, срок блокировки, поведение cache backend, атомарность, нормализацию username и IP:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'PAIR_FAILURE_LIMIT|login_is_throttled|record_login_failure|cache\\.add|cache\\.incr|throttle|lockout' transfer config
-   \`\`\`
+   ```
 
 7. Проверить audit: успешные/неуспешные входы, actor, target, request ID; отсутствие plaintext password, session cookie и токенов:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'AdminAuditEvent|UserSecurityEvent|request_id|actor|target|login_failure|login_success' transfer
-   \`\`\`
+   ```
 
 8. Сопоставить лабораторный insecure_admin_console с защищённым console_dashboard: отличие должно быть в серверной проверке полномочий:
 
-   \`\`\`bash
+   ```bash
    rg -n -A 60 'def insecure_admin_console|def console_dashboard' transfer
-   \`\`\`
+   ```
 
    Для каждого совпадения проследите входные параметры, decorator chain, permission checks и queryset. Не делайте вывод по названию функции или скрытой ссылке в интерфейсе.
 
