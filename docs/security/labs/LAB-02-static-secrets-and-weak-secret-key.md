@@ -256,7 +256,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
    ```bash
    umask 077
-   python3 -c 'import secrets; print(secrets.token_urlsafe(64))' > /tmp/lab02-new-secret-key.txt /tmp/lab02-app.js /tmp/lab02-fixed-app.js
+   python3 -c 'import secrets; print(secrets.token_urlsafe(64))' > /tmp/lab02-new-secret-key.txt
    test -s /tmp/lab02-new-secret-key.txt
    wc -c /tmp/lab02-new-secret-key.txt
    ```
@@ -384,5 +384,5 @@ sha256sum lab02-app-js.headers lab02-app.js
 Удалите временные ответы и файл с новым тестовым SECRET_KEY после фиксации результата. Не удаляйте исходники или общие cookie jars:
 
 ```bash
-rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt /tmp/lab02-index.headers /tmp/lab02-index.html /tmp/lab02-app.headers lab02-app-js.headers lab02-exploit.headers /tmp/lab02-new-secret-key.txt
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt /tmp/lab02-index.headers /tmp/lab02-index.html /tmp/lab02-app.headers lab02-app-js.headers lab02-exploit.headers /tmp/lab02-new-secret-key.txt /tmp/lab02-app.js /tmp/lab02-fixed-app.js
 ```
