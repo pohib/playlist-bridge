@@ -321,8 +321,6 @@ def validate_guides(errors: list[str]) -> None:
 
             if "LAB-13-IN-FIRST-MARKER" not in bootstrap_text:
                 errors.append("broken_lab_dast_bootstrap.py: missing LAB-13 bilateral __in synthetic track")
-            if "LAB-13-IN-CANARY" not in guide_text if False else False:
-                pass
 
             lab_contracts = {
                 "LAB-03-csrf-middleware-disabled.md": ("reader.cookies",),
@@ -342,6 +340,11 @@ def validate_guides(errors: list[str]) -> None:
                     "reader.cookies",
                     "S1 без permissions",
                     "is_staff",
+                ),
+                "LAB-13-django-range-lookup-sqli.md": (
+                    "LAB-13-IN-FIRST-MARKER",
+                    "LAB-13-IN-CANARY",
+                    "candidates__x%sy",
                 ),
             }
             for filename, markers in lab_contracts.items():
