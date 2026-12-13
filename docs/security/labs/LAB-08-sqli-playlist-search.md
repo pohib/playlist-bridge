@@ -220,7 +220,7 @@ sqlmap -u 'http://127.0.0.1:8001/_lab/sqli/playlists/?title=LAB' --load-cookies=
 
 `--load-cookies` читает Netscape cookie jar, созданный Quickstart; `-p title` ограничивает тест одним параметром; `--risk=1 --level=1` оставляют минимальные настройки; `--threads=1` исключает параллелизм; `--technique=BE` ограничивает boolean-based/error-based техники. Не используйте `--dump`, stacked queries или системные таблицы.
 
-### 3.4 Эксплуатация уязвимости в Blackbox
+### 3.5 Эксплуатация уязвимости в Blackbox
 
 Выполните boolean-based контроль на синтетических плейлистах от имени reader. Payload меняет условие SQL, но не содержит UPDATE/DELETE/INSERT и не меняет записи.
 
