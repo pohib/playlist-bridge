@@ -88,22 +88,77 @@ curl -sS -i "http://127.0.0.1:8001/accounts/register/"
 
 ### 5.1 Пассивный обход приложения и сбор HTTP-трафика
 
-1. Откройте http://127.0.0.1:8001 в браузере Kali и просмотрите DevTools → Network. Burp Proxy на 127.0.0.1:8080 можно использовать вместо DevTools, если он установлен.
-2. Выполнить анонимный обход: главная страница, регистрация/вход, доступные ссылки, footer и формы. Если robots.txt/sitemap.xml уже проверялись в общем Quickstart, повторно запрашивать их не нужно. Зафиксировать обнаруженные маршруты и существенные характеристики ответов в заметках; не сохранять значения cookie, CSRF-токенов и другие секреты.
-3. Войти как U1, затем отдельно как S1 и SU. Для каждой роли использовать отдельный профиль браузера/cookie jar, чтобы сессии не смешивались.
-4. Пройти каждый видимый раздел и зафиксировать все HTTP-запросы, инициированные навигацией, поиском, фильтрами, пагинацией и действиями интерфейса.
-5. Сравнить меню и HTML под U1/S1/SU. Скрытая ссылка — только подсказка к поиску маршрута, но не доказательство контроля доступа.
-6. Получите HTML и выведите найденные ссылки/формы/JS assets непосредственно в терминал:
+1. Откройте приложение в браузере Kali и сохраните анонимный baseline. Burp Proxy на 127.0.0.1:8080 — необязательная альтернатива:
 
-```bash
-curl -sS http://127.0.0.1:8001/ | grep -Eo '(href|action)="[^"]+"' | sort -u
-curl -sS http://127.0.0.1:8001/ | grep -Eo 'src="[^"]+\.js[^"]*"'
-```
+   \`\`\`bash
+   curl -sS -D lab11-anon.headers -o lab11-anon.html http://127.0.0.1:8001/
+   head -n 1 lab11-anon.headers
+   \`\`\`
 
-`curl -sS` скрывает progress meter и показывает ошибки; `grep -Eo` использует extended regex и печатает только совпавшие атрибуты; `sort -u` сортирует строки и убирает дубликаты. Символ `|` передаёт тело HTTP-ответа следующей команде. Никакие файлы с выводом не создаются.
+2. Выполнить анонимный обход главной страницы, регистрации/входа, доступных ссылок, footer и форм. Команды сохраняют robots/sitemap и извлекают только ссылки из HTML:
 
-7. В DevTools → Network отфильтруйте запросы по адресу http://127.0.0.1:8001. Если используется Burp, выберите тот же host в HTTP history. Сравнить HTTP history отдельно для U1, S1 и SU; экспорт не требуется. В копиях для отчёта скрыть Cookie, Set-Cookie, Authorization, CSRF token и персональные данные.
-8. Для каждого обнаруженного запроса заполнить карту: источник обнаружения, URL, метод, роль, параметры, статус, Location, Content-Type, размер и краткое описание ответа.
+   \`\`\`bash
+   curl -sS -i http://127.0.0.1:8001/robots.txt
+   curl -sS -i http://127.0.0.1:8001/sitemap.xml
+   grep -Eo '(href|action)="[^"]+"' lab11-anon.html | sort -u
+   \`\`\`
+
+   Если robots.txt/sitemap.xml уже проверялись в общем Quickstart, повторный запрос не нужен. Не сохраняйте значения cookie, CSRF-токены и другие секреты.
+
+3. Подготовить отдельные cookie jars для reader и staff. Quickstart создаёт reader.cookies и staff.cookies. Для сравнения с SU создайте отдельную одноразовую superuser-учётную запись в локальной vulnerable базе; пароль вводится скрыто и передаётся контейнеру через временную переменную:
+
+   \`\`\`bash
+   read -rsp 'Temporary password for lab_dast_superuser: ' LAB11_SUPERUSER_PASSWORD
+   printf '\\n'
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec -e LAB11_SUPERUSER_PASSWORD="$LAB11_SUPERUSER_PASSWORD" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User=get_user_model(); user,_=User.objects.get_or_create(username='lab_dast_superuser'); user.is_active=True; user.is_staff=True; user.is_superuser=True; user.set_password(os.environ['LAB11_SUPERUSER_PASSWORD']); user.save()"
+   curl -sS -c superuser.cookies http://127.0.0.1:8001/accounts/login/ >/dev/null
+   curl -sS -i -b superuser.cookies -c superuser.cookies --data-urlencode 'username=lab_dast_superuser' --data-urlencode "password=$LAB11_SUPERUSER_PASSWORD" http://127.0.0.1:8001/accounts/login/
+   unset LAB11_SUPERUSER_PASSWORD
+   test -r reader.cookies && test -r staff.cookies && test -r superuser.cookies
+   \`\`\`
+
+   Reader, staff и superuser должны использовать разные cookie jars. Эта команда создаёт только одноразового synthetic superuser в локальной тестовой БД; не выполняйте её в production.
+
+4. Пройти каждый видимый раздел и зафиксировать HTTP-запросы, инициированные навигацией, поиском, фильтрами, пагинацией и действиями интерфейса. После обнаружения конкретного маршрута повторите только GET под разными ролями:
+
+   \`\`\`bash
+   curl -sS -D lab11-reader-control.headers -o lab11-reader-control.body -b reader.cookies http://127.0.0.1:8001/control/
+   curl -sS -D lab11-staff-control.headers -o lab11-staff-control.body -b staff.cookies http://127.0.0.1:8001/control/
+   curl -sS -D lab11-superuser-control.headers -o lab11-superuser-control.body -b superuser.cookies http://127.0.0.1:8001/control/
+   \`\`\`
+
+5. Сравнить меню и HTML под reader/staff/superuser. Скрытая ссылка — только подсказка к поиску маршрута, но не доказательство контроля доступа:
+
+   \`\`\`bash
+   curl -sS -b reader.cookies -o lab11-reader-home.html http://127.0.0.1:8001/
+   curl -sS -b staff.cookies -o lab11-staff-home.html http://127.0.0.1:8001/
+   curl -sS -b superuser.cookies -o lab11-superuser-home.html http://127.0.0.1:8001/
+   diff -u lab11-reader-home.html lab11-staff-home.html || true
+   diff -u lab11-staff-home.html lab11-superuser-home.html || true
+   \`\`\`
+
+6. Получить HTML и вывести найденные ссылки/формы/JS assets непосредственно в терминал:
+
+   \`\`\`bash
+   grep -Eo '(href|action)="[^"]+"' lab11-anon.html | sort -u
+   grep -Eo 'src="[^"]+\\.js[^"]*"' lab11-anon.html
+   \`\`\`
+
+7. В DevTools → Network отфильтровать запросы по адресу http://127.0.0.1:8001. CLI-контроль сохраняет заголовки отдельно для каждой роли:
+
+   \`\`\`bash
+   curl -sS -D lab11-reader-control.headers -o /dev/null -b reader.cookies http://127.0.0.1:8001/control/
+   curl -sS -D lab11-staff-control.headers -o /dev/null -b staff.cookies http://127.0.0.1:8001/control/
+   curl -sS -D lab11-superuser-control.headers -o /dev/null -b superuser.cookies http://127.0.0.1:8001/control/
+   \`\`\`
+
+   В копиях для отчёта скрыть Cookie, Set-Cookie, Authorization, CSRF token и персональные данные.
+
+8. Для каждого обнаруженного запроса заполнить карту. Команда создаёт пустой TSV-шаблон, который заполните фактическими значениями из DevTools/ответов:
+
+   \`\`\`bash
+   printf 'source\\turl\\tmethod\\trole\\tparameters\\tstatus\\tlocation\\tcontent_type\\tbytes\\tnotes\\n' > lab11-surface-map.tsv
+   \`\`\`
 
 ### 5.2 Обнаружение административных маршрутов независимыми способами
 
