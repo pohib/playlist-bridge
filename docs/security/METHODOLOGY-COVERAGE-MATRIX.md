@@ -35,7 +35,7 @@
 | LAB-10 | Open Redirect через next | 2.4, 2.7, 2.9–2.11 | HTTP Location + проверка внешних и разрешённых адресов; SSRF не заявляется |
 | LAB-11 | Административная поверхность и проверки ролей | 2.4, 2.6, 2.9–2.11 | Независимые сессии ролей; каждый подтверждённый дефект — отдельный тест-кейс и retest |
 | LAB-12 | Django `truncatechars_html`, XSS в HTML-атрибуте | 2.4, 2.7, 2.8, 2.9–2.11 | Точный граничный ввод, HTML response/DOM, версия Django и retest на исправленном patch release |
-| LAB-13 | Django ORM range/in lookup SQL injection (CVE-2026-132092) | 2.4, 2.7, 2.9–2.11 | Percent-bearing alias, три RHS значения, bilateral `__in` с percent-bearing JSON key transform, проверяемые synthetic canaries обоих векторов и patched-version regression |
+| LAB-13 | Django ORM range/in lookup SQL injection (CVE-2026-132092) | 2.4, 2.7, 2.9–2.11 | `range`: percent-bearing alias и три RHS значения возвращают reader-owned synthetic canary; bilateral `__in` с percent-bearing JSON key transform воспроизводит несбалансированные placeholders и отказ PostgreSQL без возврата строк; patched-version regression |
 | LAB-14 | GeoDjango RasterField server-side file write (CVE-2026-124827) | 2.4, 2.8, 2.9–2.11 | GDAL создаёт синтетический TIFF только в выделенном temp directory; RCE не выполняется |
 
 ## 3. Связь главы 3 с экспериментальной апробацией
