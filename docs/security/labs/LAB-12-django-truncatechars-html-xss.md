@@ -278,8 +278,13 @@ nmap -n -Pn -sT -sV -p 8001 "$LAB_HOST"
 whatweb -a 1 "$LAB_BASE/"
 curl -sS "$LAB_BASE/" -o lab12-index.html
 grep -Ein 'preview|truncate|description|comment|title|search' lab12-index.html
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web \
-  python -c 'import django; print("Django:", django.get_version())'
+Run the version check in PowerShell on the Docker host, from the repository root (not in the separate Kali VM):
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('Django:', django.get_version())"
+```
+
+This reports the dependency version used by the target container, not the Kali host.
 curl -sS --get --cookie reader.cookies \
   --data-urlencode 'text=x" data-lab-xss="1' \
   --data-urlencode 'limit=18' \

@@ -233,7 +233,7 @@ grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|token|password' lab02-in
 
 Nmap/WhatWeb выполняют ограниченный fingerprint; `curl -o` сохраняет ответы. Первый `grep` извлекает ссылки на JS/JSON из HTML. Для каждого реально найденного URL запросите ресурс отдельно: `curl -sS "$LAB_BASE/ОБНАРУЖЕННЫЙ_ПУТЬ" -o asset.js`; не угадывайте имя bundle. Совпадение имени поля — только triage, не доказательство утечки.
 
-На checkout выполните:
+На checkout ветки `broken` выполните в PowerShell/Git Bash на Docker-хосте либо в отдельном локальном clone; эта команда не запускается в терминале Kali без исходников:
 
 ```bash
 git branch --show-current

@@ -674,6 +674,9 @@ curl -sS "$LAB_BASE/robots.txt" -o lab11-robots.txt
 curl -sS "$LAB_BASE/sitemap.xml" -o lab11-sitemap.xml
 grep -Ein 'admin|control|staff|manage|dashboard|login' lab11-index.html lab11-robots.txt lab11-sitemap.xml
 ffuf -u "$LAB_BASE/FUZZ" -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 5 -t 5 -noninteractive
+printf 'admin\\ncontrol\\n_lab/admin/\\n' > lab11-targeted-paths.txt
+ffuf -u "$LAB_BASE/FUZZ" -w lab11-targeted-paths.txt -mc all -fc 404 -rate 2 -t 2 -noninteractive
+rm -f lab11-targeted-paths.txt
 curl -sS -i -b reader.cookies "$LAB_BASE/_lab/admin/"
 curl -sS -i -b reader.cookies "$LAB_BASE/control/"
 curl -sS -i -b staff.cookies "$LAB_BASE/_lab/admin/"

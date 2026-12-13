@@ -233,8 +233,13 @@ python3 - <<'PY'
 import requests
 print("Kali Requests:", requests.__version__)
 PY
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web \
-  python -c 'import requests; print("Container Requests:", requests.__version__)'
+Run the version check in PowerShell on the Docker host, from the repository root (not in the separate Kali VM):
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('Container Requests:', requests.__version__)"
+```
+
+This reports the dependency version used by the target container, not the Kali host.
 curl -sS -i -b reader.cookies -X POST "$LAB_BASE/_lab/cve/requests-redirect/"
 ```
 
