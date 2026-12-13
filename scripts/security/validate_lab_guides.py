@@ -112,20 +112,35 @@ def validate_guides(errors: list[str]) -> None:
 
         # Every LAB must contain a distinct vulnerability-specific exploitation
         # step inside its Blackbox flow, with runnable commands beside the prose.
-        blackbox_start = re.search(r"^## \d+\. Blackbox", text, re.IGNORECASE | re.MULTILINE)
-        whitebox_start = re.search(r"^## \d+\. Whitebox", text, re.IGNORECASE | re.MULTILINE)
-        if not blackbox_start or not whitebox_start or whitebox_start.start() <= blackbox_start.start():
-            errors.append(f"{path.name}: cannot locate ordered Blackbox and Whitebox sections")
+        blackbox_start = re.search(r"^## \\d+\\. Blackbox", text, re.IGNORECASE | re.MULTILINE)
+        if not blackbox_start:
+            errors.append(f"{path.name}: missing top-level Blackbox section")
         else:
-            blackbox_text = text[blackbox_start.start():whitebox_start.start()]
+            next_top_level = re.search(
+                r"^## \\d+\\. ",
+                text[blackbox_start.end():],
+                re.MULTILINE,
+            )
+            blackbox_end = (
+                blackbox_start.end() + next_top_level.start()
+                if next_top_level
+                else len(text)
+            )
+            blackbox_text = text[blackbox_start.start():blackbox_end]
+            if not re.search(
+                r"^## \\d+\\. Whitebox",
+                text[blackbox_end:],
+                re.IGNORECASE | re.MULTILINE,
+            ):
+                errors.append(f"{path.name}: Blackbox must be followed by a top-level Whitebox section")
             exploit_section = re.search(
-                r"^#{3,4} .*?(?:эксплуатац|exploit)[^\n]*\n([\s\S]*?)(?=^#{1,4} |\Z)",
+                r"^#{3,4} .*?(?:эксплуатац|exploit)[^\\n]*\\n([\\s\\S]*?)(?=^#{1,4} |\\Z)",
                 blackbox_text,
                 re.IGNORECASE | re.MULTILINE,
             )
             if not exploit_section:
                 errors.append(f"{path.name}: missing a dedicated exploitation subsection inside Blackbox")
-            elif not re.search(r"```bash[\s\S]*?```", exploit_section.group(1), re.IGNORECASE):
+            elif not re.search(r"```bash[\\s\\S]*?```", exploit_section.group(1), re.IGNORECASE):
                 errors.append(f"{path.name}: exploitation subsection has no directly runnable Bash commands")
 
         # Guides keep executable commands beside the corresponding methodology
@@ -371,6 +386,34 @@ def validate_vulnerable_route_isolation(errors: list[str]) -> None:
             errors.append(f"config/vulnerable_urls.py: missing documented route {route}")
         if route in normal_urls:
             errors.append(f"config/urls.py: vulnerable LAB route leaked into protected URLconf: {route}")
+
+        first_route = guide_text.find(route)
+        if first_route >= 0:
+            route_line = guide_text.count("\\n", 0, first_route) + 1
+            if route_line <= 30:
+                errors.append(
+                    f"{filename}: hidden LAB route is disclosed in the opening section "
+                    "instead of after Blackbox discovery"
+                )
+            blackbox_start = re.search(
+                r"^## \\d+\\. Blackbox",
+                guide_text,
+                re.IGNORECASE | re.MULTILINE,
+            )
+            if not blackbox_start or first_route <= blackbox_start.start():
+                errors.append(f"{filename}: route contract appears before the Blackbox section")
+            else:
+                blackbox_text = guide_text[blackbox_start.start():first_route]
+                discovery_heading = re.search(
+                    r"^#{3,4} .*?(?:обнаруж|разведк|поиск|инвентаризац|fingerprint|"
+                    r"поверхност|первичной разведки|найдите точку ввода)",
+                    blackbox_text,
+                    re.IGNORECASE | re.MULTILINE,
+                )
+                if not discovery_heading:
+                    errors.append(
+                        f"{filename}: route contract appears before a documented Blackbox discovery step"
+                    )
 
 
 def validate_matrix(errors: list[str]) -> None:
