@@ -14,6 +14,7 @@ if not settings.configured:
     )
 
 import django
+
 django.setup()
 
 from django.contrib.gis.db import models as gis_models
@@ -52,6 +53,7 @@ def main():
         probe = Lab14Probe()
         try:
             probe.raster = definition
+            _ = probe.raster
         except GDALException:
             if output_path.exists():
                 raise SystemExit("FAIL: GDAL wrote a file before rejecting the definition")

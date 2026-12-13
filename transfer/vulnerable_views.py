@@ -510,6 +510,8 @@ def insecure_django_rasterfield_write(request):
     probe = _lab_raster_probe_model()()
     try:
         probe.raster = raster_definition
+        # SpatialProxy is lazy: accessing the field invokes GDALRaster creation.
+        _ = probe.raster
     except GDALException as exc:
         return JsonResponse({
             "cve": "CVE-2026-124827",

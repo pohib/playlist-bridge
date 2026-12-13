@@ -362,7 +362,7 @@ grep -q '"json_key_transform": "candidates__x%sy"' "$TMP_DIR/lab13.json"
 printf 'PASS LAB-13 Django ORM range lookup precondition (HTTP %s)\n' "$status" >> "$REPORT"
 record_finding "13" "$BASE_URL/_lab/cve/django-range-lookup/" "GET" \
   "Reader supplied three RHS values to a percent-bearing Django ORM range alias" "$status" "$TMP_DIR/lab13.json" \
-  "Response identified CVE-2026-132092, alias lab%sy, three RHS values and the inert extra-RHS marker; query outcome was recorded without returning SQL or cross-account rows" "lab_dast_reader"
+  "Response exercised range with a percent-bearing alias and three RHS values plus bilateral __in with a percent-bearing JSON key transform; only query outcomes and synthetic reader-owned records were returned" "lab_dast_reader"
 
 # LAB-14: cause GDAL to write one synthetic 1x1 TIFF in the dedicated temp directory.
 # No driver command, webshell, code execution, or path traversal is attempted.
@@ -377,7 +377,7 @@ grep -q '"file_content_executed": false' "$TMP_DIR/lab14.json"
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; p=Path('/tmp/playlist-bridge-lab14/lab14-dast-proof.tif'); b=p.read_bytes(); assert b[:4] in (bytes.fromhex('49492a00'),bytes.fromhex('4d4d002a')); print('LAB14_TIFF_SIZE=',len(b))"
 printf 'PASS LAB-14 RasterField synthetic TIFF write (HTTP %s; no execution)\n' "$status" >> "$REPORT"
 record_finding "14" "$BASE_URL/_lab/cve/django-rasterfield-write/" "POST" \
-  "Reader submitted a fixed TIFF basename; the handler assigned a GDAL raster definition to RasterField" "$status" "$TMP_DIR/lab14.json" \
+  "Reader submitted a fixed TIFF basename; the handler assigned and evaluated a GDAL raster definition through RasterField" "$status" "$TMP_DIR/lab14.json" \
   "GDAL created a one-pixel TIFF under /tmp/playlist-bridge-lab14; the response recorded size and SHA-256 and explicitly reported execution_performed=false" "lab_dast_reader"
 
 # Remove only the two known LAB-14 DAST filenames from the disposable web container.

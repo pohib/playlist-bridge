@@ -21,7 +21,7 @@ Django подтверждает, что присваивание raster data def
 ## 2. Цель и гипотезы
 
 1. Обнаружить доступный HTTP маршрут и установить, что он принимает POST от авторизованной тестовой сессии.
-2. Передать имя синтетического файла и инициировать присваивание raster definition в RasterField.
+2. Передать имя синтетического файла, присвоить raster definition в RasterField и прочитать lazy field attribute, чтобы вызвать GDALRaster conversion.
 3. Подтвердить создание TIFF-файла внутри изолированного временного каталога.
 4. Повторить тест на исправленной версии: RasterField должен отклонить словарь с non-default driver до записи файла.
 
@@ -158,7 +158,7 @@ grep -n -A6 -B2 'django-rasterfield-write' config/vulnerable_urls.py
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import inspect; from django.contrib.gis.db.models import RasterField; print(inspect.getsource(RasterField.init_raster) if hasattr(RasterField,'init_raster') else 'VULNERABLE: RasterField has no assignment guard')"
 ```
 
-3. Подтвердить, что RasterField предназначен для PostGIS backend. Текущий PoC не сохраняет модель в БД: он воспроизводит уязвимое присваивание и GDAL write до SQL persistence. Это позволяет проверять сам путь без добавления PostGIS-сервиса и миграций.
+3. Подтвердить, что RasterField предназначен для PostGIS backend. Текущий PoC не сохраняет модель в БД: он присваивает dict и затем читает поле, активируя ленивое преобразование SpatialProxy в GDALRaster до SQL persistence. Это позволяет проверять сам путь без добавления PostGIS-сервиса и миграций.
 
 ## 7. Фиксация evidence
 
@@ -187,7 +187,7 @@ python -m pip install --target /tmp/lab14-django-fixed 'Django==6.1.4'
 PYTHONPATH=/tmp/lab14-django-fixed python scripts/security/verify_lab14_fixed_django.py
 ```
 
-Ожидается GDALException при присваивании dict с non-default driver и отсутствие файла на диске. Исправленный тест не должен оборачивать недоверенный dict в GDALRaster: такая обёртка обозначает доверенное значение и обходит именно защиту от недоверенного ввода.
+Ожидается GDALException при чтении поля после присваивания dict с non-default driver и отсутствие файла на диске. Исправленный тест не должен оборачивать недоверенный dict в GDALRaster: такая обёртка обозначает доверенное значение и обходит именно защиту от недоверенного ввода.
 
 ## 10. Повторная Blackbox-проверка
 
@@ -217,7 +217,7 @@ rm -f lab14-root.headers lab14-root.html lab14-robots.headers lab14-robots.txt l
 | Предусловие | Django 6.1.3, GDAL доступен, reader session |
 | Вход | name=lab14-proof.tif; серверный GTiff raster definition 1×1 |
 | Ожидаемое уязвимое поведение | GDAL создаёт TIFF по имени, переданному через RasterField assignment |
-| Ожидаемое исправленное поведение | RasterField отклоняет dict с non-default driver до записи файла |
+| Ожидаемое исправленное поведение | RasterField отклоняет dict с non-default driver при lazy field evaluation до записи файла |
 | Доказательство | JSON ответа, файл TIFF, размер, SHA-256, GDAL/Django version |
 | Критерий Pass | Файл создаётся только на vulnerable runtime и отсутствует на patched runtime |
 | Ограничение | Проверяется server-side file write; RCE, webshell, command execution и запись вне /tmp/playlist-bridge-lab14/ не выполняются |

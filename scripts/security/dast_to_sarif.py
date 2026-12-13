@@ -97,7 +97,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "cwe": "CWE-89",
         "cve": "CVE-2026-132092",
         "severity": "high",
-        "description": "A percent-bearing ORM alias was combined with a range lookup receiving three right-hand-side values, reproducing the vulnerable Django query-compilation precondition on synthetic reader-owned records.",
+        "description": "Both upstream lookup preconditions were exercised: a percent-bearing alias with three range RHS values, and a bilateral __in lookup with a percent-bearing JSON key transform. Results were restricted to synthetic reader-owned records.",
         "remediation": "Upgrade Django to 6.1.4, 6.0.11, or 5.2.20 as appropriate; never derive ORM aliases or key transforms from untrusted input; validate range lookups to exactly two typed values.",
     },
     "14": {
@@ -106,7 +106,7 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "cwe": "CWE-73",
         "cve": "CVE-2026-124827",
         "severity": "high",
-        "description": "An authenticated reader caused GDAL to create a synthetic one-pixel TIFF through a user-influenced RasterField assignment; the PoC confined the output to a disposable temporary directory and did not execute it.",
+        "description": "An authenticated reader caused GDAL to create a synthetic one-pixel TIFF when the lazy RasterField descriptor evaluated a user-influenced raster definition; the PoC confined output to a disposable temporary directory and did not execute it.",
         "remediation": "Upgrade Django to 6.1.4, 6.0.11, or 5.2.20 as appropriate; do not expose RasterField through admin, ModelForms, or writable serializers to untrusted users; reject untrusted raster definitions and validate GDAL paths/drivers.",
     },
     "12": {

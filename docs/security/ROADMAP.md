@@ -22,7 +22,7 @@
 | LAB-10 | Live HTTP DAST | Демонстрация внешнего Location header |
 | LAB-11 | Live HTTP DAST | Изолированный сценарий раскрытия административной информации/проверки авторизации |
 | LAB-12 | Live HTTP DAST | Django CVE-2026-115868: точный граничный ввод создаёт дополнительный HTML-атрибут; CI не исполняет JavaScript |
-| LAB-13 | Live HTTP DAST | Django CVE-2026-132092: percent-bearing ORM alias и три RHS значения в range lookup; только синтетические записи reader |
+| LAB-13 | Live HTTP DAST | Django CVE-2026-132092: range с лишним RHS и bilateral __in с percent-bearing JSON key transform; только синтетические записи reader |
 | LAB-14 | Live HTTP DAST | Django CVE-2026-124827: GDAL создаёт синтетический TIFF только в выделенном /tmp каталоге; RCE не выполняется |
 
 Для каждой LAB подготовлено отдельное руководство в `docs/security/labs/`: разведка, предусловия, безопасное воспроизведение, влияние и риск, устранение, критерии повторной проверки и паспорт тест-кейса. `scripts/security/validate_lab_guides.py` проверяет структуру паспортов, обоснованный статус CVE/CVSS и рекомендации по устранению и retest. `NOT_SCORED` допускается только с явной причиной и не считается итоговой оценкой риска. Связь LAB с подразделами глав 2 и 3 сведена в [матрицу покрытия методики](METHODOLOGY-COVERAGE-MATRIX.md); матрица явно отделяет наличие документации от фактического ручного прохождения стенда.

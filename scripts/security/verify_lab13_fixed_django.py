@@ -11,6 +11,7 @@ if not settings.configured:
     )
 
 import django
+
 django.setup()
 
 from unittest import mock
