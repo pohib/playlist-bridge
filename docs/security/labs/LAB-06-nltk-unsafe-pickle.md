@@ -103,7 +103,7 @@ curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|type=.file|enctype=.multipart
 5. Зафиксировать границу: LAB вызывает upstream TransitionParser.parse() напрямую из изолированного endpoint; пустой список dependency graphs исключает inference. Проверьте, что штатные бизнес-маршруты не вызывают этот parser:
 
    \`\`\`bash
-   rg -n 'TransitionParser|pickle_load|nltk\\.parse|nltk\\.data' transfer config --glob '*.py'
+   rg -n 'TransitionParser|pickle_load|nltk\.parse|nltk\.data' transfer config --glob '*.py'
    \`\`\`
 
    Это подтверждает уязвимый метод библиотеки в лабораторном маршруте, но не означает, что штатные бизнес-функции Playlist Bridge используют NLTK.
