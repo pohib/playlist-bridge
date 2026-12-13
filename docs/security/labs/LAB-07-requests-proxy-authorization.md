@@ -18,6 +18,22 @@ Offline endpoint не выполняет сетевой запрос и не о�
 
 ## 3. Blackbox — разведка исходящих HTTP-интеграций из Kali
 
+### 3.0 Самостоятельное обнаружение HTTP-маршрута до проверки уязвимости
+
+На этом этапе endpoint ещё неизвестен. Не копируйте путь из разделов эксплуатации и не отправляйте запросы на предполагаемый маршрут. Сначала соберите фактическую поверхность приложения: HTML-ссылки, form actions, подключённые ресурсы и результаты ограниченного content discovery. Весь поиск ниже ограничен локальным vulnerable overlay на TCP 8001.
+
+```bash
+curl -sS -D lab-recon-root.headers -o lab-recon-root.html http://127.0.0.1:8001/
+head -n 1 lab-recon-root.headers
+grep -Eo '(href|src|action)="[^"]+"' lab-recon-root.html | sort -u
+curl -sS -D lab-recon-robots.headers -o lab-recon-robots.txt http://127.0.0.1:8001/robots.txt
+curl -sS -D lab-recon-sitemap.headers -o lab-recon-sitemap.xml http://127.0.0.1:8001/sitemap.xml
+ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u 'http://127.0.0.1:8001/FUZZ' -mc all -fc 404 -rate 5 -t 5 -of json -o lab-recon-ffuf.json
+jq -r '.results[] | [.status, .url, .length] | @tsv' lab-recon-ffuf.json | sort -u
+```
+
+Сопоставьте найденные пути с назначением этой LAB по названию ресурса, форме, параметрам и HTTP-методу. Для каждой кандидатной страницы/формы выполните обычный пользовательский workflow в браузере Kali и подтвердите запрос в DevTools → Network; CLI-альтернатива — повторить только уже обнаруженный безопасный GET через `curl -i`. Если маршрут не появился в HTML, robots/sitemap, опубликованной API-схеме или результатах ffuf, это означает, что Blackbox discovery пока не установил его адрес: не подменяйте этот результат заранее известным URL. Зафиксируйте источник каждого обнаружения и только после подтверждения переходите к профильной проверке. Для закрытых/непубликуемых лабораторных маршрутов отдельно отметьте ограничение Blackbox и подтвердите фактическую регистрацию маршрута на Whitebox-этапе через Django URL resolver.
+
 ### 3.1 Карта интеграций
 
 CLI-разведка исходящих HTTP-вызовов выполняется командами из Приложения A.1: запросите главную страницу и search endpoint, затем выполните `grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' transfer config` на checkout. Для UI-потоков откройте в браузере только локальную страницу `http://127.0.0.1:8001/`, нажмите штатные элементы импорта/поиска и сохраните HTTP history; Burp Proxy — необязательная альтернатива. Сопоставьте фактический запрос с исходящим вызовом Requests. Не отправляйте реальные credentials.
