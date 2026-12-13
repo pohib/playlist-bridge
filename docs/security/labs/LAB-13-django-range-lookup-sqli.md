@@ -257,6 +257,7 @@ PoC выполняет только read-only запросы. Удалять pla
 
 ```bash
 rm -f lab13-root.headers lab13-root.html lab13-robots.headers lab13-robots.txt lab13-sitemap.headers lab13-sitemap.xml lab13-prefixes.txt lab13-groups.txt lab13-actions.txt lab13-discovery-2.json lab13-discovery-3.json lab13-poc.json lab13-evidence.sha256 lab13-fixed.json
+rm -rf /tmp/lab13-django-fixed
 ```
 
 ## 12. Паспорт тест-кейса

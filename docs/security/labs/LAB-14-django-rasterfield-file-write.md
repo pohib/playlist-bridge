@@ -228,6 +228,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 ```bash
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "from pathlib import Path; d=Path('/tmp/playlist-bridge-lab14'); [(d/n).unlink(missing_ok=True) for n in ('lab14-proof.tif','lab14-fixed-proof.tif')]; d.rmdir() if d.exists() and not any(d.iterdir()) else None"
 rm -f lab14-root.headers lab14-root.html lab14-robots.headers lab14-robots.txt lab14-sitemap.headers lab14-sitemap.xml lab14-prefixes.txt lab14-groups.txt lab14-actions.txt lab14-discovery-2.json lab14-discovery-3.json lab14-poc.json lab14-traversal.json lab14-get-control.txt lab14-fixed.json
+rm -rf /tmp/lab14-django-fixed
 ```
 
 ## 12. Паспорт тест-кейса

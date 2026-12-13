@@ -352,5 +352,5 @@ sha256sum lab01-debug.headers lab01-debug.html
 Удалите только файлы, созданные командами этой LAB. Не удаляйте checkout или общие cookie jars:
 
 ```bash
-rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt /tmp/lab01-baseline.headers /tmp/lab01-query.headers /tmp/lab01-blackbox-conclusion.txt lab01-exploit.headers lab01-exploit.html lab01-debug.headers lab01-debug.html /tmp/lab01-fixed.headers
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt /tmp/lab01-baseline.headers /tmp/lab01-query.headers /tmp/lab01-blackbox-conclusion.txt lab01-exploit.headers lab01-exploit.html lab01-debug.headers lab01-debug.html /tmp/lab01-fixed.headers /tmp/lab01-baseline.body /tmp/lab01-query.body /tmp/lab01-fixed.body
 ```

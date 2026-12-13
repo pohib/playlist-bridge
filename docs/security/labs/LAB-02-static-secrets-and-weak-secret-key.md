@@ -256,7 +256,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
    ```bash
    umask 077
-   python3 -c 'import secrets; print(secrets.token_urlsafe(64))' > /tmp/lab02-new-secret-key.txt
+   python3 -c 'import secrets; print(secrets.token_urlsafe(64))' > /tmp/lab02-new-secret-key.txt /tmp/lab02-app.js /tmp/lab02-fixed-app.js
    test -s /tmp/lab02-new-secret-key.txt
    wc -c /tmp/lab02-new-secret-key.txt
    ```

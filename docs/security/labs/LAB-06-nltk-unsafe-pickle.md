@@ -371,5 +371,5 @@ sha256sum lab06-nltk.headers lab06-nltk.json
 После удаления PoC-файлов и marker из основных шагов удалите результаты discovery и HTTP-ответы. Общий `reader.cookies` не удаляйте:
 
 ```bash
-rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab06-invalid.headers lab06-invalid.json lab06-nltk.headers lab06-nltk.json lab06-exploit.headers lab06-exploit.json
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab06-invalid.headers lab06-invalid.json lab06-nltk.headers lab06-nltk.json lab06-exploit.headers lab06-exploit.json /tmp/lab06-exploit.pkl
 ```
