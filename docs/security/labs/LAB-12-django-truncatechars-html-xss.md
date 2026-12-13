@@ -160,7 +160,7 @@ grep -F '<div id="lab-preview" data-preview="x" data-lab-xss="1">' lab12-truncat
 grep -F 'data-django-version="6.1.3"' lab12-truncator-response.html
 ```
 
-Параметр `method=truncator` вызывает `Truncator(value).chars(limit, html=True)`; шаблон выводит результат метода напрямую в атрибут и не применяет второй фильтр. Ожидается тот же инертный sibling-атрибут. Для отрицательного контроля используйте `text=ordinary-preview` и ожидайте отсутствие `data-lab-xss`.
+Параметр `method=truncator` вызывает `Truncator(value).chars(limit, html=True)`. Поскольку метод возвращает HTML-aware строку, изолированная fixture явно передаёт результат через `mark_safe`, моделируя небезопасное доверие вызывающего к этому результату, а шаблон выводит его в HTML-атрибут без дополнительного фильтра. Ожидается тот же инертный sibling-атрибут. Для отрицательного контроля используйте `text=ordinary-preview` и ожидайте отсутствие `data-lab-xss`.
 
 ### 5.3 Проверка DOM и безопасная демонстрация XSS-контекста
 
