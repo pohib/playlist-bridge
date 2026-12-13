@@ -132,40 +132,40 @@ sha256sum lab02-app.js
 
 1. Изучите config/settings_vulnerable.py, базовые settings, Docker Compose и список переменных окружения:
 
-   \`\`\`bash
+   ```bash
    rg -n 'SECRET_KEY|DEBUG|ALLOWED_HOSTS|env_file|environment:' config/settings.py config/settings_vulnerable.py compose.yaml compose.vulnerable.yaml
-   \`\`\`
+   ```
 
 2. Определите, какие значения статически заданы, какие импортируются из окружения и какие реально используются. Команда показывает только имена файлов и переменных:
 
-   \`\`\`bash
+   ```bash
    rg -l 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN|PASSWORD|os\\.environ|env\\(' config transfer
-   \`\`\`
+   ```
 
 3. Проверьте эффективный SECRET_KEY, DEBUG, OAuth/client secrets и демонстрационные внутренние токены, не печатая значения:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
-   \`\`\`
+   ```
 
 4. Выполните поиск по репозиторию и истории изменений; отличайте тестовые placeholders от рабочих credentials. Не выводите diff с секретными значениями:
 
-   \`\`\`bash
+   ```bash
    git grep -l -I -E 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN|PASSWORD' -- ':!*.lock'
    git log --all --oneline -S 'SECRET_KEY' -- config transfer compose.yaml
-   \`\`\`
+   ```
 
 5. Проследите использование каждого значения: Django signing/session, API-клиент, внутренний сервис или неиспользуемый demo constant. Поиск по идентификаторам использования ограничьте именами файлов и безопасными call sites:
 
-   \`\`\`bash
+   ```bash
    rg -n 'settings\\.SECRET_KEY|SECRET_KEY\\s*=|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config transfer --glob '*.py' --glob '*.yaml' --glob '*.toml'
-   \`\`\`
+   ```
 
 6. Не копируйте значение секрета в отчёт и не включайте его в вывод команды. Для проверки отсутствия случайного вывода используйте маскированный список совпадений, а не cat/print полного файла:
 
-   \`\`\`bash
+   ```bash
    git grep -n -I -E 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | sed -E 's/(:[0-9]+:).*/\\1<REDACTED>/'
-   \`\`\`
+   ```
 
 Команда для безопасной проверки наличия/длины ключа:
 
@@ -214,24 +214,24 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 1. Перенести секреты из исходного кода в переменные окружения/secret manager. После настройки проверьте, что приложение читает только имена переменных и не содержит статического значения:
 
-   \`\`\`bash
+   ```bash
    rg -n 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config/settings.py config/settings_vulnerable.py compose.yaml compose.vulnerable.yaml
-   \`\`\`
+   ```
 
 2. Сгенерировать криптографически стойкий новый SECRET_KEY. Команда сохраняет его в локальный файл с правами владельца и не выводит значение в терминал; перенесите содержимое в утверждённый secret store вручную:
 
-   \`\`\`bash
+   ```bash
    umask 077
    python3 -c 'import secrets; print(secrets.token_urlsafe(64))' > /tmp/lab02-new-secret-key.txt
    test -s /tmp/lab02-new-secret-key.txt
    wc -c /tmp/lab02-new-secret-key.txt
-   \`\`\`
+   ```
 
 3. Ротировать все реально раскрытые credentials у соответствующих поставщиков; удаление из текущего файла не отменяет утечку из Git history. Это действие выполняется в панели управления соответствующего поставщика: отозвать старый credential и создать новый; не проверяйте его вызовами к внешнему API.
 
 4. Проверить, что секреты отсутствуют в клиентских ресурсах и HTTP-ответах. Повторно скачайте только найденный публичный asset и проверьте маркеры без печати значений:
 
-   \`\`\`bash
+   ```bash
    curl -sS -o /tmp/lab02-fixed-app.js 'http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02'
    python3 - <<'PY'
    import re
@@ -240,21 +240,21 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
    markers = re.findall(r"(?i)(api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password)", data)
    print("SENSITIVE_MARKER_COUNT=", len(markers))
    PY
-   \`\`\`
+   ```
 
 5. Проверить эффективную конфигурацию внутри контейнера, не печатая значения:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
-   \`\`\`
+   ```
 
 6. Повторить Blackbox-поиск и Whitebox-аудит; подтвердить, что старые значения отозваны. Повторите поиск только по тем публичным ресурсам, которые были обнаружены на этапе 3:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i http://127.0.0.1:8000/
    curl -sS -o /tmp/lab02-fixed-app.js 'http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02'
    rg -n 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config/settings.py compose.yaml
-   \`\`\`
+   ```
 
 ### Командный сценарий: retest после ротации секретов
 
