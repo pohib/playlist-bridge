@@ -25,7 +25,7 @@ Django указывает, что уязвимость затрагивает ra
 3. Зафиксировать результат обработки запроса на уязвимой версии.
 4. Повторить тест на исправленной версии и подтвердить отказ от диапазона с количеством значений, отличным от двух.
 
-Положительным доказательством является ответ PoC с CVE ID, percent-bearing alias, тремя RHS значениями в range и bilateral __in с JSON key transform; фактический результат ORM/класс ошибки фиксируется отдельно. Одного обнаружения версии недостаточно. Влияние (CIA): потенциальное нарушение целостности/конфиденциальности SQL-запросов; фактическое раскрытие данных этим безопасным PoC не заявляется.
+Положительным доказательством precondition PoC является ответ с CVE ID, percent-bearing alias, тремя RHS значениями в range и bilateral __in с JSON key transform; для __in дополнительно обязателен возврат synthetic canary. Это подтверждает воспроизведение уязвимого ORM-пути, но не заявляет извлечение чужих данных. Одного обнаружения версии недостаточно. Влияние (CIA): потенциальное нарушение целостности/конфиденциальности SQL-запросов; фактическое раскрытие данных этим безопасным PoC не заявляется.
 
 ## 3. Предусловия и тестовые данные
 
@@ -66,7 +66,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 6. Создать отдельный synthetic track и transfer item для второго upstream-варианта `__in`. Используется точный canary playlist из предыдущего шага, а не произвольный первый playlist профиля:
 
 ```bash
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; from transfer.models import LibraryPlaylist,LibraryTrack,LibraryTransfer,LibraryTransferItem; u=get_user_model().objects.get(username='lab_dast_reader'); p=LibraryPlaylist.objects.get(profile=u.library_profile,title='LAB-13 synthetic range canary'); t,_=LibraryTrack.objects.get_or_create(playlist=p,title='LAB-13 synthetic range track',defaults={'artist':'Synthetic LAB13 Artist'}); tr,_=LibraryTransfer.objects.get_or_create(profile=u.library_profile,source_playlist=p,target_provider=LibraryPlaylist.Provider.SPOTIFY,provider_playlist_id='lab13-synthetic-target'); LibraryTransferItem.objects.get_or_create(transfer=tr,source_track=t,defaults={'position':0,'candidates':{'x%sy':'LAB-13-IN-CANARY'}})"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; from transfer.models import LibraryPlaylist,LibraryTrack,LibraryTransfer,LibraryTransferItem; u=get_user_model().objects.get(username='lab_dast_reader'); p=LibraryPlaylist.objects.get(profile=u.library_profile,title='LAB-13 synthetic range canary'); t,_=LibraryTrack.objects.get_or_create(playlist=p,title='LAB-13-IN-FIRST-MARKER',defaults={'artist':'Synthetic LAB13 Artist'}); tr,_=LibraryTransfer.objects.get_or_create(profile=u.library_profile,source_playlist=p,target_provider=LibraryPlaylist.Provider.SPOTIFY,provider_playlist_id='lab13-synthetic-target'); LibraryTransferItem.objects.get_or_create(transfer=tr,source_track=t,defaults={'position':0,'candidates':{'x%sy':'LAB-13-IN-CANARY'}})"
 ```
 
 ## 4. Инструменты
@@ -128,7 +128,7 @@ curl -sS --get --cookie reader.cookies \
 jq '{cve,django_version,range_variant,in_variant}' lab13-poc.json
 ```
 
-Ответ содержит два отдельных воспроизведения: range — percent-bearing alias lab%sy с тремя RHS значениями; in — bilateral transform, NULL в RHS, chunked IN и JSON key transform candidates__x%sy. Для обоих вариантов фиксируются query_completed/query_error и количество синтетических строк. Класс ошибки показывает фактический результат ORM на данной СУБД; не интерпретируйте SQL exception как успешное чтение данных. Endpoint ограничивает выборку профилем reader и не возвращает SQL-текст, параметры драйвера или чужие строки.
+Ответ содержит два отдельных воспроизведения: range — percent-bearing alias lab%sy с тремя RHS значениями; in — bilateral transform, NULL в RHS, chunked IN и JSON key transform candidates__x%sy. Для `__in` результат должен содержать ровно один синтетический маркер `LAB-13-IN-CANARY`; если запрос завершился без ошибки, но маркер отсутствует, fixture подготовлена неверно и PoC не засчитывается. Для обоих вариантов фиксируются query_completed/query_error и количество синтетических строк. Класс ошибки показывает фактический результат ORM на данной СУБД; не интерпретируйте SQL exception как успешное чтение данных. Endpoint ограничивает выборку профилем reader и не возвращает SQL-текст, параметры драйвера или чужие строки.
 
 Сохраните хеш доказательства:
 
@@ -152,6 +152,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 ```bash
 jq -e '.cve == "CVE-2026-132092" and .range_variant.rhs_count == 3 and .in_variant.rhs_count == 3 and .in_variant.transform == "bilateral"' lab13-poc.json
+jq -e '.in_variant.query_completed == true and .in_variant.synthetic_result_count == 1 and (.in_variant.synthetic_markers | index("LAB-13-IN-CANARY")) != null' lab13-poc.json
 jq '{range_variant,in_variant}' lab13-poc.json
 sha256sum lab13-poc.json
 ```

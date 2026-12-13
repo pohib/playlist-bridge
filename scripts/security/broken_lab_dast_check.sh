@@ -359,7 +359,20 @@ grep -q 'LAB-13-EXTRA-RHS-MARKER' "$TMP_DIR/lab13.json"
 grep -q '"lookup": "in"' "$TMP_DIR/lab13.json"
 grep -q '"transform": "bilateral"' "$TMP_DIR/lab13.json"
 grep -q '"json_key_transform": "candidates__x%sy"' "$TMP_DIR/lab13.json"
-printf 'PASS LAB-13 Django ORM range lookup precondition (HTTP %s)\n' "$status" >> "$REPORT"
+python3 - "$TMP_DIR/lab13.json" <<'PY'
+import json
+import sys
+
+payload = json.load(open(sys.argv[1], encoding="utf-8"))
+variant = payload["in_variant"]
+if not variant["query_completed"]:
+    raise SystemExit(f"LAB-13 __in query failed: {variant['query_error']}")
+if variant["synthetic_result_count"] != 1:
+    raise SystemExit(f"LAB-13 expected one synthetic __in result, got {variant['synthetic_result_count']}")
+if variant["synthetic_markers"] != ["LAB-13-IN-CANARY"]:
+    raise SystemExit(f"LAB-13 synthetic marker mismatch: {variant['synthetic_markers']}")
+PY
+printf 'PASS LAB-13 Django ORM range and bilateral __in canaries (HTTP %s)\n' "$status" >> "$REPORT"
 record_finding "13" "$BASE_URL/_lab/cve/django-range-lookup/" "GET" \
   "Reader supplied three RHS values to a percent-bearing Django ORM range alias" "$status" "$TMP_DIR/lab13.json" \
   "Response exercised range with a percent-bearing alias and three RHS values plus bilateral __in with a percent-bearing JSON key transform; only query outcomes and synthetic reader-owned records were returned" "lab_dast_reader"

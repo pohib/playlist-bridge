@@ -91,8 +91,13 @@ for playlist_id, track_id, username, playlist_title, track_title in fixtures:
 reader_playlist = LibraryPlaylist.objects.get(
     pk=uuid.UUID("40000000-0000-4000-8000-000000000002"),
 )
-reader_track = LibraryTrack.objects.get(
-    pk=uuid.UUID("41000000-0000-4000-8000-000000000002"),
+lab13_track, _ = LibraryTrack.objects.update_or_create(
+    pk=uuid.UUID("44000000-0000-4000-8000-000000000013"),
+    defaults={
+        "playlist": reader_playlist,
+        "title": "LAB-13-IN-FIRST-MARKER",
+        "artist": "Synthetic LAB-13 Artist",
+    },
 )
 lab13_transfer, _ = LibraryTransfer.objects.update_or_create(
     pk=uuid.UUID("42000000-0000-4000-8000-000000000002"),
@@ -107,7 +112,7 @@ LibraryTransferItem.objects.update_or_create(
     pk=uuid.UUID("43000000-0000-4000-8000-000000000002"),
     defaults={
         "transfer": lab13_transfer,
-        "source_track": reader_track,
+        "source_track": lab13_track,
         "position": 0,
         "candidates": {"x%sy": "LAB-13-IN-CANARY"},
     },

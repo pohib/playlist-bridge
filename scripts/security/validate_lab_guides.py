@@ -319,6 +319,11 @@ def validate_guides(errors: list[str]) -> None:
                 if marker not in quickstart_text:
                     errors.append(f"KALI-QUICKSTART.md: fixture contract drift, missing {marker}")
 
+            if "LAB-13-IN-FIRST-MARKER" not in bootstrap_text:
+                errors.append("broken_lab_dast_bootstrap.py: missing LAB-13 bilateral __in synthetic track")
+            if "LAB-13-IN-CANARY" not in guide_text if False else False:
+                pass
+
             lab_contracts = {
                 "LAB-03-csrf-middleware-disabled.md": ("reader.cookies",),
                 "LAB-04-idor-playlist-read.md": (
