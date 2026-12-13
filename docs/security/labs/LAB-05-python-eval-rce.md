@@ -83,11 +83,42 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 
 rg -n показывает путь и номер строки каждого совпадения; шаблон ищет уязвимый view, вызовы eval/exec/compile и имя входного поля. Команда внутри web-контейнера выводит только UID/GID процесса, не переменные окружения и не секреты.
 
-1. Проследить маршрут до `insecure_expression_evaluator`.
-2. Проверить, передаётся ли пользовательская строка непосредственно в `eval()`.
-3. Установить доступность builtins и ограничение длины.
-4. Определить пользователя процесса и контейнерные ограничения, не раскрывая секреты.
-5. Проверить, есть ли другие динамические интерпретаторы `eval`, `exec`, `compile` в проекте и классифицировать каждое вхождение по достижимости.
+1. Проследить маршрут до insecure_expression_evaluator. Команда показывает URL mapping и view:
+
+   \`\`\`bash
+   rg -n -C 4 'insecure_expression_evaluator|_lab/rce/evaluate' config/vulnerable_urls.py transfer
+   \`\`\`
+
+2. Проверить, передаётся ли пользовательская строка непосредственно в eval(). Откройте контекст найденной функции:
+
+   \`\`\`bash
+   rg -n -A 55 'def insecure_expression_evaluator' transfer/vulnerable_views.py
+   \`\`\`
+
+   Зафиксируйте источник значения, вызов eval и место, где результат попадает в ответ. Не запускайте произвольные выражения вне ограниченного PoC из этой LAB.
+
+3. Установить доступность builtins и ограничение длины. Команда показывает вызов evaluator и возможные ограничения ввода:
+
+   \`\`\`bash
+   rg -n -C 5 'eval\\(|__builtins__|max_length|len\\(.*expression|expression.*\\[:' transfer/vulnerable_views.py transfer
+   \`\`\`
+
+4. Определить пользователя процесса и контейнерные ограничения, не раскрывая секреты:
+
+   \`\`\`bash
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os; print('WEB_UID=', os.getuid()); print('WEB_GID=', os.getgid())"
+   docker inspect "$(docker compose -f compose.yaml -f compose.vulnerable.yaml ps -q web)" --format 'ReadonlyRootfs={{.HostConfig.ReadonlyRootfs}} CapDrop={{json .HostConfig.CapDrop}}'
+   \`\`\`
+
+   Первая команда печатает UID/GID процесса web; вторая — только флаги изоляции контейнера. Не выводите environment variables или mounts с секретами.
+
+5. Проверить, есть ли другие динамические интерпретаторы eval, exec, compile в проекте, и классифицировать каждое вхождение по достижимости:
+
+   \`\`\`bash
+   rg -n '(^|[^[:alnum:]_])(eval|exec|compile)[[:space:]]*\\(' transfer config scripts --glob '*.py'
+   \`\`\`
+
+   Для каждого совпадения проследите источник аргумента и доступность по маршруту. Само наличие функции в тестах или доверенном коде не означает RCE.
 
 ## 6. Воспроизведение тестом
 
