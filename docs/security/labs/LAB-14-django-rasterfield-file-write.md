@@ -189,17 +189,37 @@ PYTHONPATH=/tmp/lab14-django-fixed python scripts/security/verify_lab14_fixed_dj
 
 Ожидается GDALException при чтении поля после присваивания dict с non-default driver и отсутствие файла на диске. Исправленный тест не должен оборачивать недоверенный dict в GDALRaster: такая обёртка обозначает доверенное значение и обходит именно защиту от недоверенного ввода.
 
-## 10. Повторная Blackbox-проверка
+## 10. Повторная Blackbox-проверка на исправленном runtime
 
-После обновления контейнера повторить POST:
+Предыдущий шаг с `--target /tmp/lab14-django-fixed` проверяет RasterField отдельно и не меняет работающий web-контейнер. Для настоящего HTTP retest временно замените Django внутри disposable vulnerable-контейнера. Изменение существует только в слое контейнера; исходники и Compose-файлы репозитория не меняются.
+
+Установите исправленный релиз, перезапустите web и подтвердите версию:
+
+```bash
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec -u root web python -m pip install --no-cache-dir --no-deps --force-reinstall 'Django==6.1.4'
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('DJANGO=', django.get_version()); assert django.get_version() == '6.1.4'"
+docker compose -f compose.yaml -f compose.vulnerable.yaml restart web
+```
+
+Повторите POST и проверьте не только JSON, но и отсутствие файла:
 
 ```bash
 curl -sS --cookie reader.cookies --data-urlencode 'name=lab14-fixed-proof.tif' http://127.0.0.1:8001/_lab/cve/django-rasterfield-write/ -o lab14-fixed.json
-jq . lab14-fixed.json
+jq -e '.cve == "CVE-2026-124827" and .blocked == true and .written == false and .error == "GDALException"' lab14-fixed.json
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web test ! -e /tmp/playlist-bridge-lab14/lab14-fixed-proof.tif
+jq '{django_version,blocked,written,error}' lab14-fixed.json
 ```
 
-Ожидается blocked=true, written=false, GDALException и отсутствие файла. HTTP 500 без подтверждённого exception/отсутствия файла не считается успешным retest.
+Retest засчитывается только при Django 6.1.4, явном `GDALException`, `blocked=true`, `written=false` и отсутствии TIFF-файла. HTTP 500 без этих доказательств не подходит.
+
+После проверки восстановите исходный vulnerable runtime 6.1.3:
+
+```bash
+docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build --force-recreate web
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('RESTORED_DJANGO=', django.get_version()); assert django.get_version() == '6.1.3'"
+```
+
+Не переходите к следующей LAB, пока восстановление уязвимой версии не подтверждено.
 
 ## 11. Очистка
 

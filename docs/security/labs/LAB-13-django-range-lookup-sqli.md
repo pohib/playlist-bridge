@@ -144,7 +144,19 @@ sha256sum lab13-poc.json
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.db.models import CharField,Value; from transfer.models import LibraryPlaylist; from django.contrib.auth import get_user_model; u=get_user_model().objects.get(username='lab_dast_reader'); q=LibraryPlaylist.objects.filter(profile=u.library_profile).annotate(**{'lab%sy':Value('M',output_field=CharField())}).filter(**{'lab%sy__range':['A','Z']}); print('CONTROL_COUNT=',q.count())"
 ```
 
-Два RHS — корректный синтаксис range. Сравните результат с PoC, где передано три значения.
+Два RHS — корректный синтаксис range. Сравните результат с PoC, где передано три значения. Если СУБД/версия Django возвращает исключение, сохраните его класс: не подменяйте его предположением об успешной инъекции.
+
+### 5.5 Сопоставление и фиксация Blackbox-результата
+
+Проверьте, что JSON содержит оба исследуемых вектора, а не только общий HTTP-ответ:
+
+```bash
+jq -e '.cve == "CVE-2026-132092" and .range_variant.rhs_count == 3 and .in_variant.rhs_count == 3 and .in_variant.transform == "bilateral"' lab13-poc.json
+jq '{range_variant,in_variant}' lab13-poc.json
+sha256sum lab13-poc.json
+```
+
+Зафиксируйте фактические `query_completed` и `query_error` для каждого вектора. Наличие HTTP 200 или корректной JSON-схемы само по себе не является подтверждением уязвимости: результатом PoC является поведение ORM на конкретной версии Django и СУБД.
 
 ### 5.6 Командный сценарий
 
@@ -208,16 +220,36 @@ PYTHONPATH=/tmp/lab13-django-fixed python scripts/security/verify_lab13_fixed_dj
 PYTHONPATH=/tmp/lab13-django-fixed python -c "from django.db.models.lookups import Range; from django.db import connection; print(Range.get_rhs_op(None, connection, ['%s','%s']))"
 ```
 
-## 10. Повторная Blackbox-проверка
+## 10. Повторная Blackbox-проверка на исправленном runtime
 
-Повторить тот же HTTP-запрос после обновления зависимостей и перезапуска контейнера:
+Предыдущий шаг с `--target /tmp/lab13-django-fixed` проверяет ORM отдельно и не меняет работающий web-контейнер. Для настоящего HTTP retest временно замените Django внутри disposable vulnerable-контейнера. Это изменение существует только в слое контейнера; исходники и Compose-файлы репозитория не меняются.
+
+Установите исправленный релиз в контейнер, перезапустите web и подтвердите версию:
+
+```bash
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec -u root web python -m pip install --no-cache-dir --no-deps --force-reinstall 'Django==6.1.4'
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('DJANGO=', django.get_version()); assert django.get_version() == '6.1.4'"
+docker compose -f compose.yaml -f compose.vulnerable.yaml restart web
+```
+
+Повторите тот же запрос и проверьте оба варианта ORM:
 
 ```bash
 curl -sS --get --cookie reader.cookies --data-urlencode 'lower=A' --data-urlencode 'upper=Z' --data-urlencode 'extra=LAB-13-EXTRA-RHS-MARKER' http://127.0.0.1:8001/_lab/cve/django-range-lookup/ -o lab13-fixed.json
-jq . lab13-fixed.json
+jq -e '.range_variant.query_completed == false and .range_variant.query_error == "ValueError" and .in_variant.query_completed == false and .in_variant.query_error == "ValueError"' lab13-fixed.json
+jq '{django_version,range_variant,in_variant}' lab13-fixed.json
 ```
 
-Ожидается блокирование некорректного набора значений; отсутствие неожиданного SQL-результата обязательно. Если ответ показывает только 500 без объяснимого исключения, retest не засчитывается.
+Retest засчитывается только при версии 6.1.4 и явном отказе обоих некорректных вариантов через `ValueError`; общий HTTP 500 или пустой ответ не подходит.
+
+После проверки восстановите исходный vulnerable runtime, чтобы следующие LAB продолжали выполняться на зафиксированной уязвимой версии 6.1.3:
+
+```bash
+docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build --force-recreate web
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('RESTORED_DJANGO=', django.get_version()); assert django.get_version() == '6.1.3'"
+```
+
+Если восстановление версии не подтверждено, не переходите к следующей LAB: пересоздайте disposable overlay и повторите проверку.
 
 ## 11. Очистка
 
