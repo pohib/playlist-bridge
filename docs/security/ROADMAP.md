@@ -21,7 +21,7 @@
 | LAB-09 | Live HTTP DAST | Обход проверки MIME/расширения принимает безвредный MZ-маркер; выполнение файла не заявляется |
 | LAB-10 | Live HTTP DAST | Демонстрация внешнего Location header |
 | LAB-11 | Live HTTP DAST | Изолированный сценарий раскрытия административной информации/проверки авторизации |
-| LAB-12 | Live HTTP DAST (реализация подготовлена; CI pending) | Django CVE-2026-115868: точный граничный ввод создаёт дополнительный HTML-атрибут; CI не исполняет JavaScript |
+| LAB-12 | Live HTTP DAST (targeted DAST passed in run #2681; full ZAP pending) | Django CVE-2026-115868: точный граничный ввод создаёт дополнительный HTML-атрибут; CI не исполняет JavaScript |
 
 Для каждой LAB подготовлено отдельное руководство в `docs/security/labs/`: разведка, предусловия, безопасное воспроизведение, влияние и риск, устранение, критерии повторной проверки и паспорт тест-кейса. `scripts/security/validate_lab_guides.py` проверяет структуру паспортов, обоснованный статус CVE/CVSS и рекомендации по устранению и retest. `NOT_SCORED` допускается только с явной причиной и не считается итоговой оценкой риска. Связь LAB с подразделами глав 2 и 3 сведена в [матрицу покрытия методики](METHODOLOGY-COVERAGE-MATRIX.md); матрица явно отделяет наличие документации от фактического ручного прохождения стенда.
 
@@ -142,6 +142,7 @@
 - [x] В vulnerable overlay закрепляется Django 6.1.3; обычная зависимость проекта повышается до исправленной ветки 6.1.4+.
 - [x] Добавляется реальный HTTP handler, который использует `truncatechars_html` и выводит результат в HTML-атрибут; фиксированный 18-символьный inert marker подтверждает attribute breakout.
 - [x] Добавляются регрессионные тесты, LAB guide, route-isolation check и отдельное правило SARIF с CVE/CWE.
-- [ ] Подтвердить полный CI, включая targeted LAB DAST и OWASP ZAP, на commit с LAB-12.
+- [x] Подтвердить 937 unit tests, 167 subtests, Container, CodeQL, SAST/SCA/secrets и targeted Kali LAB DAST (10 findings) на commit `11c3a926`.
+- [ ] Дождаться завершения full OWASP ZAP authenticated DAST в run #2681.
 - [ ] Провести ручной Kali/browser прогон; JavaScript PoC выполнять только на loopback/host-only стенде и не включать в CI.
 - [ ] Выполнить исправленный retest на Django 6.1.4+, подтвердить экранирование кавычек и штатное отображение preview.

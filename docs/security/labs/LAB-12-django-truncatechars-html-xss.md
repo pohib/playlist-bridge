@@ -12,10 +12,11 @@
 | CWE | CWE-79 — Improper Neutralization of Input During Web Page Generation (Cross-site Scripting) |
 | CVE | CVE-2026-115868 — потенциальный XSS в `truncatechars_html` и `Truncator.chars(html=True)` |
 | Затронутая версия стенда | Django 6.1.3 |
+| Затронутые версии | Django 6.1 до 6.1.4; 6.0 до 6.0.11; 5.2 до 5.2.20. Неподдерживаемые старые ветки отдельно не оценивались |
 | Исправленная версия | Django 6.1.4; для иных поддерживаемых веток — Django 6.0.11 и 5.2.20 либо более новые security releases |
 | OWASP WSTG | WSTG v4.2: WSTG-INPV-01 — Testing for Reflected Cross Site Scripting |
 | MITRE ATT&CK | Не назначается автоматически: факт attribute breakout не доказывает конкретную технику ATT&CK |
-| CVSS | NOT_SCORED — upstream advisory классифицирует дефект как moderate, но это не CVSS-вектор. Оценка для стенда требует ручного подтверждения браузерного контекста, роли, достижимости и влияния CIA |
+| CVSS | Upstream CVSS (CNA): 3.1 — 6.1 Medium (`CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N`); CVSS 4.0 — 5.1 Medium. Django policy severity: moderate. Локальный fixture требует reader-сессию, поэтому upstream PR:N нельзя автоматически переносить на оценку стенда |
 | Тип | Blackbox input testing → HTML-context analysis → Whitebox dependency review |
 | Безопасность | Только loopback/host-only стенд, фиктивная reader-сессия, синтетический маркер; CI не исполняет JavaScript |
 
@@ -203,19 +204,20 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
 | Метод | GET |
 | Роль | Аутентифицированный синтетический reader |
 | Предусловия | Django 6.1.3; text length = limit; вывод фильтра в HTML-атрибут |
-| CVSS | NOT_SCORED — требуется ручная браузерная оценка |
+| CVSS | Upstream CVSS: 6.1 (3.1), 5.1 (4.0); локальный fixture отдельно не пересчитывался, поскольку требует reader-сессию |
 | Инструменты | Kali Linux, curl, grep, браузер DevTools, Django shell |
 | Положительное доказательство | HTTP 200 и отдельный `data-lab-xss="1"` в DOM-разметке |
 | Отрицательный контроль | Обычный текст без дополнительного атрибута |
-| Фактический результат CI | Заполняется по артефакту конкретного commit; CI использует только inert marker |
+| Фактический результат CI | Run #2681: 937 tests passed, 167 subtests passed; targeted Kali LAB DAST produced 10 findings. LAB-12 positive HTTP 200 and ordinary-text control HTTP 200. Artifact: `broken-lab-dast-evidence.zip`; CI uses inert marker only |
 | Исправление | Django 6.1.4+ и отказ от вывода недоверенного safe HTML в атрибуты |
 | Retest | Экранированные кавычки, отсутствие соседнего атрибута, штатный preview |
-| Статус | Реализация ожидает подтверждения полным CI и ручной Kali/browser апробации |
+| Статус | Unit tests и targeted Kali DAST подтверждены в run #2681; full OWASP ZAP ещё выполняется. Ручной browser PoC и retest на исправленной версии не проводились |
 
 
 ## 11. Источники
 
-- [Django security release от 2 декабря 2026 года: CVE-2026-115868](https://www.djangoproject.com/weblog/2026/dec/02/security-releases/) — описание затронутого фильтра, условия XSS и исправленные patch releases.
+- [Django security release от 2 декабря 2026 года: CVE-2026-115868](https://www.djangoproject.com/weblog/2026/dec/02/security-releases/) — описание затронутого фильтра, условия XSS, severity moderate и исправленные patch releases.
+- [CVE record CVE-2026-115868](https://www.cve.org/CVERecord?id=CVE-2026-115868) — CNA CVSS metrics: 6.1 (CVSS 3.1) и 5.1 (CVSS 4.0); vector и оценка относятся к upstream CVE, а не к локальному reader-only fixture.
 - [Официальный patch Django 6.1 для CVE-2026-115868](https://github.com/django/django/commit/7cf220a2486a7c5944893818bad9a6bbaebc48df) — экранирование финального text chunk и регрессионный тест.
 
 ## Приложение A — разбор команд
