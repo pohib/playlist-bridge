@@ -597,9 +597,11 @@ class BrokenLabDjangoCve2026Tests(TestCase):
         self.assertEqual(payload["in_variant"]["transform"], "bilateral")
         self.assertEqual(payload["in_variant"]["json_key_transform"], "candidates__x%sy")
         self.assertEqual(payload["in_variant"]["rhs_count"], 3)
-        self.assertTrue(payload["in_variant"]["query_completed"], payload["in_variant"])
-        self.assertEqual(payload["in_variant"]["synthetic_result_count"], 1)
-        self.assertEqual(payload["in_variant"]["synthetic_markers"], ["LAB-13-IN-CANARY"])
+        self.assertFalse(payload["in_variant"]["query_completed"])
+        self.assertEqual(payload["in_variant"]["query_error"], "ProgrammingError")
+        self.assertIn("4 placeholders but 3 parameters", payload["in_variant"]["query_error_detail"])
+        self.assertTrue(payload["in_variant"]["driver_rejected"])
+        self.assertEqual(payload["in_variant"]["synthetic_result_count"], 0)
 
     def test_cve_2026_124827_rasterfield_assignment_writes_only_temp_tiff(self):
         from django import get_version

@@ -128,7 +128,7 @@ curl -sS --get --cookie reader.cookies \
 jq '{cve,django_version,range_variant,in_variant}' lab13-poc.json
 ```
 
-Ответ содержит два отдельных воспроизведения: range — percent-bearing alias lab%sy с тремя RHS значениями; in — bilateral transform, NULL в RHS, chunked IN и JSON key transform candidates__x%sy. Для `__in` результат должен содержать ровно один синтетический маркер `LAB-13-IN-CANARY`; если запрос завершился без ошибки, но маркер отсутствует, fixture подготовлена неверно и PoC не засчитывается. Для обоих вариантов фиксируются query_completed/query_error и количество синтетических строк. Класс ошибки показывает фактический результат ORM на данной СУБД; не интерпретируйте SQL exception как успешное чтение данных. Endpoint ограничивает выборку профилем reader и не возвращает SQL-текст, параметры драйвера или чужие строки.
+Ответ содержит два отдельных воспроизведения. `range` — положительный PoC: percent-bearing alias `lab%sy`, три RHS значения и возврат только canary текущего профиля. `__in` — диагностический вектор: bilateral transform, NULL в RHS, chunked IN и percent-bearing JSON key transform `candidates__x%sy`. На PostgreSQL 17 драйвер ожидаемо отклоняет несбалансированный запрос (`ProgrammingError`: 4 placeholders / 3 parameters); это подтверждает рассинхронизацию SQL/параметров, но не является успешным чтением строки. Не трактуйте этот отказ как эксплуатацию данных. Для подтверждения успешного воздействия используйте `range`-вариант; `__in` фиксируйте отдельно как воспроизведение второго upstream-предусловия и реакции драйвера. Endpoint ограничивает выборку профилем reader и не возвращает SQL-текст, параметры драйвера или чужие строки.
 
 Сохраните хеш доказательства:
 
@@ -151,14 +151,14 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 Проверьте, что JSON содержит оба исследуемых вектора, а не только общий HTTP-ответ:
 
 ```bash
-jq -e '.cve == "CVE-2026-132092" and .range_variant.rhs_count == 3 and .in_variant.rhs_count == 3 and .in_variant.transform == "bilateral"' lab13-poc.json
+jq -e '.cve == "CVE-2026-132092" and .range_variant.rhs_count == 3 and .in_variant.rhs_count == 3 and .in_variant.transform == "bilateral" and .in_variant.driver_rejected == true' lab13-poc.json
 jq -e '.range_variant.query_completed == true and (.range_variant.synthetic_titles | index("LAB-13 synthetic range canary")) != null' lab13-poc.json
-jq -e '.in_variant.query_completed == true and .in_variant.synthetic_result_count == 1 and (.in_variant.synthetic_markers | index("LAB-13-IN-CANARY")) != null' lab13-poc.json
+jq -e '.in_variant.query_completed == false and .in_variant.driver_rejected == true and .in_variant.query_error == "ProgrammingError" and (.in_variant.query_error_detail | contains("4 placeholders but 3 parameters"))' lab13-poc.json
 jq '{range_variant,in_variant}' lab13-poc.json
 sha256sum lab13-poc.json
 ```
 
-Зафиксируйте фактические `query_completed` и `query_error` для каждого вектора. Наличие HTTP 200 или корректной JSON-схемы само по себе не является подтверждением уязвимости: результатом PoC является поведение ORM на конкретной версии Django и СУБД.
+Зафиксируйте фактические `query_completed`, `query_error` и `driver_rejected` для каждого вектора. Для PostgreSQL 17 ожидается отказ `__in` на уровне драйвера из-за дисбаланса placeholders/parameters; это диагностическое подтверждение, а не извлечение данных. Положительное подтверждение безопасного воздействия даёт `range`-вектор с возвратом reader-owned canary. Наличие HTTP 200 или корректной JSON-схемы само по себе не является подтверждением уязвимости.
 
 ### 5.6 Командный сценарий
 

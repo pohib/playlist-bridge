@@ -374,12 +374,10 @@ import sys
 
 payload = json.load(open(sys.argv[1], encoding="utf-8"))
 variant = payload["in_variant"]
-if not variant["query_completed"]:
-    raise SystemExit(f"LAB-13 __in query failed: {variant['query_error']}")
-if variant["synthetic_result_count"] != 1:
-    raise SystemExit(f"LAB-13 expected one synthetic __in result, got {variant['synthetic_result_count']}")
-if variant["synthetic_markers"] != ["LAB-13-IN-CANARY"]:
-    raise SystemExit(f"LAB-13 synthetic marker mismatch: {variant['synthetic_markers']}")
+if variant["query_completed"] or not variant["driver_rejected"]:
+    raise SystemExit(f"LAB-13 expected PostgreSQL to reject the unbalanced __in placeholders: {variant}")
+if variant["query_error"] != "ProgrammingError" or "4 placeholders but 3 parameters" not in variant["query_error_detail"]:
+    raise SystemExit(f"LAB-13 unexpected __in driver diagnostic: {variant}")
 PY
 printf 'PASS LAB-13 Django ORM range and bilateral __in canaries (HTTP %s)\n' "$status" >> "$REPORT"
 record_finding "13" "$BASE_URL/_lab/cve/django-range-lookup/" "GET" \

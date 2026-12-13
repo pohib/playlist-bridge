@@ -486,13 +486,11 @@ def insecure_django_range_lookup(request):
             "query_completed": in_error is None,
             "query_error": in_error,
             "query_error_detail": in_error_detail,
+            "driver_rejected": (
+                in_error == "ProgrammingError"
+                and "placeholders but" in (in_error_detail or "")
+            ),
             "synthetic_result_count": len(in_rows),
-            "synthetic_markers": [
-                row["candidates__x%sy"]
-                for row in in_rows
-                if isinstance(row.get("candidates__x%sy"), str)
-                and row["candidates__x%sy"].startswith("LAB-13-")
-            ],
         },
     })
 
