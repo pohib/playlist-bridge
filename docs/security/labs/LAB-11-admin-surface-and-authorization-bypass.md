@@ -98,8 +98,6 @@ curl -sS -i "http://127.0.0.1:8001/accounts/register/"
 2. Выполнить анонимный обход главной страницы, регистрации/входа, доступных ссылок, footer и форм. Команды сохраняют robots/sitemap и извлекают только ссылки из HTML:
 
    ```bash
-   curl -sS -i http://127.0.0.1:8001/robots.txt
-   curl -sS -i http://127.0.0.1:8001/sitemap.xml
    grep -Eo '(href|action)="[^"]+"' lab11-anon.html | sort -u
    ```
 
@@ -242,8 +240,6 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
 curl -sS -i http://127.0.0.1:8001/
 curl -sS -i http://127.0.0.1:8001/accounts/login/
 curl -sS -i http://127.0.0.1:8001/accounts/register/
-curl -sS -i http://127.0.0.1:8001/robots.txt
-curl -sS -i http://127.0.0.1:8001/sitemap.xml
 ffuf -u http://127.0.0.1:8001/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 5 -t 5 -noninteractive
 ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 2 -t 2 -noninteractive
 ```
