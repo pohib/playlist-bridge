@@ -165,7 +165,7 @@ sha256sum lab13-poc.json
 Свести оба варианта PoC в один проверяемый результат:
 
 ```bash
-jq -e '.cve == "CVE-2026-132092" and .range_variant.rhs_count == 3 and .in_variant.rhs_count == 3 and .in_variant.transform == "bilateral"' lab13-poc.json
+jq -e '.cve == "CVE-2026-132092" and .range_variant.rhs_count == 3 and .in_variant.rhs_count == 3 and .in_variant.transform == "bilateral" and .in_variant.driver_rejected == true' lab13-poc.json
 ```
 
 ## 6. Whitebox-анализ
