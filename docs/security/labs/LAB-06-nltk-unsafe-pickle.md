@@ -72,39 +72,39 @@ curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|type=.file|enctype=.multipart
 
 1. Проверить requirements-vulnerable.txt, обязательные runtime-зависимости NLTK и фактическую версию пакета в контейнере:
 
-   \`\`\`bash
+   ```bash
    rg -n -i 'nltk' requirements*.txt Dockerfile*
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print('NLTK_VERSION=', nltk.__version__)"
-   \`\`\`
+   ```
 
 2. Проследить маршрут /_lab/cve/nltk-model/ до insecure_nltk_model_import:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'nltk-model|insecure_nltk_model_import' config/vulnerable_urls.py transfer
-   \`\`\`
+   ```
 
 3. Подтвердить путь insecure_nltk_model_import → TransitionParser.parse([], model_path) → pickle_load(f) с параметром restricted=False по исходнику установленной версии NLTK:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import inspect; from nltk.parse.transitionparser import TransitionParser; print(inspect.getsource(TransitionParser.parse))"
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import inspect; from nltk.data import pickle_load; print(inspect.getsource(pickle_load))"
-   \`\`\`
+   ```
 
    Сверьте фактический код установленного пакета, а не только документацию. Сохраните версии и фрагменты, относящиеся к десериализации; не загружайте сторонние pickle.
 
 4. Сопоставить вызов с официальным advisory NLTK GHSA-rhp5-r9x4-f5g2 / CVE-2026-78683. Команда фиксирует метаданные установленной версии для отчёта:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show nltk
-   \`\`\`
+   ```
 
    Сверьте affected/fixed versions с advisory и укажите дату проверки источника. Не переносите вывод о версии на другие версии NLTK без проверки.
 
 5. Зафиксировать границу: LAB вызывает upstream TransitionParser.parse() напрямую из изолированного endpoint; пустой список dependency graphs исключает inference. Проверьте, что штатные бизнес-маршруты не вызывают этот parser:
 
-   \`\`\`bash
+   ```bash
    rg -n 'TransitionParser|pickle_load|nltk\.parse|nltk\.data' transfer config --glob '*.py'
-   \`\`\`
+   ```
 
    Это подтверждает уязвимый метод библиотеки в лабораторном маршруте, но не означает, что штатные бизнес-функции Playlist Bridge используют NLTK.
 
