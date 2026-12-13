@@ -30,13 +30,48 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 ### 3.1 Обнаружение error handling
 
-1. Сформировать уникальный случайный несуществующий путь и запросить его из Kali:
+1. Сформировать уникальный несуществующий путь и запросить его из Kali. Команда ниже отправляет только GET и не изменяет состояние приложения:
 
-        curl -sS -i http://127.0.0.1:8001/__recon_missing_not_found__/
+   \`\`\`bash
+   curl -sS -i http://127.0.0.1:8001/__recon_missing_not_found__/
+   \`\`\`
 
-2. Повторить проверку с некорректным, но безопасным query parameter только на уже обнаруженном GET-маршруте. Не вызывать POST/изменяющие операции ради ошибки.
-3. Сравнить ответ с baseline 404: status, заголовки, размер, HTML title, наличие traceback, абсолютных путей, Django settings и имён модулей.
-4. Если traceback не возвращается, зафиксировать «DEBUG information disclosure через проверенные внешние ошибки не подтверждён». Не создавать исключение искусственным повреждением БД.
+   Ожидается HTTP 404. Сохраните статус и тело ответа; сам по себе обычный 404 не подтверждает утечку DEBUG.
+
+2. Повторить проверку с некорректным, но безопасным query parameter только на уже обнаруженном GET-маршруте (в примере — корневой GET /, предварительно подтвердите его доступность). Команда кодирует значение параметра, не отправляет POST и не меняет данные:
+
+   \`\`\`bash
+   curl -sS -i --get --data-urlencode 'lab_probe=%ZZ' http://127.0.0.1:8001/
+   \`\`\`
+
+   Ожидается штатный ответ обнаруженного маршрута. Если параметр игнорируется, это тоже результат; не подбирайте изменяющие endpoints ради генерации исключения.
+
+3. Сравнить оба ответа с baseline 404 по status, заголовкам, размеру, HTML title, наличию traceback, абсолютных путей, Django settings и имён модулей. Команды сохраняют заголовки и тела отдельно, выводят status line, размер и диагностические маркеры:
+
+   \`\`\`bash
+   curl -sS -D /tmp/lab01-baseline.headers -o /tmp/lab01-baseline.body http://127.0.0.1:8001/__recon_missing_not_found__/
+   curl -sS -D /tmp/lab01-query.headers -o /tmp/lab01-query.body --get --data-urlencode 'lab_probe=%ZZ' http://127.0.0.1:8001/
+   printf '%s\n' '--- baseline status/headers ---'
+   head -n 1 /tmp/lab01-baseline.headers
+   grep -iE '^(content-type|content-length|server|location):' /tmp/lab01-baseline.headers
+   printf '%s\n' '--- query status/headers ---'
+   head -n 1 /tmp/lab01-query.headers
+   grep -iE '^(content-type|content-length|server|location):' /tmp/lab01-query.headers
+   printf '%s\n' '--- body sizes ---'
+   wc -c /tmp/lab01-baseline.body /tmp/lab01-query.body
+   printf '%s\n' '--- diagnostic markers ---'
+   grep -Ein 'title>|Traceback|Exception Type|Exception Value|settings\.py|urlpatterns|Request Method|Request URL' /tmp/lab01-baseline.body /tmp/lab01-query.body || true
+   \`\`\`
+
+   head показывает HTTP status line, grep — выбранные заголовки и признаки debug page, wc -c — фактический размер тела. Сравните результаты вручную; отсутствие совпадений grep не заменяет просмотр HTML title и всего обезличенного тела.
+
+4. Зафиксировать вывод по фактическим ответам. Команда создаёт текстовую запись, которую затем можно приложить к паспорту тест-кейса:
+
+   \`\`\`bash
+   printf '%s\n' 'LAB-01: DEBUG information disclosure через проверенные внешние ошибки не подтверждён; traceback и внутренние сведения в ответах не обнаружены.' | tee /tmp/lab01-blackbox-conclusion.txt
+   \`\`\`
+
+   Используйте эту формулировку только если оба ответа действительно не содержат traceback и внутренних сведений. Если маркеры найдены, замените текст на конкретные наблюдения и приложите обезличенные артефакты. Не создавайте исключение искусственным повреждением БД.
 
 ### 3.2 Подтверждение
 
