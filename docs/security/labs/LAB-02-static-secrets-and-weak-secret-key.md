@@ -139,7 +139,7 @@ sha256sum lab02-app.js
 2. Определите, какие значения статически заданы, какие импортируются из окружения и какие реально используются. Команда показывает только имена файлов и переменных:
 
    ```bash
-   rg -l 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN|PASSWORD|os\\.environ|env\\(' config transfer
+   rg -l 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN|PASSWORD|os\.environ|env\(' config transfer
    ```
 
 3. Проверьте эффективный SECRET_KEY, DEBUG, OAuth/client secrets и демонстрационные внутренние токены, не печатая значения:
@@ -158,13 +158,13 @@ sha256sum lab02-app.js
 5. Проследите использование каждого значения: Django signing/session, API-клиент, внутренний сервис или неиспользуемый demo constant. Поиск по идентификаторам использования ограничьте именами файлов и безопасными call sites:
 
    ```bash
-   rg -n 'settings\\.SECRET_KEY|SECRET_KEY\\s*=|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config transfer --glob '*.py' --glob '*.yaml' --glob '*.toml'
+   rg -n 'settings\.SECRET_KEY|SECRET_KEY\s*=|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config transfer --glob '*.py' --glob '*.yaml' --glob '*.toml'
    ```
 
 6. Не копируйте значение секрета в отчёт и не включайте его в вывод команды. Для проверки отсутствия случайного вывода используйте маскированный список совпадений, а не cat/print полного файла:
 
    ```bash
-   git grep -n -I -E 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | sed -E 's/(:[0-9]+:).*/\\1<REDACTED>/'
+   git grep -n -I -E 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | sed -E 's/(:[0-9]+:).*/\1<REDACTED>/'
    ```
 
 Команда для безопасной проверки наличия/длины ключа:
