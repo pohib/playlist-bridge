@@ -41,51 +41,51 @@ curl -sS "http://127.0.0.1:8001/api/v1/openapi.json" | jq -r '.paths | keys[] | 
 
 1. Откройте приложение в обычном браузере Kali и просмотрите DevTools → Network; Burp Proxy — необязательная альтернатива. Для проверки доступности интерфейса и сохранения baseline выполните:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab08-library.headers -o lab08-library.html http://127.0.0.1:8001/library/
    head -n 1 lab08-library.headers
-   \`\`\`
+   ```
 
 2. Используйте созданные Quickstart аккаунты: lab_dast_reader — проверяющая сторона, lab_dast_owner — владелец приватного плейлиста. Не смешивайте cookie-сессии. Проверьте, что оба cookie jar созданы и доступны только текущему пользователю:
 
-   \`\`\`bash
+   ```bash
    test -r reader.cookies && test -r owner.cookies
    stat -c '%a %n' reader.cookies owner.cookies
-   \`\`\`
+   ```
 
 3. Войдите как lab_dast_reader, откройте библиотеку и выполните обычный поиск по уникальному тестовому названию. Для CLI baseline используйте фиксированный reader marker:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
-   \`\`\`
+   ```
 
 4. В DevTools → Network найдите запрос, который появился именно после отправки формы поиска. Зафиксируйте method, path, query/body, Content-Type, CSRF, роль и ответ. Команда ниже сохраняет эквивалентный штатный запрос после подтверждения фактического маршрута и параметра:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab08-reader-baseline.headers -o lab08-reader-baseline.json -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
    head -n 1 lab08-reader-baseline.headers
    sha256sum lab08-reader-baseline.headers lab08-reader-baseline.json
-   \`\`\`
+   ```
 
 5. Проверить пустую строку как negative input (текущий обработчик ожидаемо возвращает HTTP 400), затем выполнить baseline-поиск по обычному названию и по названию с пробелами. Для SQLi baseline используйте фиксированную запись LAB DAST reader private playlist из bootstrap:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i -b reader.cookies --get --data-urlencode 'title=' http://127.0.0.1:8001/_lab/sqli/playlists/
    curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
    curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader playlist with spaces' http://127.0.0.1:8001/_lab/sqli/playlists/
-   \`\`\`
+   ```
 
 6. Войдите как lab_dast_owner и убедитесь, что bootstrap создал в его профиле приватную запись LAB DAST owner private playlist. Используйте именно эту запись:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i -b owner.cookies --get --data-urlencode 'title=LAB DAST owner private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
-   \`\`\`
+   ```
 
 7. Убедитесь, что обычный поиск lab_dast_reader не возвращает приватный маркер lab_dast_owner:
 
-   \`\`\`bash
+   ```bash
    grep -F 'LAB DAST owner private playlist' lab08-reader-baseline.json || printf '%s\n' 'PASS: owner marker absent from reader baseline'
-   \`\`\`
+   ```
 
 8. Не используйте URL из Whitebox-карты до обнаружения соответствующего запроса через интерфейс и DevTools Network. Подтверждение маршрута должно предшествовать replay; для проверки используйте только фиксированные синтетические записи.
 
@@ -181,35 +181,35 @@ rg -n показывает путь и номер строки; сопостав
 
 1. Проследить маршрут /_lab/sqli/playlists/ до insecure_playlist_search_sql:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 4 'sqli/playlists|insecure_playlist_search_sql' config/vulnerable_urls.py transfer
-   \`\`\`
+   ```
 
 2. Проверить, строится ли SQL строковой интерполяцией/f-string. Откройте контекст функции:
 
-   \`\`\`bash
+   ```bash
    rg -n -A 60 'def insecure_playlist_search_sql' transfer/vulnerable_views.py
-   \`\`\`
+   ```
 
 3. Установить, где должен применяться профильный фильтр и как параметр пользователя попадает в SQL:
 
-   \`\`\`bash
+   ```bash
    rg -n -C 5 'insecure_playlist_search_sql|request\\.GET|request\\.POST|cursor\\.execute|execute\\(' transfer/vulnerable_views.py
-   \`\`\`
+   ```
 
 4. Сравнить с secure_playlist_search_reference, который использует Django ORM и фильтр профиля:
 
-   \`\`\`bash
+   ```bash
    rg -n -A 55 'def secure_playlist_search_reference' transfer/vulnerable_views.py
    rg -n -C 4 'secure_playlist_search_reference|library_profile' transfer
-   \`\`\`
+   ```
 
 5. Проверить, какой DB backend и SQL dialect реально используется; не переносить поведение PostgreSQL на SQLite без проверки:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.db import connection; print('DB_VENDOR=', connection.vendor); print('DB_ENGINE=', connection.settings_dict['ENGINE'])"
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import psycopg; print('PSYCOPG_VERSION=', psycopg.__version__)"
-   \`\`\`
+   ```
 
    Сверьте backend с тем, на котором выполняется ручной тест и CI.
 
