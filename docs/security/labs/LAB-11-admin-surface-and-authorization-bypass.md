@@ -503,7 +503,7 @@ PY
 Команда вводит пароль без отображения и не печатает его. Если форма отклонила пароль, зафиксируйте фактическое сообщение/ошибку и убедитесь, что пользователь не создан. Если пароль принят, удалите только выведенный username с префиксом lab11-policy- из локальной БД командой ниже (PowerShell на Windows-хосте); не используйте этот аккаунт повторно:
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; U=get_user_model(); name=input('Exact lab11-policy-* username to delete: ').strip(); assert name.startswith('lab11-policy-') and len(name) > len('lab11-policy-'), 'Refusing username outside lab11-policy-* namespace'; print('Deleted rows:', U.objects.filter(username=name).delete()[0])"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; U=get_user_model(); name=input('Exact lab11-policy-* username to delete: ').strip(); assert name.startswith('lab11-policy-') and len(name) > len('lab11-policy-'), 'Refusing username outside lab11-policy-* namespace'; user=U.objects.get(username=name); assert user.email == f'{name}@example.invalid', 'Refusing: email does not match the disposable registration fixture'; print('Deleted rows:', user.delete()[0])"
 ```
 
 Для login/throttle используйте отдельную временную SU-fixture из A.3.
