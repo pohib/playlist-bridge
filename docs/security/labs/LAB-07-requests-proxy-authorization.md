@@ -1,6 +1,6 @@
 # LAB-07 — Requests CVE-2023-32681: обработка Proxy-Authorization (CWE-200)
 
-**Контрольный маршрут (ориентир для Whitebox после discovery):** `POST /_lab/cve/requests-redirect/`. В Blackbox сначала выявить исходящие HTTP-интеграции и redirect workflow; путь не является начальной точкой разведки.
+В Blackbox сначала выявить исходящие HTTP-интеграции и redirect workflow. Адрес изолированного лабораторного обработчика раскрывается только после этапа discovery/Whitebox.
 **Модель подтверждения:** два независимых уровня: `offline-component` проверяет подготовку `PreparedRequest` без сети; `loopback-network` проверяет фактическую передачу синтетического заголовка между локальными proxy и HTTPS origin. Ни один из этих компонентных тестов сам по себе не доказывает достижимость атакуемого redirect из бизнес-функции Playlist Bridge.
 
 
