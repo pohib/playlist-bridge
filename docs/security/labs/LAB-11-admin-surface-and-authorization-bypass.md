@@ -531,6 +531,21 @@ curl -sS -i http://127.0.0.1:8001/accounts/login/
 
 Lockout проверяйте только на одноразовой учётной записи по сценарию раздела 7.3: ровно пять последовательных неверных попыток и одна корректная попытка после порога. Не запускайте словари, параллельные запросы, смену IP или повторные попытки после блокировки.
 
+### 6.3 Эксплуатация уязвимости в Blackbox
+
+Выполните запрос к обнаруженному учебному admin-surface от обычного reader, затем сравните с защищённой панелью. Используются только тестовые cookie jars.
+
+```bash
+curl -sS -D lab11-exploit.headers -o lab11-exploit.json -b reader.cookies http://127.0.0.1:8001/_lab/admin/
+head -n 1 lab11-exploit.headers
+grep -F '"is_staff": false' lab11-exploit.json
+grep -F 'lab_dast_staff' lab11-exploit.json
+curl -sS -D lab11-control.headers -o lab11-control.body -b reader.cookies http://127.0.0.1:8001/control/
+head -n 1 lab11-control.headers
+```
+
+Подтверждение — обычный reader получает административные данные через LAB endpoint, тогда как защищённый `/control/` отказывает/перенаправляет. Не изменяйте права пользователей и не вызывайте административные POST/DELETE.
+
 
 ## 8. Whitebox-трассировка
 
