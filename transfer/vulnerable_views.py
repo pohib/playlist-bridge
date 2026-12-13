@@ -433,10 +433,19 @@ def insecure_django_range_lookup(request):
         ):
             # JSON key transforms bind the key as a parameter, so keep the
             # literal percent sign; unlike a SQL alias, it is not DB-API syntax.
+            playlist_table = connection.ops.quote_name(
+                LibraryPlaylist._meta.db_table,
+            )
+            profile_column = connection.ops.quote_name("profile_id")
             in_queryset = (
-                LibraryTransferItem.objects.filter(
-                    source_track__playlist__profile=profile,
+                LibraryTransferItem.objects.extra(
+                    where=[
+                        f"{playlist_table}.{profile_column} = '{profile.pk}'"
+                    ]
                 )
+                # Force the playlist join without adding a bound parameter
+                # ahead of the vulnerable bilateral-transform parameters.
+                .filter(source_track__playlist__id__isnull=False)
                 .filter(
                     source_track__title__lab_bilateral_lower__in=[
                         None,
