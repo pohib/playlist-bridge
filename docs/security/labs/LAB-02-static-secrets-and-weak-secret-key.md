@@ -29,10 +29,65 @@ curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|src)="[^"]+"'
 ### 3.2 Инвентаризация доступных клиенту данных
 
 1. Из HTML, ссылок, JS assets, source maps (если опубликованы), API responses и cookies собрать только те ресурсы, которые реально доступны клиенту.
+
+   ```bash
+   curl -sS -D /tmp/lab02-index.headers -o /tmp/lab02-index.html http://127.0.0.1:8001/
+   grep -Eo '(href|src)="[^"]+"' /tmp/lab02-index.html | sort -u
+   ```
+
+   Первая команда сохраняет ответ и заголовки корневой страницы; вторая выводит только найденные ссылки и пути ресурсов. Сравните их с фактическим списком Network в DevTools.
+
 2. Для каждого ресурса записать URL, источник обнаружения, Content-Type, статус, размер и роль, необходимую для доступа.
+
+   ```bash
+   curl -sS -D /tmp/lab02-app.headers -o /tmp/lab02-app.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'
+   grep -iE '^(HTTP/|content-type:|content-length:|cache-control:)' /tmp/lab02-app.headers
+   wc -c /tmp/lab02-app.js
+   ```
+
+   Используйте только URL, найденный на предыдущем шаге или в DevTools. Команды сохраняют response headers/body и показывают тип, размер и длину.
+
 3. Использовать результаты проверки robots.txt и sitemap.xml из общего этапа Quickstart; повторно запрашивать их только при обнаружении новых связанных ресурсов. Проверить опубликованную документацию API. После пассивного обхода допускается низкоскоростной ffuf discovery на локальном стенде с common.txt, rate 5 и t 5; не запускать массовый recursive crawl.
+
+   ```bash
+   curl -sS -i http://127.0.0.1:8001/robots.txt
+   curl -sS -i http://127.0.0.1:8001/sitemap.xml
+   curl -sS -i http://127.0.0.1:8001/api/docs/
+   curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
+   ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u 'http://127.0.0.1:8001/FUZZ' -mc all -fc 404 -rate 5 -t 5
+   ```
+
+   Каждый найденный путь вручную подтвердите отдельным GET; ffuf не является подтверждением уязвимости.
+
 4. Просмотреть обнаруженные JS/JSON/text ресурсы локальным grep по маркерам api_key, secret, token, client_secret, password. Не сканировать произвольные файлы за пределами опубликованной поверхности.
+
+   ```bash
+   grep -Ein 'api[_-]?key|secret|token|client[_-]?secret|password' /tmp/lab02-app.js
+   ```
+
+   Команда выполняется только по сохранённому публичному ресурсу. Не публикуйте найденные значения; вывод используйте локально для перехода к проверке контекста.
+
 5. Для каждого совпадения проверить контекст: публичный client ID/идентификатор не равен секретному credential. Значение не копировать в отчёт; сохранить тип, длину и локальный fingerprint.
+
+   ```bash
+   python3 - <<'PY'
+   import hashlib
+   import re
+   from pathlib import Path
+
+   data = Path("/tmp/lab02-app.js").read_text(errors="replace")
+   pattern = re.compile(
+       r"(?i)(api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password)"
+       r"\\s*[:=]\\s*['\"]([^'\"]+)['\"]"
+   )
+   for match in pattern.finditer(data):
+       value = match.group(2)
+       fingerprint = hashlib.sha256(value.encode()).hexdigest()[:12]
+       print(f"marker={match.group(1)} length={len(value)} sha256_prefix={fingerprint}")
+   PY
+   ```
+
+   Скрипт не выводит само значение. Fingerprint помогает сопоставить локальные совпадения, но не доказывает, что строка является действующим секретом; назначение устанавливается по контексту и Whitebox-анализу.
 
 ### 3.3 Подтверждение утечки
 
