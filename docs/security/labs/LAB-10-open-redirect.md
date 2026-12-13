@@ -124,6 +124,18 @@ curl -sS -D - -o /dev/null --get --data-urlencode 'next=/accounts/login/' http:/
 
 Для внешнего значения ожидается HTTP 302 и `Location: https://redirect-target.invalid/lab-proof`; внутренний контроль должен вернуть `Location: /accounts/login/`. Не добавляйте `-L`: curl не должен переходить по внешнему адресу. Домен `.invalid` зарезервирован.
 
+### 3.4 Эксплуатация уязвимости в Blackbox
+
+Передайте контролируемый внешний URL и проверьте только HTTP status и Location. Ключ `-L` намеренно отсутствует: внешний адрес не открывается.
+
+```bash
+curl -sS -D lab10-exploit.headers -o /dev/null --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/
+head -n 1 lab10-exploit.headers
+grep -i '^Location: https://redirect-target.invalid/lab-proof' lab10-exploit.headers
+```
+
+HTTP 302 с внешним Location подтверждает open redirect. Домен `.invalid` зарезервирован для тестирования и не должен разрешаться; не переходите по нему и не проверяйте перенаправление на реальные внешние сайты.
+
 
 ## 4. Whitebox — первопричина
 
