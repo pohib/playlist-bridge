@@ -124,6 +124,24 @@ sha256sum lab02-app.js
 Совпадение имени поля — только повод проверить контекст. Не выводите и не копируйте секрет в отчёт; публичный client ID не равен client secret.
 
 
+### 3.4 Эксплуатация уязвимости в Blackbox
+
+Проверьте фактически опубликованный JavaScript на наличие синтетического маркера секрета. Само совпадение слова `secret` не является доказательством; значение не используйте для входа в сторонние сервисы.
+
+```bash
+curl -sS -D lab02-exploit.headers -o lab02-public.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'
+grep -Ein 'LAB[_-]?SECRET|secret[_-]?key|client[_-]?secret|access[_-]?token|api[_-]?key' lab02-public.js || true
+python3 - <<'PY'
+import hashlib, re
+from pathlib import Path
+body = Path("lab02-public.js").read_text(errors="replace")
+for value in re.findall(r'(?i)(?:secret|token|api[_-]?key)\s*[:=]\s*["\x27]([^"\x27]+)', body):
+    print("candidate_length=", len(value), "sha256_prefix=", hashlib.sha256(value.encode()).hexdigest()[:12])
+PY
+```
+
+Если публичный ресурс не содержит действующего синтетического credential, эксплуатация утечки через Blackbox не подтверждена. Слабый Django SECRET_KEY, который не раскрывается HTTP-ответом, фиксируется как Whitebox-конфигурационный дефект; не выдавайте его за удалённо эксплуатируемую утечку. Не пытайтесь подделывать сессии реальных пользователей.
+
 ## 4. Whitebox — проверка источника
 
 1. Изучите config/settings_vulnerable.py, базовые settings, Docker Compose и список переменных окружения:
