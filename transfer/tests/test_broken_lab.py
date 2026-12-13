@@ -584,12 +584,13 @@ class BrokenLabDjangoCve2026Tests(TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["cve"], "CVE-2026-132092")
-        self.assertEqual(payload["alias"], "lab%sy")
-        self.assertEqual(payload["rhs_count"], 3)
-        self.assertEqual(payload["extra_rhs_marker"], "LAB-13-EXTRA-RHS-MARKER")
         self.assertIn("range_variant", payload)
         self.assertEqual(payload["range_variant"]["alias"], "lab%sy")
         self.assertEqual(payload["range_variant"]["rhs_count"], 3)
+        self.assertEqual(
+            payload["range_variant"]["extra_rhs_marker"],
+            "LAB-13-EXTRA-RHS-MARKER",
+        )
         self.assertIn("query_completed", payload["range_variant"])
         self.assertEqual(payload["in_variant"]["transform"], "bilateral")
         self.assertEqual(payload["in_variant"]["json_key_transform"], "candidates__x%sy")
