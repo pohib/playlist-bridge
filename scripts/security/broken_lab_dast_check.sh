@@ -319,7 +319,7 @@ truncator_control_status="$(curl --silent --show-error --output "$TMP_DIR/django
 [[ "$truncator_control_status" == "200" ]]
 grep -Fq '<div id="lab-preview" data-preview="ordinary-preview">' "$TMP_DIR/django-truncator-control.html"
 if grep -Fq 'data-lab-xss="1"' "$TMP_DIR/django-truncator-control.html"; then
-  printf 'LAB-12 Truncator ordinary-text control unexpectedly contained the breakout marker\\n' >&2
+  printf 'LAB-12 Truncator ordinary-text control unexpectedly contained the breakout marker\n' >&2
   exit 1
 fi
 record_control "$TMP_DIR/control-12.json" "truncator-ordinary-preview-control" \
@@ -327,7 +327,7 @@ record_control "$TMP_DIR/control-12.json" "truncator-ordinary-preview-control" \
   "Reader ordinary-text baseline through Truncator.chars(html=True) does not create a sibling HTML attribute" \
   "lab_dast_reader" "$truncator_control_status" "$TMP_DIR/django-truncatechars-control.html"
 
-printf 'PASS LAB-12 both Django entry points: template filter HTTP %s, Truncator API HTTP %s; controls HTTP %s/%s\\n' \
+printf 'PASS LAB-12 both Django entry points: template filter HTTP %s, Truncator API HTTP %s; controls HTTP %s/%s\n' \
   "$status" "$truncator_status" "$control_status" "$truncator_control_status" >> "$REPORT"
 record_finding "12" "$BASE_URL/_lab/cve/django-truncatechars-html/" "GET" \
   "Reader supplied an 18-character exact-length marker to both Django 6.1.3 truncatechars_html and Truncator.chars(html=True)" \
