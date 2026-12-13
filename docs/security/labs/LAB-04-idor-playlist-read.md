@@ -306,3 +306,11 @@ sha256sum lab04-idor.headers lab04-idor.json
 **Шаблон описания результата:** «В LAB-04 под учётной записью [роль] был запрошен объект [UUID] другого пользователя. Сервер вернул [фактические данные]. Whitebox-анализ показал [причина отсутствия проверки владения]. Находка классифицирована как CWE-639. После ограничения выборки текущим профилем владелец получил [результат], посторонний — [результат]».
 
 **Приложения:** E-01 описание двух ролей и синтетических данных; E-02 owner request/response; E-03 attacker request/response; E-04 queryset/diff; E-05 retest. Указать дату, SHA-256 и содержание каждого доказательства.
+
+## Очистка локальных evidence-файлов
+
+Удалите только ответы и заголовки этой LAB. Общие `reader.cookies` и `owner.cookies` остаются для следующих проверок:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab04-discovered.headers lab04-discovered.json lab04-owner.headers lab04-owner.json lab04-reader.headers lab04-reader.json lab04-cross-user.headers lab04-cross-user.json lab04-exploit.headers lab04-exploit.json lab04-idor.headers lab04-idor.json
+```

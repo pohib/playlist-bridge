@@ -303,3 +303,11 @@ sha256sum lab03-csrf.headers lab03-csrf.json
 **Шаблон описания результата:** «В LAB-03 проверено изменение состояния POST-запросом без CSRF-токена. Blackbox-результат: [факты]. Отдельная браузерная проверка установила [отправку/неотправку cookie]. Whitebox выявил [первопричина]. CWE-352. После исправления запрос без токена вернул [статус], запрос с корректным токеном — [статус]».
 
 **Приложения:** E-01 карта state-changing маршрутов; E-02 обезличенные HTTP exchanges; E-03 browser trace и cookie attributes; E-04 diff/commit; E-05 тесты и retest. Указать дату, SHA-256 и назначение каждого артефакта.
+
+## Очистка локальных evidence-файлов
+
+Удалите HTTP evidence текущей LAB. Общий `reader.cookies` создан KALI-QUICKSTART и используется другими LAB — не удаляйте его здесь:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab03-surface.headers lab03-surface.html lab03-csrf-baseline.headers lab03-csrf-baseline.json lab03-csrf-no-token.headers lab03-csrf-no-token.json lab03-exploit.headers lab03-exploit.json lab03-csrf.headers lab03-csrf.json
+```

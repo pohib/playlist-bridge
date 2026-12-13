@@ -365,3 +365,11 @@ sha256sum lab06-nltk.headers lab06-nltk.json
 **Шаблон описания результата:** «В LAB-06 проверена обработка модельного файла библиотекой NLTK [версия]. Blackbox-запрос привёл к [результат]. Whitebox-анализ показал достижение [sink] и сопоставление версии с CVE-2026-78683. При этом [указать, доказана ли связь с бизнес-функцией приложения]. После обновления до [версия] повторный benign marker test дал [результат]».
 
 **Приложения:** E-01 upload request/response; E-02 генератор и SHA-256 артефакта; E-03 версия зависимости; E-04 upstream advisory/call chain; E-05 diff и retest. Не публиковать payload, содержащий реальные команды/данные; использовать только безопасный маркер.
+
+## Дополнительная очистка локальных HTTP evidence
+
+После удаления PoC-файлов и marker из основных шагов удалите результаты discovery и HTTP-ответы. Общий `reader.cookies` не удаляйте:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab06-invalid.headers lab06-invalid.json lab06-nltk.headers lab06-nltk.json lab06-exploit.headers lab06-exploit.json
+```

@@ -382,3 +382,12 @@ sha256sum lab07-requests.headers lab07-requests.json
 **Шаблон описания результата:** «В LAB-07 исследовано поведение Requests [версия] при обработке redirect и proxy credentials. Offline-проверка сформировала [результат] с фиктивными учётными данными без сетевого запроса. Отдельный loopback harness [подтвердил/не подтвердил] получение фиктивного заголовка локальным HTTPS sink. Whitebox-анализ [подтвердил/не подтвердил] достижимость соответствующего механизма из бизнес-функции приложения. Результат сопоставлен с CVE-2023-32681. После обновления [версия] результат retest [факт]».
 
 **Приложения:** E-01 offline request/response; E-02 версия Requests; E-03 call-path analysis; E-04 официальный GHSA advisory; E-05 diff и retest. Не включать реальные proxy credentials.
+
+## Очистка локальных evidence-файлов
+
+Удалите локальные ответы, заголовки и discovery wordlists. Временные virtual environments из PoC удаляются отдельно командой `rm -rf .venv-lab07-vulnerable .venv-lab07-fixed .venv-lab07` только из корня checkout после завершения обоих запусков. Общий `reader.cookies` не удаляйте:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab07-home.headers lab07-home.html lab07-search.headers lab07-search.json lab07-requests.headers lab07-requests.json
+rm -rf .venv-lab07-vulnerable .venv-lab07-fixed .venv-lab07
+```

@@ -346,3 +346,11 @@ sha256sum lab01-debug.headers lab01-debug.html
 **Шаблон описания результата:** «В рамках LAB-01 была проверена обработка неизвестных URL. Запрос [URL] вернул [фактический результат]. Blackbox-наблюдение подтвердило [сведения]. Whitebox-анализ выявил [настройка/первопричина]. Уязвимость классифицирована как CWE-215. После исправления [изменение] повторный запрос вернул [результат], что [подтвердило/не подтвердило] устранение проблемы».
 
 **Реестр приложений:** E-01 обезличенный HTTP request/response; E-02 заметки разведки; E-03 фрагмент конфигурации/commit; E-04 diff исправления; E-05 результат ретеста. Для каждого артефакта указать имя, дату, SHA-256 и что именно он доказывает.
+
+## Очистка локальных evidence-файлов
+
+Удалите только файлы, созданные командами этой LAB. Не удаляйте checkout или общие cookie jars:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt /tmp/lab01-baseline.headers /tmp/lab01-query.headers /tmp/lab01-blackbox-conclusion.txt lab01-exploit.headers lab01-exploit.html lab01-debug.headers lab01-debug.html /tmp/lab01-fixed.headers
+```

@@ -378,3 +378,11 @@ sha256sum lab02-app-js.headers lab02-app.js
 **Шаблон описания результата:** «В LAB-02 проверено хранение [типа секрета]. Разведка выявила [фактический источник]. Whitebox подтвердил [использование/переопределение]. Доступность значения для нарушителя оценена отдельно: [права и путь]. Находка классифицирована как CWE-321 для статического SECRET_KEY; CWE-798 указывается только для подтверждённого hardcoded credential. После переноса и/или ротации [фактический retest]».
 
 **Приложения:** E-01 карта источников; E-02 безопасный fingerprint; E-03 effective-settings без значения секрета; E-04 diff/commit; E-05 подтверждение ротации и retest. Указать дату, SHA-256 каждого артефакта и что он доказывает.
+
+## Очистка локальных evidence-файлов
+
+Удалите временные ответы и файл с новым тестовым SECRET_KEY после фиксации результата. Не удаляйте исходники или общие cookie jars:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt /tmp/lab02-index.headers /tmp/lab02-index.html /tmp/lab02-app.headers lab02-app-js.headers lab02-exploit.headers /tmp/lab02-new-secret-key.txt
+```

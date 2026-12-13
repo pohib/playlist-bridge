@@ -327,3 +327,11 @@ sha256sum lab09-baseline.headers lab09-baseline.json lab09-marker.headers lab09-
 **Шаблон описания результата:** «В LAB-09 проверена серверная валидация загружаемых аудиофайлов. Файл [имя] с заявленным MIME [тип] и фактической сигнатурой [сигнатура] был [принят/отклонён]. Whitebox-анализ показал [первопричина]. Результат классифицирован как CWE-434. Проверка не подтверждает исполнение файла или RCE. После исправления [результат для marker file], валидный аудиофайл [результат]».
 
 **Приложения:** E-01 baseline upload; E-02 multipart request/response; E-03 SHA-256 benign marker; E-04 upload validator и playback view; E-05 diff и retest. Указать дату, SHA-256 и назначение каждого артефакта.
+
+## Дополнительная очистка локальных HTTP evidence
+
+После штатного удаления только созданных LAB-09 объектов через `cleanup_lab09_upload.py` удалите локальные ответы, файлы и discovery wordlists. Не удаляйте каталог `media` целиком и не удаляйте общий `reader.cookies`:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab09-home.headers lab09-home.html lab09-baseline.headers lab09-baseline.json lab09-marker.headers lab09-marker.json lab09-negative.headers lab09-negative.json lab09-exploit.headers lab09-exploit.json lab09-baseline.mp3 lab09-proof.bin
+```

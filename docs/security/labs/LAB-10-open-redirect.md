@@ -315,3 +315,11 @@ sha256sum lab10-redirect.headers lab10-redirect.body
 **Шаблон описания результата:** «В рамках LAB-10 проверена обработка параметра перенаправления next. Blackbox-запрос [значение] привёл к ответу [результат]. Whitebox-анализ показал [первопричина]. Уязвимость классифицирована как CWE-601. После изменения [исправление] повторная проверка показала [результат]. Доказательства: [E-01…E-n]».
 
 **Реестр доказательств:** E-01 baseline; E-02 redirect request/response; E-03 Whitebox call chain; E-04 diff/commit; E-05 retest. Для каждого указать дату, SHA-256 и назначение.
+
+## Очистка локальных evidence-файлов
+
+Удалите сохранённые заголовки и discovery wordlists. Redirect PoC не создаёт серверных объектов; общий cookie jar не требуется удалять:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab10-baseline.headers lab10-internal.headers lab10-external.headers lab10-redirect.headers lab10-exploit.headers
+```

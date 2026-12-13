@@ -315,3 +315,11 @@ sha256sum lab05-rce.headers lab05-rce.json
 **Шаблон описания результата:** «В LAB-05 пользовательский параметр [имя] был исследован на возможность интерпретации как кода. Безопасный маркер [значение] дал [фактический результат] в контексте [процесс/контейнер]. Whitebox выявил использование eval() в [файл/функция]. Результат классифицирован как CWE-95. После удаления небезопасного sink тестовый ввод [результат], штатная операция [результат]».
 
 **Приложения:** E-01 baseline; E-02 безопасный PoC и ответ; E-03 Whitebox call chain; E-04 сведения о контексте процесса и ограничениях контейнера; E-05 diff и retest. Указать дату, SHA-256 и назначение каждого артефакта.
+
+## Очистка локальных evidence-файлов
+
+Удалите только локальные HTTP-ответы и wordlists, созданные этой LAB. Общий `reader.cookies` не удаляйте:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab05-home.headers lab05-home.html lab05-baseline.headers lab05-baseline.json lab05-invalid.headers lab05-invalid.json lab05-marker.headers lab05-marker.json lab05-exploit.headers lab05-exploit.json lab05-rce.headers lab05-rce.json
+```

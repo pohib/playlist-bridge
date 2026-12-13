@@ -430,3 +430,11 @@ sha256sum lab08-sqli.headers lab08-sqli.json
 **Шаблон описания результата:** «В LAB-08 параметр поиска [имя] проверен на возможность изменения логики SQL. При вводе [payload] сервер вернул [фактический результат], включая [чужую запись/отсутствие эффекта]. Whitebox выявил [конкатенация/параметризация]. Результат классифицирован как CWE-89. После перехода на [ORM/параметризацию] повторный тест показал [результат]».
 
 **Приложения:** E-01 описание тестовых профилей; E-02 baseline; E-03 injection request/response; E-04 SQL call chain; E-05 diff и retest; E-06 тестовый вывод и версия PostgreSQL. Указать SHA-256 и назначение каждого артефакта.
+
+## Очистка локальных evidence-файлов
+
+После фиксации результатов удалите локальные запросы/ответы и discovery wordlists. Общие `reader.cookies` и `owner.cookies` не удаляйте: они используются другими сценариями:
+
+```bash
+rm -f lab-recon-root.headers lab-recon-root.html lab-recon-robots.headers lab-recon-robots.txt lab-recon-sitemap.headers lab-recon-sitemap.xml lab-recon-two-level.json lab-recon-three-level.json lab-route-prefixes.txt lab-route-groups.txt lab-route-actions.txt lab08-library.headers lab08-library.html lab08-reader-baseline.headers lab08-reader-baseline.json lab08-baseline.headers lab08-baseline.json lab08-quote.headers lab08-quote.json lab08-boolean.headers lab08-boolean.json lab08-sqli.headers lab08-sqli.json lab08-exploit.headers lab08-exploit.json lab08-retest-reader.headers lab08-retest-reader.json lab08-retest-probe.headers lab08-retest-probe.json lab08-retest-reference.headers lab08-retest-reference.json
+```
