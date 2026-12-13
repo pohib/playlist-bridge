@@ -25,7 +25,17 @@
 ## 2. Цель и проверяемые гипотезы
 
 1. Составить внешнюю карту административной поверхности, не начиная с Whitebox-списка URL.
-2. Установить, какие маршруты доступны анониму, обычному пользователю, staff и superuser.
+2. Установить, какие маршруты доступны анониму, обычному пользователю, staff и superuser. Для каждого подготовленного субъекта выполните только GET к контрольной панели и сохраните статус/заголовки отдельно:
+
+   ```bash
+   curl -sS -D lab11-anon-control.headers -o /dev/null http://127.0.0.1:8001/control/
+   curl -sS -D lab11-reader-control.headers -o /dev/null -b reader.cookies http://127.0.0.1:8001/control/
+   curl -sS -D lab11-staff-control.headers -o /dev/null -b staff.cookies http://127.0.0.1:8001/control/
+   curl -sS -D lab11-superuser-control.headers -o /dev/null -b superuser.cookies http://127.0.0.1:8001/control/
+   for f in lab11-{anon,reader,staff,superuser}-control.headers; do printf '%s: ' "$f"; head -n 1 "$f"; done
+   ```
+
+   `reader.cookies`, `staff.cookies` и `superuser.cookies` должны быть созданы в шагах подготовки; не копируйте cookie values в отчёт.
 3. Проверить, что скрытие административной ссылки в интерфейсе не подменяет серверную проверку роли.
 4. Проверить объектные разрешения и HTTP-методы для административных операций.
 5. Проверить password policy через фактическую форму регистрации/смены пароля; отдельно проверить вход тестовой учётной записи с заранее заданным паролем.
