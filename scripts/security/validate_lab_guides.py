@@ -222,7 +222,7 @@ def validate_guides(errors: list[str]) -> None:
             )
         if path.name == "LAB-11-admin-surface-and-authorization-bypass.md":
             discovery_scenario = re.search(
-                r"### Командный сценарий: разведка административной поверхности\\s*```bash([\\s\\S]*?)```",
+                r"### Командный сценарий: разведка административной поверхности\s*```bash([\s\S]*?)```",
                 text,
                 re.IGNORECASE,
             )
