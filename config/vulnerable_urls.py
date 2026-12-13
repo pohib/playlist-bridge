@@ -4,8 +4,8 @@ from django.urls import path
 
 from transfer.vulnerable_views import (
     insecure_admin_console,
-    insecure_django_truncatechars_html,
     insecure_csrf_state_change,
+    insecure_django_truncatechars_html,
     insecure_expression_evaluator,
     insecure_mime_upload,
     insecure_nltk_model_import,
