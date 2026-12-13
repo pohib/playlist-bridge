@@ -399,7 +399,8 @@ def insecure_django_range_lookup(request):
             .annotate(**{orm_alias: Value("M", output_field=CharField())})
             .filter(**{f"{orm_alias}__range": [lower, upper, extra]})
         )
-        range_titles = list(range_queryset.values_list("title", flat=True))
+        range_rows = list(range_queryset.values_list(orm_alias, "title"))
+        range_titles = [title for _, title in range_rows]
         range_error = None
     except (DatabaseError, FieldError, TypeError, ValueError) as exc:
         range_titles = []
