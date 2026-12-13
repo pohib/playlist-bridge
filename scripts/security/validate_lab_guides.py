@@ -159,6 +159,31 @@ def validate_guides(errors: list[str]) -> None:
             errors.append(f"{path.name}: Bash walkthrough has no directly executable CLI command")
 
 
+        # Every guide must leave the disposable Kali workspace clean. The
+        # cleanup command is scoped to filenames created by this LAB; shared
+        # cookie jars and application data are intentionally preserved.
+        cleanup_heading = re.search(
+            r"^##\s+(?:\d+\.\s*)?(?:дополнительная\s+)?очистка\b",
+            text,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if not cleanup_heading:
+            errors.append(f"{path.name}: missing a dedicated cleanup section")
+        else:
+            cleanup_text = text[cleanup_heading.end():]
+            cleanup_block = re.search(r"\x60\x60\x60bash\s*\n([\s\S]*?)\x60\x60\x60", cleanup_text, re.IGNORECASE)
+            if not cleanup_block:
+                errors.append(f"{path.name}: cleanup section has no runnable Bash command")
+            elif not re.search(r"\b(?:rm|unlink|cleanup_lab09_upload)\b", cleanup_block.group(1)):
+                errors.append(f"{path.name}: cleanup section does not remove its scoped local artifacts")
+
+        # Target placeholders make a guide non-reproducible: the lab endpoint
+        # and parameters must be explicit, while temporary secrets may remain
+        # variables when their setup is documented.
+        for code_block in re.findall(r"\x60\x60\x60(?:bash|powershell)\s*\n([\s\S]*?)\x60\x60\x60", text, re.IGNORECASE):
+            if re.search(r"\$(?:TARGET|URL|HOST|ENDPOINT|BASE|TARGET_URL)\b", code_block):
+                errors.append(f"{path.name}: unresolved target placeholder in a command block")
+
         # Shared scope/fingerprint commands belong in KALI-QUICKSTART, not in
         # every LAB. Keep each guide focused on its vulnerability-specific flow.
         duplicated_baseline = re.compile(
