@@ -32,11 +32,52 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "http://127.0.0.
 
 ### 3.2 Анализ обнаруженного кандидата
 
-1. Не просматривать Python views до фиксации Blackbox evidence.
-2. Найти маршрут, который принимает выражение/шаблон/формулу от пользователя, либо обнаружить изолированный lab route через контентное discovery. Зафиксировать источник обнаружения.
-3. Отправить штатный baseline с простым арифметическим выражением, если фактический контракт формы допускает такой ввод.
-4. Отправить некорректное значение и зафиксировать, как приложение обрабатывает ошибку.
-5. Установить, отражается ли результат вычисления в HTTP response и влияет ли ввод на серверную обработку.
+1. Не просматривать Python views до фиксации Blackbox evidence. На этом шаге команды чтения исходного кода намеренно не выполняются: сначала фиксируются только внешние HTTP-наблюдения.
+
+2. Найти маршрут, который принимает выражение/шаблон/формулу от пользователя, либо обнаружить изолированный lab route через content discovery. Сначала сохраните главную страницу и видимые ссылки:
+
+   \`\`\`bash
+   curl -sS -D lab05-home.headers -o lab05-home.html http://127.0.0.1:8001/
+   grep -Eo '(href|action)="[^"]+"' lab05-home.html | sort -u
+   \`\`\`
+
+   После пассивного обхода допускается ограниченный поиск только на loopback:
+
+   \`\`\`bash
+   ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u 'http://127.0.0.1:8001/FUZZ' -mc all -fc 404 -rate 5 -t 5
+   \`\`\`
+
+   Каждый найденный маршрут подтвердите вручную и запишите источник обнаружения. Не считайте путь уязвимым только по факту его существования.
+
+3. Отправить штатный baseline с простым арифметическим выражением, если фактический контракт формы допускает такой ввод:
+
+   \`\`\`bash
+   curl -sS -D lab05-baseline.headers -o lab05-baseline.json -b reader.cookies -X POST --data-urlencode 'expression=1+1' http://127.0.0.1:8001/_lab/rce/evaluate/
+   head -n 1 lab05-baseline.headers
+   cat lab05-baseline.json
+   \`\`\`
+
+   Для текущего fixture ожидается результат 2. Если фактический маршрут/поле отличаются, используйте только обнаруженные в DevTools значения.
+
+4. Отправить некорректное значение и зафиксировать, как приложение обрабатывает ошибку:
+
+   \`\`\`bash
+   curl -sS -D lab05-invalid.headers -o lab05-invalid.json -b reader.cookies -X POST --data-urlencode 'expression=__import__(invalid)' http://127.0.0.1:8001/_lab/rce/evaluate/
+   head -n 1 lab05-invalid.headers
+   cat lab05-invalid.json
+   \`\`\`
+
+   Ожидается контролируемая ошибка HTTP 400; не используйте команды чтения файлов, сетевые вызовы или shell execution.
+
+5. Установить, отражается ли результат вычисления в HTTP response и влияет ли ввод на серверную обработку. Сохраните только безопасный marker response:
+
+   \`\`\`bash
+   curl -sS -D lab05-marker.headers -o lab05-marker.json -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-CLI-MARKER')" http://127.0.0.1:8001/_lab/rce/evaluate/
+   grep -F 'LAB-RCE-CLI-MARKER' lab05-marker.json
+   sha256sum lab05-marker.headers lab05-marker.json
+   \`\`\`
+
+   Marker должен быть результатом вычисления, а не простым отражением входной строки. Сопоставьте его с baseline и negative control.
 
 ### 3.3 Безопасное подтверждение
 
