@@ -32,6 +32,37 @@
 
 Положительное доказательство — сервер принимает и сохраняет безвредный marker-файл, полагаясь на заявленные filename/MIME, а ответ показывает фактический MZ header; поле execution_performed должно оставаться false. Одновременно подтвердите два контроля: валидный MP3 принимается, а запрос с запрещённым суффиксом/MIME отклоняется (HTTP 415). Сравнивайте ответы и storage metadata; один статус 200/400/415 без проверки JSON и факта сохранения недостаточен. Сохраните обезличенные request/response, SHA-256 файла и synthetic storage identifier.
 
+### 3.1. Разведка upload-поверхности
+
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|type=.file|enctype=.multipart/form-data|audio|upload'
+```
+
+Fixture принимает multipart field `audio_file`. Он изолирован в vulnerable URLconf; не утверждайте, что штатная пользовательская загрузка использует этот handler.
+
+
+
+### 3.3. Baseline MP3, marker и negative control
+
+```bash
+sudo apt update
+sudo apt install -y ffmpeg
+ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -q:a 9 -acodec libmp3lame lab09-baseline.mp3
+file lab09-baseline.mp3
+ffprobe -v error -show_entries format=format_name,duration -of default=noprint_wrappers=1 lab09-baseline.mp3
+curl -sS -D lab09-baseline.headers -o lab09-baseline.json -b reader.cookies -F 'audio_file=@lab09-baseline.mp3;filename=baseline.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
+printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > lab09-proof.bin
+curl -sS -D lab09-marker.headers -o lab09-marker.json -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
+curl -sS -i -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe;type=application/octet-stream' http://127.0.0.1:8001/_lab/upload/mime/
+cat lab09-baseline.json
+cat lab09-marker.json
+rm -f lab09-baseline.mp3 lab09-proof.bin
+```
+
+Baseline должен вернуть accepted=true. Positive marker также принимается и возвращает `content_starts_with_mz=true`, `execution_performed=false`. Negative control должен вернуть HTTP 415. Marker — обычный текст, не исполняемый PE. Не запускайте файл.
+
+
 ## 4. Blackbox-гипотеза
 
 Проверяется недостаточность проверки имени/MIME для определения фактического типа содержимого. Принятие `proof.exe.mp3` показывает обход конкретной проверки загрузки, но не доказывает, что файл исполняется сервером или клиентским плеером.
@@ -66,6 +97,28 @@ rg -n показывает путь и номер строки совпаден�
 
 Проверять allowlist расширений, фактическую сигнатуру и структуру формата; не доверять Content-Type клиента; генерировать серверное имя; хранить uploads вне web root; ограничивать размер; не передавать неподтверждённый файл внешним обработчикам. Повторить тот же тестовый файл — ожидается 415/400 и отсутствие сохранённого объекта. Валидный MP3 должен по-прежнему загружаться и воспроизводиться.
 
+### 7.1. Безопасная очистка созданных объектов
+
+В PowerShell на Docker-хосте из корня checkout, где доступен каталог `media`:
+
+```powershell
+python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker.json media
+Remove-Item lab09-baseline.json,lab09-marker.json,lab09-baseline.headers,lab09-marker.headers -ErrorAction SilentlyContinue
+```
+
+Helper удаляет только два допустимых stored_name с UUID-префиксом внутри `media/lab_uploads`; он не очищает каталог целиком. Если helper сообщает 0 удалённых файлов, не используйте широкую очистку.
+
+
+
+### 7.2. Retest проверки содержимого и MIME
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabMimeUploadTests
+```
+
+Этот тест на broken подтверждает уязвимый контракт, а не исправление. После remediation повторите A.2 на исправленном пользовательском upload endpoint: валидный MP3 должен приниматься, MZ marker с двойным расширением — отклоняться до сохранения. HTTP 404 на специальном endpoint подтверждает только route isolation.
+
+
 ## 8. Материалы для отчётной документации
 
 Сохранить multipart request, ответ, SHA-256 безопасного тестового файла, MIME и имя, доказательство хранения, результат контрольной загрузки, исходный код валидатора и playback view, diff исправления и ретест.
@@ -73,6 +126,27 @@ rg -n показывает путь и номер строки совпаден�
 > Blackbox-проверка показала, что файл [имя] с MIME [тип] был [принят/отклонён]. Whitebox-анализ установил [фактическую проверку]. Тест подтвердил [обход проверки загрузки], однако исполнение файла не проверялось и не заявляется. После исправления файл [результат], валидный аудиофайл [результат].
 
 ## полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab09-baseline.headers lab09-baseline.json lab09-marker.headers lab09-marker.json
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 | Поле | Заполняемые сведения |
 |---|---|
@@ -107,53 +181,3 @@ rg -n показывает путь и номер строки совпаден�
 **Шаблон описания результата:** «В LAB-09 проверена серверная валидация загружаемых аудиофайлов. Файл [имя] с заявленным MIME [тип] и фактической сигнатурой [сигнатура] был [принят/отклонён]. Whitebox-анализ показал [первопричина]. Результат классифицирован как CWE-434. Проверка не подтверждает исполнение файла или RCE. После исправления [результат для marker file], валидный аудиофайл [результат]».
 
 **Приложения:** E-01 baseline upload; E-02 multipart request/response; E-03 SHA-256 benign marker; E-04 upload validator и playback view; E-05 diff и retest. Указать дату, SHA-256 и назначение каждого артефакта.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка upload поверхности
-
-```bash
-curl -sS -i http://127.0.0.1:8001/
-curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|type=.file|enctype=.multipart/form-data|audio|upload'
-```
-
-Fixture принимает multipart field `audio_file`. Он изолирован в vulnerable URLconf; не утверждайте, что штатная пользовательская загрузка использует этот handler.
-
-### A.2 Baseline MP3, positive marker и negative control
-
-```bash
-sudo apt update
-sudo apt install -y ffmpeg
-ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -q:a 9 -acodec libmp3lame lab09-baseline.mp3
-file lab09-baseline.mp3
-ffprobe -v error -show_entries format=format_name,duration -of default=noprint_wrappers=1 lab09-baseline.mp3
-curl -sS -D lab09-baseline.headers -o lab09-baseline.json -b reader.cookies -F 'audio_file=@lab09-baseline.mp3;filename=baseline.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
-printf 'MZLAB-MANUAL-NOT-EXECUTABLE' > lab09-proof.bin
-curl -sS -D lab09-marker.headers -o lab09-marker.json -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe.mp3;type=audio/mpeg' http://127.0.0.1:8001/_lab/upload/mime/
-curl -sS -i -b reader.cookies -F 'audio_file=@lab09-proof.bin;filename=proof.exe;type=application/octet-stream' http://127.0.0.1:8001/_lab/upload/mime/
-cat lab09-baseline.json
-cat lab09-marker.json
-rm -f lab09-baseline.mp3 lab09-proof.bin
-```
-
-Baseline должен вернуть accepted=true. Positive marker также принимается и возвращает `content_starts_with_mz=true`, `execution_performed=false`. Negative control должен вернуть HTTP 415. Marker — обычный текст, не исполняемый PE. Не запускайте файл.
-
-### A.3 Очистка только двух созданных объектов
-
-В PowerShell на Docker-хосте из корня checkout, где доступен каталог `media`:
-
-```powershell
-python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker.json media
-Remove-Item lab09-baseline.json,lab09-marker.json,lab09-baseline.headers,lab09-marker.headers -ErrorAction SilentlyContinue
-```
-
-Helper удаляет только два допустимых stored_name с UUID-префиксом внутри `media/lab_uploads`; он не очищает каталог целиком. Если helper сообщает 0 удалённых файлов, не используйте широкую очистку.
-
-### A.4 Retest
-
-```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabMimeUploadTests
-```
-
-Этот тест на broken подтверждает уязвимый контракт, а не исправление. После remediation повторите A.2 на исправленном пользовательском upload endpoint: валидный MP3 должен приниматься, MZ marker с двойным расширением — отклоняться до сохранения. HTTP 404 на специальном endpoint подтверждает только route isolation.
-

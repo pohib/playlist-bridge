@@ -42,6 +42,17 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 Положительный результат — ответ содержит подробную Django debug page с внутренними деталями. Сохранить минимальный обезличенный фрагмент, замаскировать SECRET_KEY, tokens, cookies и пользовательские данные. Только после этого переходить к Whitebox и проверять DEBUG/configuration.
 
+### 3.1. Разведка и baseline: команды из Kali
+
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/healthz/
+curl -sS -i http://127.0.0.1:8001/__lab01_missing_not_found__/
+```
+
+Третий запрос создаёт безопасный 404. Подтверждение — Django technical 404 с URL patterns, Request Method/URL или traceback; обычный 404 не подтверждает DEBUG disclosure.
+
+
 ## 4. Whitebox — установление первопричины
 
 1. Изучите `config/settings_vulnerable.py` и фактический `DJANGO_SETTINGS_MODULE` процесса web.
@@ -60,6 +71,17 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Эксплуатация в рамках этой LAB — получение debug-страницы через обычный HTTP-запрос, не извлечение секретов. Сопоставьте один запрос и один ответ, укажите, какие именно сведения раскрыты и кому доступен endpoint (анонимно или после входа).
 
+### 5.1. Безопасное подтверждение и сохранение HTTP-доказательства
+
+```bash
+curl -sS http://127.0.0.1:8001/__lab01_missing_not_found__/ | grep -Ein 'Django tried these URL patterns|URLconf|urlpatterns|Request Method|Request URL|Exception Type|Exception Value|Traceback'
+curl -sS -D lab01-debug.headers -o lab01-debug.html http://127.0.0.1:8001/__lab01_missing_not_found__/
+sha256sum lab01-debug.headers lab01-debug.html
+```
+
+Первая команда выделяет диагностические признаки, вторая сохраняет ответ, третья фиксирует хэши. Перед публикацией удалите из доказательств случайные секреты и cookies.
+
+
 ## 6. Оценка риска
 
 - **CWE-215:** Insertion of Sensitive Information Into Debugging Code.
@@ -76,6 +98,19 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 4. Перезапустить тестовую конфигурацию с исправлением.
 5. Повторить тот же запрос: ожидается стандартная 404/500 без traceback и внутренних путей.
 6. Проверить, что диагностические подробности доступны только в локальной разработке и не отдаются внешнему клиенту.
+
+### 7.1. Whitebox-проверка конфигурации и retest
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
+docker compose -f compose.yaml -f compose.vulnerable.yaml down
+docker compose -f compose.yaml up -d --build
+curl.exe -sS -i http://127.0.0.1:8000/
+curl.exe -sS -i http://127.0.0.1:8000/__lab01_missing_not_found__/
+```
+
+Уязвимый профиль должен показать DEBUG=True. После remediation ожидается стандартная error page без диагностических деталей. Не выводите SECRET_KEY.
+
 
 ## 8. Автоматизированная проверка
 
@@ -94,6 +129,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 Приложить обезличенные request/response, скриншот страницы ошибки, вывод команды эффективной конфигурации, commit SHA до/после и результаты ретеста. Все временные метки привести к одной временной зоне.
 
 ## полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab01-debug.headers lab01-debug.html
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 Заполнить по фактическому прогону. Ожидаемые результаты не выдавать за полученные.
 
@@ -129,38 +185,3 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 **Шаблон описания результата:** «В рамках LAB-01 была проверена обработка неизвестных URL. Запрос [URL] вернул [фактический результат]. Blackbox-наблюдение подтвердило [сведения]. Whitebox-анализ выявил [настройка/первопричина]. Уязвимость классифицирована как CWE-215. После исправления [изменение] повторный запрос вернул [результат], что [подтвердило/не подтвердило] устранение проблемы».
 
 **Реестр приложений:** E-01 обезличенный HTTP request/response; E-02 заметки разведки; E-03 фрагмент конфигурации/commit; E-04 diff исправления; E-05 результат ретеста. Для каждого артефакта указать имя, дату, SHA-256 и что именно он доказывает.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка и baseline (Kali)
-
-```bash
-curl -sS -i http://127.0.0.1:8001/
-curl -sS -i http://127.0.0.1:8001/healthz/
-curl -sS -i http://127.0.0.1:8001/__lab01_missing_not_found__/
-```
-
-Третий запрос создаёт безопасный 404. Подтверждение — Django technical 404 с URL patterns, Request Method/URL или traceback; обычный 404 не подтверждает DEBUG disclosure.
-
-### A.2 Доказательство
-
-```bash
-curl -sS http://127.0.0.1:8001/__lab01_missing_not_found__/ | grep -Ein 'Django tried these URL patterns|URLconf|urlpatterns|Request Method|Request URL|Exception Type|Exception Value|Traceback'
-curl -sS -D lab01-debug.headers -o lab01-debug.html http://127.0.0.1:8001/__lab01_missing_not_found__/
-sha256sum lab01-debug.headers lab01-debug.html
-```
-
-Первая команда выделяет диагностические признаки, вторая сохраняет ответ, третья фиксирует хэши. Перед публикацией удалите из доказательств случайные секреты и cookies.
-
-### A.3 Whitebox и retest (PowerShell, корень checkout)
-
-```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
-docker compose -f compose.yaml -f compose.vulnerable.yaml down
-docker compose -f compose.yaml up -d --build
-curl.exe -sS -i http://127.0.0.1:8000/
-curl.exe -sS -i http://127.0.0.1:8000/__lab01_missing_not_found__/
-```
-
-Уязвимый профиль должен показать DEBUG=True. После remediation ожидается стандартная error page без диагностических деталей. Не выводите SECRET_KEY.
-

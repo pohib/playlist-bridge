@@ -47,6 +47,28 @@ OpenAPI/HTML/ffuf формируют только кандидатов. Кажд
 
 Положительное доказательство — сервер отвечает redirect status и Location указывает на внешний host, полностью контролируемый тестовым значением. Зафиксировать исходный и изменённый request/response. Не открывать target и не объявлять open redirect по одному отражённому параметру без фактического redirect response.
 
+### 3.1. Разведка redirect-параметров
+
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS http://127.0.0.1:8001/ | grep -Ein 'href=|action=|next=|return=|redirect=|continue='
+curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
+```
+
+Fixture принимает GET-параметр `next` на `/_lab/redirect/`. Это изолированный учебный обработчик; не утверждайте, что он является реальным пользовательским workflow приложения.
+
+
+
+### 3.3. Контролируемая проверка внешнего и внутреннего redirect
+
+```bash
+curl -sS -D - -o /dev/null --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/
+curl -sS -D - -o /dev/null --get --data-urlencode 'next=/accounts/login/' http://127.0.0.1:8001/_lab/redirect/
+```
+
+Для внешнего значения ожидается HTTP 302 и `Location: https://redirect-target.invalid/lab-proof`; внутренний контроль должен вернуть `Location: /accounts/login/`. Не добавляйте `-L`: curl не должен переходить по внешнему адресу. Домен `.invalid` зарезервирован.
+
+
 ## 4. Whitebox — первопричина
 
 В PowerShell на хосте из корня checkout выполните поиск URLconf, redirect sink и безопасной проверки URL:
@@ -86,6 +108,15 @@ rg -n выводит файл и номер строки совпадения. �
 
 Повторить исходный запрос с внешним next. Ожидается отказ 400/403 либо безопасный redirect на разрешённый адрес. Проверить относительный разрешённый путь и варианты //host, https://host, javascript: и URL с userinfo; не переходить по ним. Убедиться, что штатные внутренние переходы продолжают работать.
 
+### 7.1. Retest защищённого профиля
+
+```powershell
+curl.exe -sS -D - -o NUL --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/
+```
+
+HTTP 404 означает, что учебный handler не опубликован в защищённом URLconf. Это не доказывает отсутствие open redirect в других бизнес-маршрутах; каждый такой маршрут должен проверяться отдельным тестом. Не вводите путь вручную и не подставляйте неизвестный endpoint.
+
+
 ## 8. Автоматизированная проверка
 
 ~~~powershell
@@ -101,6 +132,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 > На этапе Blackbox в LAB-10 был отправлен GET-запрос с контролируемым параметром next. Сервер вернул [статус] и заголовок Location со значением [фактический URL]. Whitebox-анализ установил, что значение параметра без проверки передавалось в HttpResponseRedirect. Результат классифицирован как CWE-601. Сетевой запрос со стороны сервера не выполнялся; SSRF не заявляется. После исправления внешний адрес [фактический результат], а разрешённый внутренний переход [фактический результат].
 
 ## Полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab10-redirect.headers lab10-redirect.body
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 | Поле | Что фиксировать |
 |---|---|
@@ -134,33 +186,3 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 **Шаблон описания результата:** «В рамках LAB-10 проверена обработка параметра перенаправления next. Blackbox-запрос [значение] привёл к ответу [результат]. Whitebox-анализ показал [первопричина]. Уязвимость классифицирована как CWE-601. После изменения [исправление] повторная проверка показала [результат]. Доказательства: [E-01…E-n]».
 
 **Реестр доказательств:** E-01 baseline; E-02 redirect request/response; E-03 Whitebox call chain; E-04 diff/commit; E-05 retest. Для каждого указать дату, SHA-256 и назначение.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка redirect-параметров (Kali)
-
-```bash
-curl -sS -i http://127.0.0.1:8001/
-curl -sS http://127.0.0.1:8001/ | grep -Ein 'href=|action=|next=|return=|redirect=|continue='
-curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
-```
-
-Fixture принимает GET-параметр `next` на `/_lab/redirect/`. Это изолированный учебный обработчик; не утверждайте, что он является реальным пользовательским workflow приложения.
-
-### A.2 Внешний redirect PoC и внутренний контроль
-
-```bash
-curl -sS -D - -o /dev/null --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/
-curl -sS -D - -o /dev/null --get --data-urlencode 'next=/accounts/login/' http://127.0.0.1:8001/_lab/redirect/
-```
-
-Для внешнего значения ожидается HTTP 302 и `Location: https://redirect-target.invalid/lab-proof`; внутренний контроль должен вернуть `Location: /accounts/login/`. Не добавляйте `-L`: curl не должен переходить по внешнему адресу. Домен `.invalid` зарезервирован.
-
-### A.3 Retest защищённого профиля
-
-```powershell
-curl.exe -sS -D - -o NUL --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/
-```
-
-HTTP 404 означает, что учебный handler не опубликован в защищённом URLconf. Это не доказывает отсутствие open redirect в других бизнес-маршрутах; каждый такой маршрут должен проверяться отдельным тестом. Не вводите путь вручную и не подставляйте неизвестный endpoint.
-

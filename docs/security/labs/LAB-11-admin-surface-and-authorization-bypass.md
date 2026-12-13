@@ -181,6 +181,21 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
 | S1 без permissions | Только разрешённые staff-функции; is_staff сам по себе не даёт superuser-доступ |
 | SU | Доступ в пределах административной политики |
 
+### 5.6. Командная разведка обнаруженных маршрутов
+
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/accounts/login/
+curl -sS -i http://127.0.0.1:8001/accounts/register/
+curl -sS -i http://127.0.0.1:8001/robots.txt
+curl -sS -i http://127.0.0.1:8001/sitemap.xml
+ffuf -u http://127.0.0.1:8001/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 5 -t 5 -noninteractive
+ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 2 -t 2 -noninteractive
+```
+
+Вторая команда ffuf проверяет ограниченный префикс изолированных LAB routes. Результат ffuf — кандидат; подтвердите его HTTP-запросами ниже.
+
+
 ## 6. Проверка обхода административной авторизации
 
 ### 6.1 Проверка реально обнаруженной защищённой панели
@@ -206,6 +221,18 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
 Проверку защищённой панели выполняйте только если /control/ ранее действительно обнаружен в навигации/HTTP history. Используйте отдельную сессию тестового U1 в браузере и DevTools Network; Burp — необязательная альтернатива.
 
 Просмотреть ответ лабораторного обработчика с полями panel, authenticated_user, is_staff, is_superuser, staff_accounts и total_accounts. Сравнить его с ответом защищённой панели. Ожидаемая демонстрация: U1 (is_staff=false) получает минимальный административный список на лабораторном пути, а защищённая панель отклоняет U1. Это подтверждает CWE-862 только для лабораторного обработчика, но не доказывает обход реального /control/.
+
+### 6.3. Сравнение ответов для разных ролей
+
+```bash
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/
+curl -sS -i -b staff.cookies http://127.0.0.1:8001/_lab/admin/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/
+curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
+```
+
+Уязвимый fixture ошибочно возвращает reader JSON с `is_staff=false` и административными агрегатами; защищённая `/control/` должна отклонить reader. Сравните поля ответа, а не только HTTP status.
+
 
 ## 7. Проверка password policy, входа и throttling из Kali
 
@@ -317,6 +344,15 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Не удаляйте пользователей без префикса `lab11-temp-` и не удаляйте записи, если они не являются staff и superuser одновременно.
 
+### 7.4. Контролируемая проверка login/throttling
+
+```bash
+curl -sS -i http://127.0.0.1:8001/accounts/login/
+```
+
+Lockout проверяйте только на одноразовой учётной записи по сценарию раздела 7.3: ровно пять последовательных неверных попыток и одна корректная попытка после порога. Не запускайте словари, параллельные запросы, смену IP или повторные попытки после блокировки.
+
+
 ## 8. Whitebox-трассировка
 
 После завершения Blackbox выполните Whitebox-поиск на хосте в корне checkout:
@@ -356,6 +392,27 @@ rg -n выводит файл и номер строки для проверки
 Для каждого артефакта записать UTC timestamp, SHA стенда, роль, request method, URL, status code и SHA-256 файла. Cookies и пароли удалить/замаскировать.
 
 ## 10. Полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab11-reader-admin.headers lab11-reader-admin.json lab11-reader-control.headers lab11-reader-control.body
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 LAB-11 объединяет несколько независимых проверок. Не объединяйте их в одну находку: для каждого подтверждённого дефекта создаётся отдельная запись, отдельная оценка CVSS и отдельный retest.
 
@@ -425,42 +482,7 @@ LAB-11 объединяет несколько независимых прове
 
 **Закрытие LAB:** U1 не получает данные ни на одном реальном `/control/*` endpoint; U1 не может выполнять admin mutations; staff получает только разрешённые функции; SU получает ожидаемый доступ; weak-password risk оценён отдельно; throttle и audit подтверждены; лабораторный endpoint остаётся недоступен в protected URLconf.
 
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка административной поверхности (Kali)
-
-```bash
-curl -sS -i http://127.0.0.1:8001/
-curl -sS -i http://127.0.0.1:8001/accounts/login/
-curl -sS -i http://127.0.0.1:8001/accounts/register/
-curl -sS -i http://127.0.0.1:8001/robots.txt
-curl -sS -i http://127.0.0.1:8001/sitemap.xml
-ffuf -u http://127.0.0.1:8001/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 5 -t 5 -noninteractive
-ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 2 -t 2 -noninteractive
-```
-
-Вторая команда ffuf проверяет ограниченный префикс изолированных LAB routes. Результат ffuf — кандидат; подтвердите его HTTP-запросами ниже.
-
-### A.2 Сравнение reader, staff и защищённой панели
-
-```bash
-curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/
-curl -sS -i -b staff.cookies http://127.0.0.1:8001/_lab/admin/
-curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/
-curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
-```
-
-Уязвимый fixture ошибочно возвращает reader JSON с `is_staff=false` и административными агрегатами; защищённая `/control/` должна отклонить reader. Сравните поля ответа, а не только HTTP status.
-
-### A.3 Login/throttling без password spraying
-
-```bash
-curl -sS -i http://127.0.0.1:8001/accounts/login/
-```
-
-Lockout проверяйте только на одноразовой учётной записи по сценарию раздела 7.3: ровно пять последовательных неверных попыток и одна корректная попытка после порога. Не запускайте словари, параллельные запросы, смену IP или повторные попытки после блокировки.
-
-### A.4 Автоматизированная проверка и retest защищённой панели
+### 11.1. Автоматизированная проверка и retest
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests
@@ -469,4 +491,5 @@ curl.exe -sS -i -b staff.cookies http://127.0.0.1:8000/control/
 ```
 
 Тест на broken подтверждает уязвимый fixture, а не исправление. Reader должен получить redirect/denial на защищённой панели; staff получает только разрешённую staff-поверхность. Отдельно проверяйте permissions для каждой административной операции: `is_staff` не эквивалентен superuser.
+
 

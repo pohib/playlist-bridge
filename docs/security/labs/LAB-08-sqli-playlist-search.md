@@ -69,6 +69,38 @@ curl -sS "http://127.0.0.1:8001/api/v1/openapi.json" | jq -r '.paths | keys[] | 
 
 Результаты `curl` выводятся прямо в терминал. HTTP request/response смотрите в DevTools → Network; для повторения используйте `curl` из Приложения A. Burp Repeater — необязательная альтернатива. Автоматически создавать evidence-каталоги или TXT не требуется.
 
+### 3.1. Разведка поискового workflow
+
+```bash
+curl -sS -i http://127.0.0.1:8001/library/
+curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
+curl -sS http://127.0.0.1:8001/library/ | grep -Ein '<form|search|title|query'
+```
+
+Учебный обработчик принимает параметр `title`. Следующие команды проверяют его напрямую, без переменных и интерактивных prompts.
+
+
+
+### 3.3. Baseline, boolean probe и ORM negative control
+
+```bash
+curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
+curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/sqli/playlists/
+curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/reference/sqli/playlists/
+```
+
+Первый запрос — baseline reader. Второй должен раскрыть synthetic owner и reader playlists из-за SQL concatenation. Третий передаёт тот же ввод в ORM reference и должен вернуть ноль совпадений. Сравнивайте JSON и synthetic titles, не только HTTP status.
+
+
+
+### 3.4. Ограниченная проверка sqlmap
+
+```bash
+sqlmap -u 'http://127.0.0.1:8001/_lab/sqli/playlists/?title=LAB' --load-cookies=reader.cookies -p title --risk=1 --level=1 --threads=1 --technique=BE --batch --flush-session
+```
+
+`--load-cookies` читает Netscape cookie jar, созданный Quickstart; `-p title` ограничивает тест одним параметром; `--risk=1 --level=1` оставляют минимальные настройки; `--threads=1` исключает параллелизм; `--technique=BE` ограничивает boolean-based/error-based техники. Не используйте `--dump`, stacked queries или системные таблицы.
+
 
 ## 4. Whitebox — первопричина
 
@@ -99,6 +131,17 @@ rg -n показывает путь и номер строки; сопостав
 
 Использовать ORM или параметризованные запросы; сохранять фильтрацию по владельцу на сервере; не конкатенировать пользовательский ввод в SQL. Повторить обычный запрос и payload на обоих маршрутах. Уязвимый маршрут после исправления должен быть удалён/переведён на безопасную реализацию; чужие записи не должны появляться.
 
+### 6.1. Whitebox, regression и retest
+
+```powershell
+rg -n "SELECT id, title, provider|WHERE profile_id|secure_playlist_search_reference" transfer
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabSqlInjectionTests
+curl.exe -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8000/_lab/sqli/playlists/
+```
+
+Тест на broken подтверждает уязвимый fixture, а HTTP 404 на 8000 — только изоляцию учебного endpoint. После исправления параметризованный запрос должен возвращать только записи текущего профиля; ORM control должен продолжать работать.
+
+
 ## 7. Проверка и фиксация результата из Kali
 
 Все Blackbox-запросы, разведка и эксплуатационная проверка выполняются из Kali. Проверка Django test suite в CI/на машине сборки — отдельная регрессионная проверка и не заменяет HTTP-тест с Kali.
@@ -122,6 +165,27 @@ rg -n показывает путь и номер строки; сопостав
 > На Blackbox-этапе параметр [имя] был проверен на изменение логики запроса. Под payload [значение] endpoint вернул [фактический результат], включая [чужую запись/отсутствие эффекта]. Whitebox-анализ показал [конкатенация SQL/параметризация]. После исправления [результат].
 
 ## полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab08-sqli.headers lab08-sqli.json
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 | Поле | Заполняемые сведения |
 |---|---|
@@ -156,44 +220,3 @@ rg -n показывает путь и номер строки; сопостав
 **Шаблон описания результата:** «В LAB-08 параметр поиска [имя] проверен на возможность изменения логики SQL. При вводе [payload] сервер вернул [фактический результат], включая [чужую запись/отсутствие эффекта]. Whitebox выявил [конкатенация/параметризация]. Результат классифицирован как CWE-89. После перехода на [ORM/параметризацию] повторный тест показал [результат]».
 
 **Приложения:** E-01 описание тестовых профилей; E-02 baseline; E-03 injection request/response; E-04 SQL call chain; E-05 diff и retest; E-06 тестовый вывод и версия PostgreSQL. Указать SHA-256 и назначение каждого артефакта.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка поискового workflow
-
-```bash
-curl -sS -i http://127.0.0.1:8001/library/
-curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
-curl -sS http://127.0.0.1:8001/library/ | grep -Ein '<form|search|title|query'
-```
-
-Учебный обработчик принимает параметр `title`. Следующие команды проверяют его напрямую, без переменных и интерактивных prompts.
-
-### A.2 Baseline, boolean probe и ORM negative control
-
-```bash
-curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
-curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/sqli/playlists/
-curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/reference/sqli/playlists/
-```
-
-Первый запрос — baseline reader. Второй должен раскрыть synthetic owner и reader playlists из-за SQL concatenation. Третий передаёт тот же ввод в ORM reference и должен вернуть ноль совпадений. Сравнивайте JSON и synthetic titles, не только HTTP status.
-
-### A.3 Ограниченный sqlmap
-
-```bash
-sqlmap -u 'http://127.0.0.1:8001/_lab/sqli/playlists/?title=LAB' --load-cookies=reader.cookies -p title --risk=1 --level=1 --threads=1 --technique=BE --batch --flush-session
-```
-
-`--load-cookies` читает Netscape cookie jar, созданный Quickstart; `-p title` ограничивает тест одним параметром; `--risk=1 --level=1` оставляют минимальные настройки; `--threads=1` исключает параллелизм; `--technique=BE` ограничивает boolean-based/error-based техники. Не используйте `--dump`, stacked queries или системные таблицы.
-
-### A.4 Whitebox и retest
-
-```powershell
-rg -n "SELECT id, title, provider|WHERE profile_id|secure_playlist_search_reference" transfer
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabSqlInjectionTests
-curl.exe -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8000/_lab/sqli/playlists/
-```
-
-Тест на broken подтверждает уязвимый fixture, а HTTP 404 на 8000 — только изоляцию учебного endpoint. После исправления параметризованный запрос должен возвращать только записи текущего профиля; ORM control должен продолжать работать.
-

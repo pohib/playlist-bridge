@@ -42,6 +42,18 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "http://127.0.0.
 
 Только на изолированном vulnerable стенде использовать фиксированный marker PoC, который выводит LAB-RCE-OK и не читает файлы, переменные окружения, секреты, не открывает сеть и не меняет систему вне временного процесса. Сохранить запрос/ответ, timestamp и SHA-256 артефакта. Не расширять payload до интерактивной оболочки или произвольного доступа.
 
+### 3.1. Разведка форм и API
+
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/api/docs/
+curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
+curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|textarea|input|expression|evaluate'
+```
+
+Fixture endpoint `/_lab/rce/evaluate/` изолирован в vulnerable URLconf и не обязан иметь ссылку в интерфейсе. В отчёте отделяйте обнаружение реального workflow от проверки заранее известного учебного endpoint.
+
+
 ## 4. Blackbox-гипотеза
 
 Возврат маркера, созданного локальной командой, указывает на выполнение команды на серверной стороне в контексте приложения. Одного отражения строки, принятия параметра или HTTP 200 недостаточно: маркер должен быть результатом операции, а не просто эхо входа.
@@ -71,6 +83,17 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Фактический вывод теста является доказательством только после успешного запуска. Зафиксируйте тестовую команду и commit SHA.
 
+### 6.1. Безопасный PoC выполнения выражения
+
+```bash
+curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=1+1' http://127.0.0.1:8001/_lab/rce/evaluate/
+curl -sS -i -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-CLI-MARKER')" http://127.0.0.1:8001/_lab/rce/evaluate/
+curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=__import__(invalid)' http://127.0.0.1:8001/_lab/rce/evaluate/
+```
+
+Первый запрос — арифметический baseline и должен вернуть result `2`. Второй должен вернуть `LAB-RCE-CLI-MARKER`, подтверждая выполнение произвольного Python expression. Третий — negative control, ожидается HTTP 400. PoC не читает файлы, секреты и environment, не открывает сеть и не создаёт persistence.
+
+
 ## 7. Оценка риска
 
 - **CWE-95:** Improper Neutralization of Directives in Dynamically Evaluated Code.
@@ -82,6 +105,17 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Удалить eval для недоверенного ввода. Если требуется вычисление выражений — определить ограниченную грамматику и безопасный AST evaluator с allowlist узлов/операторов. Не пытаться фильтровать опасные слова регулярными выражениями. После исправления повторить тот же маркерный запрос: он должен быть отклонён без создания процесса; легитимные выражения должны работать.
 
+### 8.1. Whitebox и retest после устранения eval
+
+```powershell
+rg -n "eval\(|insecure_expression_evaluator" transfer config
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests
+curl.exe -sS -i -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-RETEST')" http://127.0.0.1:8000/_lab/rce/evaluate/
+```
+
+Тест на broken подтверждает намеренно уязвимое поведение, а HTTP 404 на порту 8000 — только изоляцию учебного endpoint. После исправления реального пользовательского workflow повторите его безопасный baseline и убедитесь, что ввод трактуется как данные, а не Python expression.
+
+
 ## 9. Материалы для отчётной документации
 
 Сохранить исходный и исправленный HTTP-запрос, ответы, timestamp, вывод теста, пользователя процесса (без секретов), ограничения контейнера, diff исправления.
@@ -89,6 +123,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 > Blackbox-проверка параметра [имя] выявила [фактический результат]. Маркер [значение] был получен [способ], что подтвердило серверное выполнение. Whitebox-анализ установил использование [конкретный sink]. После замены на [защищённый механизм] повторный payload [результат], штатные операции [результат].
 
 ## полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab05-rce.headers lab05-rce.json
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 | Поле | Заполняемые сведения |
 |---|---|
@@ -123,37 +178,3 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 **Шаблон описания результата:** «В LAB-05 пользовательский параметр [имя] был исследован на возможность интерпретации как кода. Безопасный маркер [значение] дал [фактический результат] в контексте [процесс/контейнер]. Whitebox выявил использование eval() в [файл/функция]. Результат классифицирован как CWE-95. После удаления небезопасного sink тестовый ввод [результат], штатная операция [результат]».
 
 **Приложения:** E-01 baseline; E-02 безопасный PoC и ответ; E-03 Whitebox call chain; E-04 сведения о контексте процесса и ограничениях контейнера; E-05 diff и retest. Указать дату, SHA-256 и назначение каждого артефакта.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка доступных форм и API
-
-```bash
-curl -sS -i http://127.0.0.1:8001/
-curl -sS -i http://127.0.0.1:8001/api/docs/
-curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
-curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|textarea|input|expression|evaluate'
-```
-
-Fixture endpoint `/_lab/rce/evaluate/` изолирован в vulnerable URLconf и не обязан иметь ссылку в интерфейсе. В отчёте отделяйте обнаружение реального workflow от проверки заранее известного учебного endpoint.
-
-### A.2 Baseline и benign execution marker
-
-```bash
-curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=1+1' http://127.0.0.1:8001/_lab/rce/evaluate/
-curl -sS -i -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-CLI-MARKER')" http://127.0.0.1:8001/_lab/rce/evaluate/
-curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=__import__(invalid)' http://127.0.0.1:8001/_lab/rce/evaluate/
-```
-
-Первый запрос — арифметический baseline и должен вернуть result `2`. Второй должен вернуть `LAB-RCE-CLI-MARKER`, подтверждая выполнение произвольного Python expression. Третий — negative control, ожидается HTTP 400. PoC не читает файлы, секреты и environment, не открывает сеть и не создаёт persistence.
-
-### A.3 Whitebox и retest
-
-```powershell
-rg -n "eval\(|insecure_expression_evaluator" transfer config
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabRceTests
-curl.exe -sS -i -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-RETEST')" http://127.0.0.1:8000/_lab/rce/evaluate/
-```
-
-Тест на broken подтверждает намеренно уязвимое поведение, а HTTP 404 на порту 8000 — только изоляцию учебного endpoint. После исправления реального пользовательского workflow повторите его безопасный baseline и убедитесь, что ввод трактуется как данные, а не Python expression.
-

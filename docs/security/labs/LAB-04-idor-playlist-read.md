@@ -43,6 +43,18 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "http://127.0.0.
 
 Положительное доказательство — сессия `lab_dast_reader` получает HTTP 200 и уникальное содержимое приватного объекта `lab_dast_owner`. Зафиксировать только раскрытые поля и synthetic UUID. Повторить с несуществующим UUID как контроль 404 и с защищённой конфигурацией после исправления. Для других операций (изменение/удаление) использовать только отдельные обратимые synthetic objects; чтение не доказывает возможность записи.
 
+### 3.1. Разведка объектных маршрутов
+
+```bash
+curl -sS -i http://127.0.0.1:8001/library/
+curl -sS -i http://127.0.0.1:8001/api/docs/
+curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
+curl -sS http://127.0.0.1:8001/ | grep -Eo 'href="[^"]+"|action="[^"]+"'
+```
+
+Bootstrap создаёт фиксированные синтетические UUID, поэтому ниже нет необходимости искать или подставлять идентификаторы.
+
+
 ## 4. Blackbox-гипотеза
 
 Если один и тот же объект доступен владельцу и постороннему аутентифицированному пользователю после подмены UUID, вероятно, backend не применяет object-level authorization. Не утверждайте изменение/удаление данных: этот маршрут подтверждает только чтение.
@@ -64,6 +76,18 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Ожидаемая структура теста: owner читает свой объект; tester также читает чужой объект на vulnerable view. Убедитесь, что тест действительно проверяет уникальное содержимое, а не только HTTP 200.
 
+### 6.1. Сравнение owner/reader и подтверждение IDOR
+
+```bash
+curl -sS -i -b owner.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
+curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000-0000-4000-8000-000000000099/
+```
+
+Ожидается: owner читает свой объект (200); reader читает свой объект (200); reader ошибочно читает owner object (200 с title `LAB DAST owner private playlist` и owner track marker); отсутствующий UUID возвращает 404. IDOR подтверждён только при наличии чужого приватного содержимого в третьем ответе.
+
+
 ## 7. Оценка риска
 
 - **CWE-639:** Authorization Bypass Through User-Controlled Key.
@@ -76,6 +100,17 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Получать объект из queryset, уже ограниченного текущим профилем, либо применять централизованную object-level policy. Повторить запросы `lab_dast_owner`/`lab_dast_reader`: собственный объект доступен; чужой возвращает согласованный 404/403. Проверить экспорт, вложенные треки, update/delete endpoints и регрессионные тесты.
 
+### 8.1. Retest авторизации на защищённом маршруте
+
+```bash
+curl -sS -i -b owner.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/
+curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/40000000-0000-4000-8000-000000000002/
+curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/
+```
+
+Ожидается, что owner и reader видят только собственные объекты, а reader не получает owner metadata. Если fixtures не загружены в базу защищённого профиля, HTTP 404/пустой объект не доказывает исправление — сначала выполните bootstrap из KALI-QUICKSTART.
+
+
 ## 9. Материалы для отчётной документации
 
 Сохранить два аккаунта/роли, UUID синтетического объекта, baseline owner request, attacker request/response, список раскрытых полей, исходный queryset и исправленный queryset, вывод теста.
@@ -83,6 +118,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 > Blackbox-проверка показала, что пользователь [роль] получил [поля] чужого приватного плейлиста по идентификатору [тип ID]. Whitebox-анализ установил, что причиной являлась [фактическая выборка/отсутствие проверки владельца]. После ограничения queryset текущим профилем запрос владельца завершился [статусом], а запрос постороннего — [статусом].
 
 ## полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab04-idor.headers lab04-idor.json
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 | Поле | Заполняемые сведения |
 |---|---|
@@ -117,38 +173,3 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 **Шаблон описания результата:** «В LAB-04 под учётной записью [роль] был запрошен объект [UUID] другого пользователя. Сервер вернул [фактические данные]. Whitebox-анализ показал [причина отсутствия проверки владения]. Находка классифицирована как CWE-639. После ограничения выборки текущим профилем владелец получил [результат], посторонний — [результат]».
 
 **Приложения:** E-01 описание двух ролей и синтетических данных; E-02 owner request/response; E-03 attacker request/response; E-04 queryset/diff; E-05 retest. Указать дату, SHA-256 и содержание каждого доказательства.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка объектных маршрутов (Kali)
-
-```bash
-curl -sS -i http://127.0.0.1:8001/library/
-curl -sS -i http://127.0.0.1:8001/api/docs/
-curl -sS -i http://127.0.0.1:8001/api/v1/openapi.json
-curl -sS http://127.0.0.1:8001/ | grep -Eo 'href="[^"]+"|action="[^"]+"'
-```
-
-Bootstrap создаёт фиксированные синтетические UUID, поэтому ниже нет необходимости искать или подставлять идентификаторы.
-
-### A.2 Owner baseline, reader baseline, IDOR и negative control
-
-```bash
-curl -sS -i -b owner.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
-curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
-curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
-curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000-0000-4000-8000-000000000099/
-```
-
-Ожидается: owner читает свой объект (200); reader читает свой объект (200); reader ошибочно читает owner object (200 с title `LAB DAST owner private playlist` и owner track marker); отсутствующий UUID возвращает 404. IDOR подтверждён только при наличии чужого приватного содержимого в третьем ответе.
-
-### A.3 Retest защищённого маршрута
-
-```bash
-curl -sS -i -b owner.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/
-curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/40000000-0000-4000-8000-000000000002/
-curl -sS -i -b reader.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/
-```
-
-Ожидается, что owner и reader видят только собственные объекты, а reader не получает owner metadata. Если fixtures не загружены в базу защищённого профиля, HTTP 404/пустой объект не доказывает исправление — сначала выполните bootstrap из KALI-QUICKSTART.
-

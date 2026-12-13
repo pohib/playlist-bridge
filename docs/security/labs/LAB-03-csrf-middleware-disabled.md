@@ -45,6 +45,18 @@ ffuf здесь только формирует список кандидато�
 
 Если уязвимый обработчик обнаружен в ходе HTTP discovery или ограниченного локального content discovery, повторить контрольный POST без CSRF и сохранить ответ. Положительное доказательство — сервер принимает изменяющий запрос без токена и состояние синтетического объекта действительно меняется. Затем отдельно проверить cross-site достижимость в локальной тестовой origin-среде и cookie SameSite/Secure.
 
+### 3.1. Разведка форм и изменяющих операций
+
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/accounts/login/
+curl -sS -i http://127.0.0.1:8001/accounts/register/
+curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|method=|action=|csrfmiddlewaretoken'
+```
+
+В этой лабораторной работе изменяющий fixture endpoint фиксирован: `POST /_lab/csrf/change-state/`. Он не является утверждением, что такой маршрут присутствует в обычном пользовательском интерфейсе.
+
+
 ## 4. Blackbox-гипотеза и ограничения
 
 Гипотеза: сервер не требует CSRF-токен для state-changing POST. Положительный same-origin тест подтверждает отсутствие токенной проверки, но не доказывает, что браузер стороннего сайта отправит cookie. SameSite=Lax/Strict, Origin/Referer validation и другие браузерные ограничения могут влиять на эксплуатируемость.
@@ -72,6 +84,16 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Зафиксируйте фактический вывод. В тесте должны быть две ветки: vulnerable POST без токена проходит; контрольная конфигурация с middleware отклоняет запрос без токена и принимает с корректным токеном.
 
+### 6.1. Контролируемый POST без CSRF-токена и контроль сессии
+
+```bash
+curl -sS -i -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-CLI-PROOF' http://127.0.0.1:8001/_lab/csrf/change-state/
+curl -sS -i -X POST --data-urlencode 'value=LAB-CSRF-NO-SESSION' http://127.0.0.1:8001/_lab/csrf/change-state/
+```
+
+Первый запрос должен вернуть HTTP 200 и JSON `{"changed":true,"value":"LAB-CSRF-CLI-PROOF"}`, хотя CSRF token не передан. Второй запрос без сессии должен перенаправляться на login. Это доказывает отсутствие CSRF-проверки у fixture handler, но не автоматически доказывает cross-site отправку cookie браузером.
+
+
 ## 7. Оценка риска
 
 - **CWE-352:** Cross-Site Request Forgery.
@@ -84,6 +106,16 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Включить CSRF middleware, убрать необоснованный `csrf_exempt`, использовать `{% csrf_token %}` и `X-CSRFToken` для AJAX, сохранять безопасные cookie attributes и origin validation. Повторить запрос без токена — ожидается 403; с корректным токеном — успешный результат. Повторить cross-site browser test и записать фактическое поведение cookie.
 
+### 8.1. Whitebox и retest защищённого маршрута
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE_ENABLED=', any('CsrfViewMiddleware' in item for item in settings.MIDDLEWARE))"
+curl.exe -sS -i -b reader.cookies -X POST --data-urlencode "value=LAB-CSRF-PROTECTED-ROUTE" http://127.0.0.1:8000/_lab/csrf/change-state/
+```
+
+В vulnerable profile middleware отсутствует. HTTP 404 на порту 8000 подтверждает только, что специальный LAB endpoint не опубликован в защищённом URLconf. Полноценный retest исправления требует включённого middleware и отдельной проверки реального state-changing view: POST без токена отклонён, штатная форма с токеном работает. Не называйте route isolation исправлением CSRF.
+
+
 ## 9. Материалы для отчётной документации
 
 Сохранить карту state-changing endpoints, HTTP request/response до и после исправления, cookie attributes без значений, браузер/версию, вывод тестов и diff.
@@ -91,6 +123,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 > На Blackbox-этапе исследованы [маршруты]. Запрос [метод/URL] без CSRF-токена вернул [фактический результат]. Отдельная браузерная проверка показала [передача/непередача cookie]. Whitebox-анализ выявил [настройку/view]. После исправления запрос без токена получил [статус], легитимный запрос с токеном — [статус].
 
 ## полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab03-csrf.headers lab03-csrf.json
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 | Поле | Заполняемые сведения |
 |---|---|
@@ -125,35 +178,3 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 **Шаблон описания результата:** «В LAB-03 проверено изменение состояния POST-запросом без CSRF-токена. Blackbox-результат: [факты]. Отдельная браузерная проверка установила [отправку/неотправку cookie]. Whitebox выявил [первопричина]. CWE-352. После исправления запрос без токена вернул [статус], запрос с корректным токеном — [статус]».
 
 **Приложения:** E-01 карта state-changing маршрутов; E-02 обезличенные HTTP exchanges; E-03 browser trace и cookie attributes; E-04 diff/commit; E-05 тесты и retest. Указать дату, SHA-256 и назначение каждого артефакта.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка форм и изменяющих операций (Kali)
-
-```bash
-curl -sS -i http://127.0.0.1:8001/
-curl -sS -i http://127.0.0.1:8001/accounts/login/
-curl -sS -i http://127.0.0.1:8001/accounts/register/
-curl -sS http://127.0.0.1:8001/ | grep -Ein '<form|method=|action=|csrfmiddlewaretoken'
-```
-
-В этой лабораторной работе изменяющий fixture endpoint фиксирован: `POST /_lab/csrf/change-state/`. Он не является утверждением, что такой маршрут присутствует в обычном пользовательском интерфейсе.
-
-### A.2 Baseline и POST без CSRF token
-
-```bash
-curl -sS -i -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-CLI-PROOF' http://127.0.0.1:8001/_lab/csrf/change-state/
-curl -sS -i -X POST --data-urlencode 'value=LAB-CSRF-NO-SESSION' http://127.0.0.1:8001/_lab/csrf/change-state/
-```
-
-Первый запрос должен вернуть HTTP 200 и JSON `{"changed":true,"value":"LAB-CSRF-CLI-PROOF"}`, хотя CSRF token не передан. Второй запрос без сессии должен перенаправляться на login. Это доказывает отсутствие CSRF-проверки у fixture handler, но не автоматически доказывает cross-site отправку cookie браузером.
-
-### A.3 Whitebox и route-isolation retest (PowerShell, корень checkout)
-
-```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE_ENABLED=', any('CsrfViewMiddleware' in item for item in settings.MIDDLEWARE))"
-curl.exe -sS -i -b reader.cookies -X POST --data-urlencode "value=LAB-CSRF-PROTECTED-ROUTE" http://127.0.0.1:8000/_lab/csrf/change-state/
-```
-
-В vulnerable profile middleware отсутствует. HTTP 404 на порту 8000 подтверждает только, что специальный LAB endpoint не опубликован в защищённом URLconf. Полноценный retest исправления требует включённого middleware и отдельной проверки реального state-changing view: POST без токена отклонён, штатная форма с токеном работает. Не называйте route isolation исправлением CSRF.
-

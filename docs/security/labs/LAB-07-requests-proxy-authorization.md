@@ -81,6 +81,46 @@ CI запускает обе версии раздельно: уязвимую �
 
 **Результат по Playlist Bridge:** подтверждён реальный пользовательский call path от авторизованного поиска каталога до `requests.get()` для iTunes/Deezer; эти вызовы не отключают автоматические redirects. В то же время пользователь не задаёт URL назначения, а наличие proxy credentials в URL userinfo и контролируемого HTTPS redirect в рабочем окружении не доказано. Поэтому reachability до HTTP-клиента подтверждена, но эксплуатационная цепочка CVE и фактическая утечка Proxy-Authorization на стороне приложения остаются неподтверждёнными. Уязвимая Requests 2.30.0 устанавливается только vulnerable overlay; обычная `requirements.txt` требует Requests `>=2.34.2,<3`.
 
+### 3.1. Разведка исходящих HTTP-интеграций
+
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/api/v1/library/tracks/search/
+grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' transfer config
+```
+
+Последняя команда выполняется на checkout и показывает места вызова Requests. Наличие зависимости без достижимого call path не доказывает уязвимость приложения.
+
+
+
+### 3.4. Offline probe: анализ PreparedRequest
+
+```bash
+curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
+```
+
+Ответ показывает версию Requests и `proxy_authorization_prepared`. Endpoint не открывает socket: он доказывает только наличие заголовка в PreparedRequest при моделировании redirect, но не получение заголовка origin-сервером.
+
+
+
+### 3.5. Изолированный loopback PoC без внешней сети
+
+В корне checkout на тестовой машине:
+
+```bash
+python3 -m venv .venv-lab07
+. .venv-lab07/bin/activate
+python -m pip install --upgrade pip
+python -m pip install 'requests==2.30.0' 'urllib3<2'
+python scripts/security/lab07_proxy_auth_harness.py --expect leak
+python -m pip install --upgrade 'requests==2.31.0'
+python scripts/security/lab07_proxy_auth_harness.py --expect blocked
+deactivate
+```
+
+На Requests 2.30.0 ожидается `origin_received_proxy_authorization: true`; на 2.31.0 — `false`. Harness использует только loopback origin/proxy, фиктивные credentials и временный сертификат; `external_network_used` должно быть false. Не используйте реальные proxy credentials и не запускайте harness на публичном интерфейсе.
+
+
 ## 4. Whitebox — анализ достижимости
 
 1. Проверить фактическую версию Requests и обычные production constraints. Выполните в PowerShell из корня checkout:
@@ -111,6 +151,16 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 
 Обновить Requests как минимум до `2.31.0` (версия, исправляющая CVE-2023-32681), предпочтительно — до актуального поддерживаемого релиза, закреплённого в lock-файле и регулярно проверяемого SCA. Не помещать proxy credentials в URL userinfo, если доступна безопасная конфигурация; не передавать `Proxy-Authorization` origin-серверу, ограничить redirect destinations и схемы, а также не пересылать credentials при смене доверенной зоны. Повторить offline probe на исправленной версии и проверить штатные HTTP-интеграции. Не выполнять внешнюю передачу заголовков.
 
+### 6.1. Проверка версии Requests и retest
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('Requests:', requests.__version__)"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show requests
+```
+
+Исправление подтверждается исправленной поддерживаемой версией Requests и отсутствием Proxy-Authorization в redirected origin request в loopback harness. Offline probe не является сетевым доказательством.
+
+
 ## 7. Материалы для отчётной документации
 
 Сохранить фактическую версию, offline request/response, dummy header, JSON-результаты loopback harness для обеих версий, результаты поиска call paths, advisory, diff dependency constraints и вывод ретеста.
@@ -118,6 +168,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 > В Blackbox был исследован [реальный HTTP flow/лабораторный endpoint]. Whitebox-анализ установил [фактический call path]. Offline probe показал [результат] без сетевого запроса; отдельный loopback harness показал [результат получения заголовка локальным sink]. Применимость CVE к бизнес-функции оценена как [подтверждена/не подтверждена].
 
 ## полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab07-requests.headers lab07-requests.json
+```
+
+Команды фиксируют ветку, commit SHA, время, состояние сервисов и SHA-256 артефактов. В паспорт перенесите точные URL/методы, фактические ответы и хэши; cookie jars и credentials не прикладывайте. CVSS не выводите автоматически из CWE/CVE.
+
+
 
 | Поле | Заполняемые сведения |
 |---|---|
@@ -152,50 +223,3 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 **Шаблон описания результата:** «В LAB-07 исследовано поведение Requests [версия] при обработке redirect и proxy credentials. Offline-проверка сформировала [результат] с фиктивными учётными данными без сетевого запроса. Отдельный loopback harness [подтвердил/не подтвердил] получение фиктивного заголовка локальным HTTPS sink. Whitebox-анализ [подтвердил/не подтвердил] достижимость соответствующего механизма из бизнес-функции приложения. Результат сопоставлен с CVE-2023-32681. После обновления [версия] результат retest [факт]».
 
 **Приложения:** E-01 offline request/response; E-02 версия Requests; E-03 call-path analysis; E-04 официальный GHSA advisory; E-05 diff и retest. Не включать реальные proxy credentials.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка исходящих HTTP-интеграций
-
-```bash
-curl -sS -i http://127.0.0.1:8001/
-curl -sS -i http://127.0.0.1:8001/api/v1/library/tracks/search/
-grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' transfer config
-```
-
-Последняя команда выполняется на checkout и показывает места вызова Requests. Наличие зависимости без достижимого call path не доказывает уязвимость приложения.
-
-### A.2 Offline probe из Kali
-
-```bash
-curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
-```
-
-Ответ показывает версию Requests и `proxy_authorization_prepared`. Endpoint не открывает socket: он доказывает только наличие заголовка в PreparedRequest при моделировании redirect, но не получение заголовка origin-сервером.
-
-### A.3 Loopback-only сетевой PoC
-
-В корне checkout на тестовой машине:
-
-```bash
-python3 -m venv .venv-lab07
-. .venv-lab07/bin/activate
-python -m pip install --upgrade pip
-python -m pip install 'requests==2.30.0' 'urllib3<2'
-python scripts/security/lab07_proxy_auth_harness.py --expect leak
-python -m pip install --upgrade 'requests==2.31.0'
-python scripts/security/lab07_proxy_auth_harness.py --expect blocked
-deactivate
-```
-
-На Requests 2.30.0 ожидается `origin_received_proxy_authorization: true`; на 2.31.0 — `false`. Harness использует только loopback origin/proxy, фиктивные credentials и временный сертификат; `external_network_used` должно быть false. Не используйте реальные proxy credentials и не запускайте harness на публичном интерфейсе.
-
-### A.4 Версия в приложении и retest
-
-```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('Requests:', requests.__version__)"
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -m pip show requests
-```
-
-Исправление подтверждается исправленной поддерживаемой версией Requests и отсутствием Proxy-Authorization в redirected origin request в loopback harness. Offline probe не является сетевым доказательством.
-

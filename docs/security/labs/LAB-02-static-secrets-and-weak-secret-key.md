@@ -38,6 +38,26 @@ curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|src)="[^"]+"'
 
 Положительное Blackbox-доказательство — секретное значение фактически присутствует в HTTP-ответе, публичном статическом ресурсе или диагностической странице. Не пытаться применять найденные токены к внешним провайдерам. Если ничего не найдено, результат — «утечка через проверенные внешние поверхности не подтверждена»; конфигурационный риск SECRET_KEY проверяется отдельно на Whitebox-этапе.
 
+### 3.1. Разведка публичной поверхности
+
+```bash
+curl -sS -i http://127.0.0.1:8001/
+curl -sS -i http://127.0.0.1:8001/robots.txt
+curl -sS -i http://127.0.0.1:8001/sitemap.xml
+curl -sS http://127.0.0.1:8001/ | grep -Eo '(href|src)="[^"]+"'
+```
+
+В базовом шаблоне подключён конкретный JS: `/static/transfer/js/app.js?v=20261129-02`. Получите его без угадывания пути:
+
+```bash
+curl -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'
+grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js
+sha256sum lab02-app.js
+```
+
+Совпадение имени поля — только повод проверить контекст. Не выводите и не копируйте секрет в отчёт; публичный client ID не равен client secret.
+
+
 ## 4. Whitebox — проверка источника
 
 1. Изучите `config/settings_vulnerable.py`, базовые settings, Docker Compose и список переменных окружения.
@@ -52,6 +72,17 @@ curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|src)="[^"]+"'
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY))"
 ```
+
+### 4.1. Whitebox: поиск источников и эффективная конфигурация
+
+```powershell
+git branch --show-current
+git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | ForEach-Object { $_ -replace '(:[0-9]+):.*', '$1:<REDACTED>' }
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
+```
+
+Первая команда должна показать `broken`. Git grep ищет tracked-файлы, PowerShell маскирует совпавшее содержимое, Django shell показывает наличие/длину ключа без раскрытия значения.
+
 
 ## 5. Эксплуатационный сценарий и влияние
 
@@ -76,6 +107,19 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 5. Проверить эффективную конфигурацию внутри контейнера, не печатая значения.
 6. Повторить Blackbox-поиск и Whitebox-аудит; подтвердить, что старые значения отозваны.
 
+### 7.1. Retest после ротации секретов
+
+```powershell
+docker compose -f compose.yaml -f compose.vulnerable.yaml down
+docker compose -f compose.yaml up -d --build
+curl.exe -sS -i http://127.0.0.1:8000/
+curl.exe -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02'
+docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
+```
+
+Ожидается DEBUG=False, ключ поступает из environment/secret store, клиентский bundle не содержит серверных credentials. Все запросы ниже используют фиксированные пути, без интерактивного ввода и shell-переменных.
+
+
 ## 8. Материалы для отчётной документации
 
 Таблица: тип значения; точка обнаружения; доступность; является ли секретом; fingerprint; место использования; потенциальное влияние; ротация; ретест.
@@ -87,6 +131,27 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 Обезличенные HTTP-ответы, список проверенных ресурсов, fingerprint вместо секрета, безопасный вывод эффективной конфигурации, diff исправления, подтверждение отзыва тестового credential.
 
 ## полный паспорт тест-кейса
+
+### Сбор данных и заполнение паспорта по фактическому прогону
+
+На Docker-хосте из корня checkout выполните:
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+Get-Date -Format o
+docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+```
+
+`git branch --show-current` фиксирует ветку (ожидается `broken`); `git rev-parse HEAD` даёт commit SHA для поля «Объект / версия»; `Get-Date -Format o` фиксирует дату/часовой пояс; `docker compose ... ps` подтверждает состояние сервисов. В Kali из каталога с доказательствами выполните:
+
+```bash
+sha256sum lab02-app-js.headers lab02-app.js
+```
+
+`sha256sum` вычисляет хэш каждого сохранённого HTTP-артефакта. В паспорт перенесите точные URL/методы из команд, ожидаемый результат — из критерия этого LAB, фактический — только из полученных ответов, а статус «подтверждено» ставьте лишь после положительного и отрицательного контроля. В «Доказательства» укажите имена файлов, SHA-256 и timestamp; cookie jars, пароли и секреты не прикладывайте. CVSS не выводите автоматически из CWE/CVE: до оценки фактического воздействия используйте NOT_SCORED.
+
+
 
 Заполнить после фактического прогона; ожидаемые результаты не выдавать за полученные.
 
@@ -121,47 +186,3 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 **Шаблон описания результата:** «В LAB-02 проверено хранение [типа секрета]. Разведка выявила [фактический источник]. Whitebox подтвердил [использование/переопределение]. Доступность значения для нарушителя оценена отдельно: [права и путь]. Находка классифицирована как CWE-321 для статического SECRET_KEY; CWE-798 указывается только для подтверждённого hardcoded credential. После переноса и/или ротации [фактический retest]».
 
 **Приложения:** E-01 карта источников; E-02 безопасный fingerprint; E-03 effective-settings без значения секрета; E-04 diff/commit; E-05 подтверждение ротации и retest. Указать дату, SHA-256 каждого артефакта и что он доказывает.
-
-## Приложение A. Полное CLI-воспроизведение без shell-переменных
-
-### A.1 Разведка публичной поверхности (Kali)
-
-```bash
-curl -sS -i http://127.0.0.1:8001/
-curl -sS -i http://127.0.0.1:8001/robots.txt
-curl -sS -i http://127.0.0.1:8001/sitemap.xml
-curl -sS http://127.0.0.1:8001/ | grep -Eo '(href|src)="[^"]+"'
-```
-
-В базовом шаблоне подключён конкретный JS: `/static/transfer/js/app.js?v=20261129-02`. Получите его без угадывания пути:
-
-```bash
-curl -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'
-grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js
-sha256sum lab02-app.js
-```
-
-Совпадение имени поля — только повод проверить контекст. Не выводите и не копируйте секрет в отчёт; публичный client ID не равен client secret.
-
-### A.2 Whitebox-поиск и эффективные настройки (PowerShell, корень checkout)
-
-```powershell
-git branch --show-current
-git grep -n -I -E 'SECRET_KEY|API_KEY|CLIENT_SECRET|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | ForEach-Object { $_ -replace '(:[0-9]+):.*', '$1:<REDACTED>' }
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
-```
-
-Первая команда должна показать `broken`. Git grep ищет tracked-файлы, PowerShell маскирует совпавшее содержимое, Django shell показывает наличие/длину ключа без раскрытия значения.
-
-### A.3 Retest
-
-```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml down
-docker compose -f compose.yaml up -d --build
-curl.exe -sS -i http://127.0.0.1:8000/
-curl.exe -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02'
-docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY)); print('DEBUG=', settings.DEBUG)"
-```
-
-Ожидается DEBUG=False, ключ поступает из environment/secret store, клиентский bundle не содержит серверных credentials. Все запросы ниже используют фиксированные пути, без интерактивного ввода и shell-переменных.
-
