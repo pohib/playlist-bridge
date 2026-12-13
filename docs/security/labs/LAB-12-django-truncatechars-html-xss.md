@@ -36,10 +36,37 @@
 
 ## 3. Предусловия и тестовые данные
 
-1. Стенд запущен через `compose.yaml` + `compose.vulnerable.yaml`, порт 8001 доступен только на loopback/host-only.
-2. Django установлен из `requirements-vulnerable.txt`; ожидаемая версия — 6.1.3.
-3. Создана синтетическая учётная запись `lab_dast_reader`; её cookie jar подготовлен по KALI-QUICKSTART.
-4. В запросах используется только фиксированный маркер длиной 18 символов:
+1. Стенд запускается через compose.yaml + compose.vulnerable.yaml; порт 8001 должен быть привязан только к loopback/host-only. Команды запуска и проверки:
+
+   \`\`\`bash
+   docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
+   docker compose -f compose.yaml -f compose.vulnerable.yaml ps
+   \`\`\`
+
+2. Django установлен из requirements-vulnerable.txt; ожидаемая версия — 6.1.3. Проверка выполняется внутри web container:
+
+   \`\`\`bash
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import django; print('DJANGO_VERSION=', django.get_version())"
+   \`\`\`
+
+3. Создана синтетическая учётная запись lab_dast_reader; cookie jar подготовлен по KALI-QUICKSTART. На Docker-хосте проверьте наличие пользователя без вывода пароля или session data:
+
+   \`\`\`bash
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; print('READER_EXISTS=', get_user_model().objects.filter(username='lab_dast_reader', is_active=True).exists())"
+   \`\`\`
+
+   На Kali проверьте наличие cookie jar и ограничьте его права:
+
+   \`\`\`bash
+   test -r reader.cookies
+   chmod 600 reader.cookies
+   \`\`\`
+
+4. В запросах используется только фиксированный маркер длиной 18 символов. Проверить длину перед HTTP-запросом:
+
+   \`\`\`bash
+   python3 -c 'value = "x\\\" data-lab-xss=\\\"1"; print("PAYLOAD_LENGTH=", len(value)); assert len(value) == 18'
+   \`\`\`
 
 ```text
 x" data-lab-xss="1
