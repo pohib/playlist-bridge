@@ -90,75 +90,75 @@ curl -sS -i "http://127.0.0.1:8001/accounts/register/"
 
 1. Откройте приложение в браузере Kali и сохраните анонимный baseline. Burp Proxy на 127.0.0.1:8080 — необязательная альтернатива:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-anon.headers -o lab11-anon.html http://127.0.0.1:8001/
    head -n 1 lab11-anon.headers
-   \`\`\`
+   ```
 
 2. Выполнить анонимный обход главной страницы, регистрации/входа, доступных ссылок, footer и форм. Команды сохраняют robots/sitemap и извлекают только ссылки из HTML:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i http://127.0.0.1:8001/robots.txt
    curl -sS -i http://127.0.0.1:8001/sitemap.xml
    grep -Eo '(href|action)="[^"]+"' lab11-anon.html | sort -u
-   \`\`\`
+   ```
 
    Если robots.txt/sitemap.xml уже проверялись в общем Quickstart, повторный запрос не нужен. Не сохраняйте значения cookie, CSRF-токены и другие секреты.
 
 3. Подготовить отдельные cookie jars для reader и staff. Quickstart создаёт reader.cookies и staff.cookies. Для сравнения с SU создайте отдельную одноразовую superuser-учётную запись в локальной vulnerable базе; пароль вводится скрыто и передаётся контейнеру через временную переменную:
 
-   \`\`\`bash
+   ```bash
    read -rsp 'Temporary password for lab_dast_superuser: ' LAB11_SUPERUSER_PASSWORD
-   printf '\\n'
+   printf '\n'
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec -e LAB11_SUPERUSER_PASSWORD="$LAB11_SUPERUSER_PASSWORD" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User=get_user_model(); user,_=User.objects.get_or_create(username='lab_dast_superuser'); user.is_active=True; user.is_staff=True; user.is_superuser=True; user.set_password(os.environ['LAB11_SUPERUSER_PASSWORD']); user.save()"
    curl -sS -c superuser.cookies http://127.0.0.1:8001/accounts/login/ >/dev/null
    curl -sS -i -b superuser.cookies -c superuser.cookies --data-urlencode 'username=lab_dast_superuser' --data-urlencode "password=$LAB11_SUPERUSER_PASSWORD" http://127.0.0.1:8001/accounts/login/
    unset LAB11_SUPERUSER_PASSWORD
    test -r reader.cookies && test -r staff.cookies && test -r superuser.cookies
-   \`\`\`
+   ```
 
    Reader, staff и superuser должны использовать разные cookie jars. Эта команда создаёт только одноразового synthetic superuser в локальной тестовой БД; не выполняйте её в production.
 
 4. Пройти каждый видимый раздел и зафиксировать HTTP-запросы, инициированные навигацией, поиском, фильтрами, пагинацией и действиями интерфейса. После обнаружения конкретного маршрута повторите только GET под разными ролями:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-reader-control.headers -o lab11-reader-control.body -b reader.cookies http://127.0.0.1:8001/control/
    curl -sS -D lab11-staff-control.headers -o lab11-staff-control.body -b staff.cookies http://127.0.0.1:8001/control/
    curl -sS -D lab11-superuser-control.headers -o lab11-superuser-control.body -b superuser.cookies http://127.0.0.1:8001/control/
-   \`\`\`
+   ```
 
 5. Сравнить меню и HTML под reader/staff/superuser. Скрытая ссылка — только подсказка к поиску маршрута, но не доказательство контроля доступа:
 
-   \`\`\`bash
+   ```bash
    curl -sS -b reader.cookies -o lab11-reader-home.html http://127.0.0.1:8001/
    curl -sS -b staff.cookies -o lab11-staff-home.html http://127.0.0.1:8001/
    curl -sS -b superuser.cookies -o lab11-superuser-home.html http://127.0.0.1:8001/
    diff -u lab11-reader-home.html lab11-staff-home.html || true
    diff -u lab11-staff-home.html lab11-superuser-home.html || true
-   \`\`\`
+   ```
 
 6. Получить HTML и вывести найденные ссылки/формы/JS assets непосредственно в терминал:
 
-   \`\`\`bash
+   ```bash
    grep -Eo '(href|action)="[^"]+"' lab11-anon.html | sort -u
-   grep -Eo 'src="[^"]+\\.js[^"]*"' lab11-anon.html
-   \`\`\`
+   grep -Eo 'src="[^"]+\.js[^"]*"' lab11-anon.html
+   ```
 
 7. В DevTools → Network отфильтровать запросы по адресу http://127.0.0.1:8001. CLI-контроль сохраняет заголовки отдельно для каждой роли:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-reader-control.headers -o /dev/null -b reader.cookies http://127.0.0.1:8001/control/
    curl -sS -D lab11-staff-control.headers -o /dev/null -b staff.cookies http://127.0.0.1:8001/control/
    curl -sS -D lab11-superuser-control.headers -o /dev/null -b superuser.cookies http://127.0.0.1:8001/control/
-   \`\`\`
+   ```
 
    В копиях для отчёта скрыть Cookie, Set-Cookie, Authorization, CSRF token и персональные данные.
 
 8. Для каждого обнаруженного запроса заполнить карту. Команда создаёт пустой TSV-шаблон, который заполните фактическими значениями из DevTools/ответов:
 
-   \`\`\`bash
-   printf 'source\\turl\\tmethod\\trole\\tparameters\\tstatus\\tlocation\\tcontent_type\\tbytes\\tnotes\\n' > lab11-surface-map.tsv
-   \`\`\`
+   ```bash
+   printf 'source\turl\tmethod\trole\tparameters\tstatus\tlocation\tcontent_type\tbytes\tnotes\n' > lab11-surface-map.tsv
+   ```
 
 ### 5.2 Обнаружение административных маршрутов независимыми способами
 
@@ -268,63 +268,63 @@ ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Con
 
 1. Защищённый маршрут этой версии — GET /control/. Сначала зафиксируйте baseline под staff:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-staff-control.headers -o lab11-staff-control.body -b staff.cookies http://127.0.0.1:8001/control/
    head -n 1 lab11-staff-control.headers
-   \`\`\`
+   ```
 
 2. Повторить тот же GET под reader:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-reader-control.headers -o lab11-reader-control.body -b reader.cookies http://127.0.0.1:8001/control/
    head -n 1 lab11-reader-control.headers
-   \`\`\`
+   ```
 
 3. Сравнить status, Location и body; не переносить cookie между ролями:
 
-   \`\`\`bash
+   ```bash
    diff -u <(grep -iE '^(HTTP/|Location:|Content-Type:)' lab11-staff-control.headers) <(grep -iE '^(HTTP/|Location:|Content-Type:)' lab11-reader-control.headers) || true
    diff -u lab11-staff-control.body lab11-reader-control.body || true
-   \`\`\`
+   ```
 
 4. Повторить проверку для каждого обнаруженного раздела чтения. Для изолированного endpoint используйте reader/staff/superuser sessions отдельно:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/
    curl -sS -i -b staff.cookies http://127.0.0.1:8001/_lab/admin/
    curl -sS -i -b superuser.cookies http://127.0.0.1:8001/_lab/admin/
-   \`\`\`
+   ```
 
    Не отправляйте destructive POST. Запись/удаление проверяется только на отдельных обратимых synthetic objects и в отдельном тест-кейсе.
 
 5. Проверить прямой запрос без открытия страницы в браузере. Это тот же безопасный GET, выполненный напрямую из Kali:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-direct-reader.headers -o lab11-direct-reader.body -b reader.cookies http://127.0.0.1:8001/control/
-   \`\`\`
+   ```
 
 6. Проверить разрешённые HTTP methods без выполнения операции изменения состояния. Используйте OPTIONS и прочитайте Allow:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i -X OPTIONS http://127.0.0.1:8001/control/
    curl -sS -i -X OPTIONS http://127.0.0.1:8001/_lab/admin/
-   \`\`\`
+   ```
 
    Не отправляйте GET на POST-only endpoint и не проверяйте method enforcement через реальную мутацию.
 
 7. Проверить CSRF только на выделенном безопасном state-change fixture из LAB-03 или в исправленном профиле, где middleware действительно включён. Для текущего broken overlay ожидаемое отсутствие CSRF middleware уже фиксируется в LAB-03; не заявляйте здесь 403, если фактический ответ другой.
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE_ENABLED=', any('CsrfViewMiddleware' in item for item in settings.MIDDLEWARE))"
-   \`\`\`
+   ```
 
 8. Сопоставить staff без конкретных permissions и superuser. Команда сравнивает только статусы и заголовки защищённого маршрута:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-staff-permission.headers -o /dev/null -b staff.cookies http://127.0.0.1:8001/control/
    curl -sS -D lab11-superuser-permission.headers -o /dev/null -b superuser.cookies http://127.0.0.1:8001/control/
    grep -iE '^(HTTP/|Location:|Allow:)' lab11-staff-permission.headers lab11-superuser-permission.headers
-   \`\`\`
+   ```
 
    Доступ должен соответствовать серверной permission policy, а не только скрытию ссылки или is_staff.
 
@@ -368,18 +368,18 @@ curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
 
 Создание временной SU-fixture для login/throttle — подготовительная операция на машине-хосте, не часть Blackbox-проверки. Не изменять существующего администратора. Команда ниже создаёт отдельную учётную запись lab11-temp-admin; пароль вводится скрыто и не попадает в shell history, Git, CI variables или скриншоты:
 
-\`\`\`bash
+```bash
 read -rsp 'Temporary password for lab11-temp-admin: ' LAB11_TEMP_PASSWORD
-printf '\\n'
+printf '\n'
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec -e LAB11_TEMP_PASSWORD="$LAB11_TEMP_PASSWORD" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User=get_user_model(); user,_=User.objects.get_or_create(username='lab11-temp-admin'); user.is_active=True; user.is_staff=True; user.is_superuser=True; user.set_password(os.environ['LAB11_TEMP_PASSWORD']); user.save()"
 unset LAB11_TEMP_PASSWORD
-\`\`\`
+```
 
 Убедиться, что учётная запись имеет is_staff=True и is_superuser=True:
 
-\`\`\`bash
+```bash
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; user=get_user_model().objects.get(username='lab11-temp-admin'); print('is_staff=', user.is_staff, 'is_superuser=', user.is_superuser)"
-\`\`\`
+```
 
 ORM creation обходит password validators, поэтому эта fixture не подтверждает CWE-521. После теста удалить только lab11-temp-admin командой очистки в конце раздела 7.3 либо заменить пароль на случайный длинный.
 
@@ -389,44 +389,44 @@ ORM creation обходит password validators, поэтому эта fixture �
 
 1. Если login route ещё не найден, обнаружить его по ссылке входа в интерфейсе, HTML form action и DevTools Network. Для первичной проверки сохраните главную страницу и извлеките форму:
 
-   \`\`\`bash
+   ```bash
    curl -sS -o lab11-login-home.html http://127.0.0.1:8001/
    grep -Ein 'login|sign.?in|accounts' lab11-login-home.html
    grep -Eo 'action="[^"]+"' lab11-login-home.html | sort -u
-   \`\`\`
+   ```
 
 2. Откройте форму в браузере Kali и зафиксируйте штатный GET request/response в DevTools Network. Команда сохраняет login form и начальные cookies:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-login-get.headers -o lab11-login-get.html -c lab11-login.cookies http://127.0.0.1:8001/accounts/login/
    head -n 1 lab11-login-get.headers
-   \`\`\`
+   ```
 
 3. Зафиксировать форму, имена полей, CSRF cookie/token, Content-Type, редиректы и нейтральность сообщений об ошибке:
 
-   \`\`\`bash
+   ```bash
    grep -Ein '<form|input|csrf|username|password|type=' lab11-login-get.html
    grep -iE '^(HTTP/|content-type:|set-cookie:|location:)' lab11-login-get.headers
-   \`\`\`
+   ```
 
    Не публикуйте значения Set-Cookie/CSRF. Запишите только имена cookie и атрибуты.
 
 4. Выполнить один заведомо неверный вход для собственного одноразового username lab11-temp-admin. Пароль не сохранять:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-login-wrong.headers -o lab11-login-wrong.html -b lab11-login.cookies -c lab11-login.cookies --data-urlencode 'username=lab11-temp-admin' --data-urlencode 'password=Definitely-Wrong-LAB11' http://127.0.0.1:8001/accounts/login/
    head -n 1 lab11-login-wrong.headers
    grep -Ein 'invalid|incorrect|невер|парол|username|password' lab11-login-wrong.html
-   \`\`\`
+   ```
 
    Это одна ошибка входа для disposable fixture. Не повторяйте попытку, если в ответе уже присутствует throttling.
 
 5. Сравнить ответ для случайного несуществующего username, чтобы проверить, не раскрывает ли приложение существование учётной записи:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D lab11-login-unknown.headers -o lab11-login-unknown.html -b lab11-login.cookies -c lab11-login.cookies --data-urlencode 'username=lab11-nonexistent-unique' --data-urlencode 'password=Definitely-Wrong-LAB11' http://127.0.0.1:8001/accounts/login/
    diff -u <(grep -Eio 'invalid|incorrect|невер|парол|username|password' lab11-login-wrong.html | sort) <(grep -Eio 'invalid|incorrect|невер|парол|username|password' lab11-login-unknown.html | sort) || true
-   \`\`\`
+   ```
 
    Различие ответа может раскрывать существование учётной записи. Это только один запрос для каждого случая; не переходите к перебору username/password.
 
