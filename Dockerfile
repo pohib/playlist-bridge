@@ -2,7 +2,7 @@ FROM python:3.12-slim-trixie
 ARG ENABLE_VULNERABLE_DEPS=0
 # GDAL bindings are built against the matching Debian system libgdal version in the isolated vulnerable overlay.
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && if [ "$ENABLE_VULNERABLE_DEPS" = "1" ]; then apt-get install -y --no-install-recommends gdal-bin libgdal-dev; fi && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && if [ "$ENABLE_VULNERABLE_DEPS" = "1" ]; then apt-get install -y --no-install-recommends build-essential gdal-bin libgdal-dev; fi && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --home-dir /app app
