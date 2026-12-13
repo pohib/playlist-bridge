@@ -345,7 +345,7 @@ def insecure_django_truncatechars_html(request):
         # Exercise the public Truncator.chars(html=True) API affected by the
         # same upstream fix, without applying the template filter a second time.
         preview_source = None
-        preview_result = Truncator(value).chars(limit, html=True)
+        preview_result = mark_safe(Truncator(value).chars(limit, html=True))
     else:
         return JsonResponse({"error": "method must be filter or truncator"}, status=400)
 
