@@ -576,8 +576,8 @@ class BrokenLabDjangoCve2026Tests(TestCase):
         response = self.client.get(
             "/_lab/cve/django-range-lookup/",
             {
-                "lower": "A",
-                "upper": "Z",
+                "lower": "LAB-13-ALIAS-PARAM",
+                "upper": "A",
                 "extra": "LAB-13-EXTRA-RHS-MARKER",
             },
         )

@@ -120,8 +120,8 @@ curl -sS -i --cookie reader.cookies http://127.0.0.1:8001/_lab/cve/django-range-
 
 ```bash
 curl -sS --get --cookie reader.cookies \
-  --data-urlencode 'lower=A' \
-  --data-urlencode 'upper=Z' \
+  --data-urlencode 'lower=LAB-13-ALIAS-PARAM' \
+  --data-urlencode 'upper=A' \
   --data-urlencode 'extra=LAB-13-EXTRA-RHS-MARKER' \
   http://127.0.0.1:8001/_lab/cve/django-range-lookup/ \
   -o lab13-poc.json
@@ -237,7 +237,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml restart web
 Повторите тот же запрос и проверьте оба варианта ORM:
 
 ```bash
-curl -sS --get --cookie reader.cookies --data-urlencode 'lower=A' --data-urlencode 'upper=Z' --data-urlencode 'extra=LAB-13-EXTRA-RHS-MARKER' http://127.0.0.1:8001/_lab/cve/django-range-lookup/ -o lab13-fixed.json
+curl -sS --get --cookie reader.cookies --data-urlencode 'lower=LAB-13-ALIAS-PARAM' --data-urlencode 'upper=A' --data-urlencode 'extra=LAB-13-EXTRA-RHS-MARKER' http://127.0.0.1:8001/_lab/cve/django-range-lookup/ -o lab13-fixed.json
 jq -e '.range_variant.query_completed == false and .range_variant.query_error == "ValueError" and .in_variant.query_completed == false and .in_variant.query_error == "ValueError"' lab13-fixed.json
 jq '{django_version,range_variant,in_variant}' lab13-fixed.json
 ```

@@ -347,8 +347,8 @@ record_finding "12" "$BASE_URL/_lab/cve/django-truncatechars-html/" "GET" \
 # three RHS values. The response is limited to the reader's synthetic records.
 status="$(curl --silent --show-error --get --output "$TMP_DIR/lab13.json" --write-out '%{http_code}' \
   --cookie "$READER_JAR" \
-  --data-urlencode 'lower=A' \
-  --data-urlencode 'upper=Z' \
+  --data-urlencode 'lower=LAB-13-ALIAS-PARAM' \
+  --data-urlencode 'upper=A' \
   --data-urlencode 'extra=LAB-13-EXTRA-RHS-MARKER' \
   "$BASE_URL/_lab/cve/django-range-lookup/")"
 [[ "$status" == "200" ]]

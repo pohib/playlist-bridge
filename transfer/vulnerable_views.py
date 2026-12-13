@@ -373,7 +373,7 @@ def insecure_django_range_lookup(request):
     from django import get_version
     from django.core.exceptions import FieldError
     from django.db import DatabaseError, connection
-    from django.db.models import CharField, Value
+    from django.db.models import CharField, F
     from django.db.models.functions import Lower
     from django.test.utils import register_lookup
 
@@ -394,14 +394,12 @@ def insecure_django_range_lookup(request):
     orm_alias = "lab%sy"
     alias = "lab%sy"
     try:
-        # Upstream __range vector: percent-bearing alias plus three RHS values.
         # Keep the authenticated profile UUID as a trusted SQL literal in
-        # the owner predicate. The percent-bearing SELECT alias is interpreted
-        # by the driver's pyformat layer as an extra placeholder; placing the
-        # profile UUID in a selected Value() expression supplies that
-        # placeholder before the two legitimate range bounds. The third RHS
-        # value remains the surplus parameter that exercises the vulnerable
-        # Django Range implementation.
+        # the owner predicate, so it doesn't precede the crafted alias in the
+        # DB-API parameter sequence. The percent-bearing alias consumes the
+        # first bound through the driver's pyformat handling; the remaining
+        # two parameters become the effective BETWEEN bounds. This is the
+        # vulnerable three-RHS vector from CVE-2026-132092.
         playlist_table = connection.ops.quote_name(LibraryPlaylist._meta.db_table)
         profile_column = connection.ops.quote_name("profile_id")
         range_queryset = (
@@ -410,17 +408,7 @@ def insecure_django_range_lookup(request):
                     f"{playlist_table}.{profile_column} = '{profile.pk}'"
                 ]
             )
-            .annotate(
-                **{
-                    # A midpoint keeps the synthetic owner-scoped
-                    # canary inside the requested A..Z range while still
-                    # supplying the driver's placeholder for the percent alias.
-                    orm_alias: Value(
-                        "M",
-                        output_field=CharField(),
-                    )
-                }
-            )
+            .annotate(**{orm_alias: F("title")})
             .filter(**{f"{orm_alias}__range": [lower, upper, extra]})
         )
         range_rows = list(range_queryset.values_list(orm_alias, "title"))
