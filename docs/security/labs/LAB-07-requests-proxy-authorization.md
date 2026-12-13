@@ -20,7 +20,7 @@ Offline endpoint не выполняет сетевой запрос и не о�
 
 ### 3.1 Карта интеграций
 
-CLI-разведка исходящих HTTP-вызовов выполняется командами из Приложения A.1: запросите главную страницу и search endpoint, затем выполните `grep -RniE 'requests\\.(get|post|request)|Session\\(|allow_redirects|proxies=' transfer config` на checkout. Для UI-потоков откройте в браузере только локальную страницу `http://127.0.0.1:8001/`, нажмите штатные элементы импорта/поиска и сохраните HTTP history; Burp Proxy — необязательная альтернатива. Сопоставьте фактический запрос с исходящим вызовом Requests. Не отправляйте реальные credentials.
+CLI-разведка исходящих HTTP-вызовов выполняется командами из Приложения A.1: запросите главную страницу и search endpoint, затем выполните `grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' transfer config` на checkout. Для UI-потоков откройте в браузере только локальную страницу `http://127.0.0.1:8001/`, нажмите штатные элементы импорта/поиска и сохраните HTTP history; Burp Proxy — необязательная альтернатива. Сопоставьте фактический запрос с исходящим вызовом Requests. Не отправляйте реальные credentials.
 
 ### 3.2 Поиск тестового сценария
 
@@ -64,7 +64,7 @@ CLI-разведка исходящих HTTP-вызовов выполняетс
 5. Не направлять тесты на внешние адреса, реальные прокси или пользовательские credentials. Для локального ограничения проверьте, что PoC harness использует только loopback и фиктивные данные:
 
    \`\`\`bash
-   rg -n -C 3 '127\\.0\\.0\\.1|localhost|\\.invalid|external_network_used|Proxy-Authorization' scripts/security/lab07_proxy_auth_harness.py
+   rg -n -C 3 '127\.0\.0\.1|localhost|\.invalid|external_network_used|Proxy-Authorization' scripts/security/lab07_proxy_auth_harness.py
    \`\`\`
 
    Не заменяйте адреса на внешние hostnames и не подставляйте рабочие proxy credentials.
@@ -189,14 +189,14 @@ deactivate
 1. Проверить фактическую версию Requests и обычные production constraints. Выполните в PowerShell из корня checkout:
 
 ```powershell
-rg -n "requests|_itunes_search|_deezer_search|search_library_sources|requests\\.get|resolve_redirects|rebuild_proxies" requirements*.txt transfer config scripts
+rg -n "requests|_itunes_search|_deezer_search|search_library_sources|requests\.get|resolve_redirects|rebuild_proxies" requirements*.txt transfer config scripts
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('REQUESTS_VERSION=', requests.__version__)"
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os,urllib.parse; [(lambda v: print(name+'_SET=', bool(v), name+'_HAS_USERINFO=', bool(urllib.parse.urlsplit(v).username or urllib.parse.urlsplit(v).password) if v else False))(os.environ.get(name,'')) for name in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy')]"
 ```
 
 **Пояснение каждой команды:**
 
-- `rg -n "requests|_itunes_search|_deezer_search|search_library_sources|requests\\.get|resolve_redirects|rebuild_proxies" requirements*.txt transfer config scripts` — `rg` ищет вызов/функцию в исходниках и показывает файл/строку.
+- `rg -n "requests|_itunes_search|_deezer_search|search_library_sources|requests\.get|resolve_redirects|rebuild_proxies" requirements*.txt transfer config scripts` — `rg` ищет вызов/функцию в исходниках и показывает файл/строку.
 - `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('REQUESTS_VERSION=', requests.__version__)"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
 - `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os,urllib.parse; [(lambda v: print(name+'_SET=', bool(v), name+'_HAS_USERINFO=', bool(urllib.parse.urlsplit(v).username or urllib.parse.urlsplit(v).password) if v else False))(os.environ.get(name,'')) for name in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy')]"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
 
@@ -211,13 +211,13 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 3. Установить, что helper вызывает Session.resolve_redirects() в режиме yield_requests=True; внутри redirect pipeline вызывается Session.rebuild_proxies(), но Session.send() не вызывается:
 
    \`\`\`bash
-   rg -n -C 5 'resolve_redirects|yield_requests|rebuild_proxies|Session\\.send|\\.send\\(' transfer scripts
+   rg -n -C 5 'resolve_redirects|yield_requests|rebuild_proxies|Session\.send|\.send\(' transfer scripts
    \`\`\`
 
 4. Проследить реальный путь POST /api/v1/library/tracks/search/ через library_search_views, library_source_search_service и free_music_catalog_search до iTunes/Deezer requests.get(); зафиксировать, что пользователь контролирует query, но не URL назначения:
 
    \`\`\`bash
-   rg -n -C 4 'search_library_sources|search_free_music_catalogs|_itunes_search|_deezer_search|requests\\.get' transfer
+   rg -n -C 4 'search_library_sources|search_free_music_catalogs|_itunes_search|_deezer_search|requests\.get' transfer
    \`\`\`
 
 5. Проверить фактическую конфигурацию окружения web container на наличие HTTPS_PROXY/ALL_PROXY с URL userinfo. Не выводить значения credentials в лог или отчёт:
