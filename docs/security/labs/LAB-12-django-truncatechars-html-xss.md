@@ -211,7 +211,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
 | Фактический результат CI | Run #2681: 937 tests passed, 167 subtests passed; targeted Kali LAB DAST produced 10 findings. LAB-12 positive HTTP 200 and ordinary-text control HTTP 200. Artifact: `broken-lab-dast-evidence.zip`; CI uses inert marker only |
 | Исправление | Django 6.1.4+ и отказ от вывода недоверенного safe HTML в атрибуты |
 | Retest | Экранированные кавычки, отсутствие соседнего атрибута, штатный preview |
-| Статус | Unit tests и targeted Kali DAST подтверждены в run #2681; full OWASP ZAP ещё выполняется. Ручной browser PoC и retest на исправленной версии не проводились |
+| Статус | Unit tests и targeted Kali DAST подтверждены в run #2681. Full authenticated OWASP ZAP завершился успешно: 119 PASS, 0 FAIL, 0 WARN, 1 INFO; ZAP SARIF содержит 0 findings. Ручной browser PoC и retest на исправленной версии на момент этого run не проводились; для patched retest добавлена отдельная CI-проверка `lab12-patched-regression` на Django 6.1.4. |
 
 
 ## 11. Источники
