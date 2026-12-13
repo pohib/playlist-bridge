@@ -448,9 +448,9 @@ def insecure_django_range_lookup(request):
                 .filter(source_track__playlist__title__isnull=False)
                 .filter(
                     source_track__title__lab_bilateral_lower__in=[
-                        None,
                         "LAB-13-IN-FIRST-MARKER",
                         "LAB-13-IN-SECOND-MARKER",
+                        None,
                     ]
                 )
                 .values("candidates__x%sy", "source_track__title")
