@@ -119,7 +119,7 @@ def validate_guides(errors: list[str]) -> None:
         else:
             blackbox_text = text[blackbox_start.start():whitebox_start.start()]
             exploit_section = re.search(
-                r"^#{3,4} .*?(?:эксплуатац|exploit)[^\n]*\n([\s\S]*?)(?=^#{1,4} |\\Z)",
+                r"^#{3,4} .*?(?:эксплуатац|exploit)[^\n]*\n([\s\S]*?)(?=^#{1,4} |\Z)",
                 blackbox_text,
                 re.IGNORECASE | re.MULTILINE,
             )
