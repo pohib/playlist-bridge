@@ -152,6 +152,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 ```bash
 jq -e '.cve == "CVE-2026-132092" and .range_variant.rhs_count == 3 and .in_variant.rhs_count == 3 and .in_variant.transform == "bilateral"' lab13-poc.json
+jq -e '.range_variant.query_completed == true and .range_variant.synthetic_result_count >= 1' lab13-poc.json
 jq -e '.in_variant.query_completed == true and .in_variant.synthetic_result_count == 1 and (.in_variant.synthetic_markers | index("LAB-13-IN-CANARY")) != null' lab13-poc.json
 jq '{range_variant,in_variant}' lab13-poc.json
 sha256sum lab13-poc.json

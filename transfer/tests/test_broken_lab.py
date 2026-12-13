@@ -591,7 +591,8 @@ class BrokenLabDjangoCve2026Tests(TestCase):
             payload["range_variant"]["extra_rhs_marker"],
             "LAB-13-EXTRA-RHS-MARKER",
         )
-        self.assertIn("query_completed", payload["range_variant"])
+        self.assertTrue(payload["range_variant"]["query_completed"])
+        self.assertGreaterEqual(payload["range_variant"]["synthetic_result_count"], 1)
         self.assertEqual(payload["in_variant"]["transform"], "bilateral")
         self.assertEqual(payload["in_variant"]["json_key_transform"], "candidates__x%sy")
         self.assertEqual(payload["in_variant"]["rhs_count"], 3)
