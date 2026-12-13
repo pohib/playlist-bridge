@@ -7,7 +7,7 @@
 <body data-django-version="{{ django_version }}">
   <main>
     <h1>LAB-12 — Django truncatechars_html</h1>
-    <div id="lab-preview" data-preview="{{ preview }}">Preview</div>
+    <div id="lab-preview" data-preview="{{ preview_source|truncatechars_html:limit }}">Preview</div>
     <p>Input length: {{ input_length }}; truncation limit: {{ limit }}</p>
   </main>
 </body>

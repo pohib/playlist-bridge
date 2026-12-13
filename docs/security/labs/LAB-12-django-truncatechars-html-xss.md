@@ -143,12 +143,13 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c 'im
 
 ```bash
 grep -n -A35 -B5 'def insecure_django_truncatechars_html' transfer/vulnerable_views.py
-grep -n 'mark_safe\|truncatechars_html' transfer/vulnerable_views.py
+grep -n 'mark_safe' transfer/vulnerable_views.py
+grep -n 'truncatechars_html' transfer/templates/transfer/lab12_django_truncatechars_html.html
 grep -n 'data-preview' transfer/templates/transfer/lab12_django_truncatechars_html.html
 grep -n 'Django==6.1.3' requirements-vulnerable.txt
 ```
 
-3. Обратите внимание на `mark_safe(value)`: fixture моделирует уже очищенный текстовый фрагмент, который должен оставаться safe HTML при обработке фильтром. В реальном приложении нельзя применять `mark_safe` к произвольному пользовательскому вводу; здесь вход ограничен текстом без угловых скобок, чтобы изолировать CVE-предусловие.
+3. Обратите внимание на `mark_safe(value)` в view и `truncatechars_html` в шаблоне: это воспроизводит штатный путь Django template filter. Фильтр помечен `is_safe=True`, поэтому safe-вход сохраняет статус safe при выводе. В реальном приложении нельзя применять `mark_safe` к произвольному пользовательскому вводу; здесь вход ограничен текстом без угловых скобок, чтобы изолировать CVE-предусловие.
 4. Сопоставьте поведение с официальным исправлением: Django изменил финальную ветку `Truncator.chars()`, чтобы экранировать chunk, который точно заполняет оставшуюся длину. Исправление для ветки Django 6.1 вошло в 6.1.4. В данном стенде намеренно закреплена версия 6.1.3 только в vulnerable overlay.
 
 ## 7. Влияние и классификация

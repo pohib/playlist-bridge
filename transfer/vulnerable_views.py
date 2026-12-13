@@ -319,7 +319,6 @@ def insecure_django_truncatechars_html(request):
     breakout. The endpoint is available only in the isolated vulnerable URLconf.
     """
     from django import get_version
-    from django.template.defaultfilters import truncatechars_html
     from django.utils.safestring import mark_safe
 
     value = request.GET.get("text", 'x" data-lab-xss="1')
@@ -335,14 +334,14 @@ def insecure_django_truncatechars_html(request):
     if not 1 <= limit <= 256:
         return JsonResponse({"error": "limit must be between 1 and 256"}, status=400)
 
-    # Model a pre-sanitized, text-only HTML fragment. Angle brackets are
-    # rejected above; the CVE is the missing quote escaping in the final chunk.
-    preview = truncatechars_html(mark_safe(value), limit)
+    # Model a pre-sanitized, text-only HTML fragment. The template applies the
+    # is_safe truncatechars_html filter in an HTML attribute context.
+    preview_source = mark_safe(value)
     return render(
         request,
         "transfer/lab12_django_truncatechars_html.html",
         {
-            "preview": preview,
+            "preview_source": preview_source,
             "input_length": len(value),
             "limit": limit,
             "django_version": get_version(),
