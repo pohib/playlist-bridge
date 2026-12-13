@@ -4,7 +4,7 @@
 
 ## Текущее состояние
 
-Предыдущий CI для commit `6194305b1f4adbddcecda08e80da9189c38af7b1`: запуск [#2559](https://github.com/pohib/playlist-bridge/actions/runs/47720420757). `tests`, `container`, `SAST/SCA/secrets`, `CodeQL` и `broken-lab-dast` завершились успешно; authenticated OWASP ZAP DAST ещё выполнялся и будет повторён на следующем commit. #2559 не считать полностью зелёным.
+Последний завершённый набор unit/integration jobs на commit `7dbb942614c9515014512b710213bc89e9080bf4`: запуск [#49090883321](https://github.com/pohib/playlist-bridge/actions/runs/49090883321). `tests`, `container`, `SAST/SCA/secrets`, `CodeQL`, `lab12-patched-regression` и `broken-lab-dast` завершились успешно; authenticated OWASP ZAP DAST на момент последней проверки ещё выполнялся. Следующий commit с LAB-13/14 создаст новый CI run; до завершения его нельзя считать зелёным.
 
 ## Покрытие LAB
 
@@ -21,14 +21,16 @@
 | LAB-09 | Live HTTP DAST | Обход проверки MIME/расширения принимает безвредный MZ-маркер; выполнение файла не заявляется |
 | LAB-10 | Live HTTP DAST | Демонстрация внешнего Location header |
 | LAB-11 | Live HTTP DAST | Изолированный сценарий раскрытия административной информации/проверки авторизации |
-| LAB-12 | Live HTTP DAST (targeted DAST passed in run #2681; full ZAP pending) | Django CVE-2026-115868: точный граничный ввод создаёт дополнительный HTML-атрибут; CI не исполняет JavaScript |
+| LAB-12 | Live HTTP DAST | Django CVE-2026-115868: точный граничный ввод создаёт дополнительный HTML-атрибут; CI не исполняет JavaScript |
+| LAB-13 | Live HTTP DAST | Django CVE-2026-132092: percent-bearing ORM alias и три RHS значения в range lookup; только синтетические записи reader |
+| LAB-14 | Live HTTP DAST | Django CVE-2026-124827: GDAL создаёт синтетический TIFF только в выделенном /tmp каталоге; RCE не выполняется |
 
 Для каждой LAB подготовлено отдельное руководство в `docs/security/labs/`: разведка, предусловия, безопасное воспроизведение, влияние и риск, устранение, критерии повторной проверки и паспорт тест-кейса. `scripts/security/validate_lab_guides.py` проверяет структуру паспортов, обоснованный статус CVE/CVSS и рекомендации по устранению и retest. `NOT_SCORED` допускается только с явной причиной и не считается итоговой оценкой риска. Связь LAB с подразделами глав 2 и 3 сведена в [матрицу покрытия методики](METHODOLOGY-COVERAGE-MATRIX.md); матрица явно отделяет наличие документации от фактического ручного прохождения стенда.
 
 ## Выполнено
 
 - [x] Удалён общий `kali_recon.sh`: он создавал каталоги, экспортировал `BASE` и автоматически сохранял вывод сканеров в TXT, подменяя ручную разведку.
-- [x] Все 12 LAB оформлены как CLI-first ручные сценарии Kali: команды Nmap/WhatWeb/curl показывают вывод в терминале; обнаружение маршрутов выполняется через реальный workflow, Burp HTTP history и ограниченный ZAP Spider/Passive Scan.
+- [x] Все 14 LAB оформлены как CLI-first ручные сценарии Kali: команды Nmap/WhatWeb/curl показывают вывод в терминале; обнаружение маршрутов выполняется через реальный workflow, Burp HTTP history и ограниченный ZAP Spider/Passive Scan.
 - [x] Из руководств убраны обязательные каталоги `evidence`, экспорт `BASE` и вызовы общего recon-wrapper. Для подтверждения используются HTTP history/Repeater и фактические ответы; экспорт отдельных обезличенных запросов остаётся опциональным.
 
 - [x] Изолированный уязвимый Compose overlay и синтетические тестовые учётные записи.
@@ -56,7 +58,7 @@
 
 ### 2. Сверить методику с экспериментальной апробацией
 
-- [x] Создать матрицу покрытия, связывающую подразделы 2.1–2.12 и 3.1–3.9 с LAB-01…LAB-12.
+- [x] Создать матрицу покрытия, связывающую подразделы 2.1–2.12 и 3.1–3.9 с LAB-01…LAB-14.
 - [x] Отдельно отметить ограничения доказательств LAB-06/LAB-07/LAB-11 и не заявлять неподтверждённую эксплуатацию.
 - [ ] После ручного прохождения заполнить фактические результаты, итоговые CVSS и сводную оценку главы 3.8.
 
@@ -146,3 +148,20 @@
 - [ ] Дождаться завершения full OWASP ZAP authenticated DAST в run #2681.
 - [ ] Провести ручной Kali/browser прогон; JavaScript PoC выполнять только на loopback/host-only стенде и не включать в CI.
 - [ ] Выполнить исправленный retest на Django 6.1.4+, подтвердить экранирование кавычек и штатное отображение preview.
+
+
+### LAB-13 — Django CVE-2026-132092
+
+- [x] Добавлен isolated HTTP handler для percent-bearing ORM alias и трёх RHS значений в range lookup.
+- [x] PoC ограничен reader-owned synthetic records; ответ не раскрывает SQL и данные других профилей.
+- [x] Добавлены guide, route isolation, SARIF metadata, DAST evidence и patched-version verifier.
+- [ ] Подтвердить фактическое поведение на Django 6.1.3 в CI и сравнить с patched 6.1.4.
+- [ ] При необходимости расширить PoC на второй upstream-вариант __in с bilateral transform после отдельной проверки.
+
+### LAB-14 — Django CVE-2026-124827
+
+- [x] Добавлен GeoDjango RasterField assignment handler с GDAL и созданием однопиксельного TIFF только в /tmp/playlist-bridge-lab14.
+- [x] PoC ограничен простым basename; traversal, webshell, command execution и запись вне каталога не выполняются.
+- [x] Добавлены guide, route isolation, SARIF metadata, DAST evidence и patched-version verifier.
+- [ ] Подтвердить, что GDAL runtime собирается в vulnerable Docker overlay и CI runner.
+- [ ] Подтвердить запись TIFF на Django 6.1.3 и блокирование на 6.1.4; до этого PoC не считать проверенным.

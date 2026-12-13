@@ -9,7 +9,13 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import TestCase, override_settings
 
-from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
+from transfer.models import (
+    LibraryPlaylist,
+    LibraryProfile,
+    LibraryTrack,
+    LibraryTransfer,
+    LibraryTransferItem,
+)
 
 VULNERABLE_MIDDLEWARE = tuple(
     item
@@ -525,3 +531,117 @@ class BrokenLabDjangoTruncatecharsHtmlTests(TestCase):
         response = self.client.get("/_lab/cve/django-truncatechars-html/")
 
         self.assertEqual(response.status_code, 404)
+
+
+
+@override_settings(ROOT_URLCONF="config.vulnerable_urls")
+class BrokenLabDjangoCve2026Tests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="lab-django-cve-user",
+            password="test-password",
+        )
+        self.profile = LibraryProfile.objects.create(
+            user=self.user,
+            session_fingerprint="2" * 64,
+        )
+        playlist = LibraryPlaylist.objects.create(
+            profile=self.profile,
+            title="LAB-13 synthetic range canary",
+            provider=LibraryPlaylist.Provider.MANUAL,
+        )
+        track = LibraryTrack.objects.create(
+            playlist=playlist,
+            title="LAB-13 IN canary",
+            artist="Synthetic LAB artist",
+        )
+        transfer = LibraryTransfer.objects.create(
+            profile=self.profile,
+            source_playlist=playlist,
+            target_provider=LibraryPlaylist.Provider.SPOTIFY,
+            provider_playlist_id="lab13-synthetic-target",
+        )
+        LibraryTransferItem.objects.create(
+            transfer=transfer,
+            source_track=track,
+            position=0,
+            candidates={"x%sy": "LAB-13-IN-CANARY"},
+        )
+        self.client.force_login(self.user)
+
+    def test_cve_2026_132092_range_alias_poc_is_owner_scoped(self):
+        from django import get_version
+
+        self.assertEqual(get_version(), "6.1.3")
+        response = self.client.get(
+            "/_lab/cve/django-range-lookup/",
+            {
+                "lower": "A",
+                "upper": "Z",
+                "extra": "LAB-13-EXTRA-RHS-MARKER",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["cve"], "CVE-2026-132092")
+        self.assertEqual(payload["alias"], "lab%sy")
+        self.assertEqual(payload["rhs_count"], 3)
+        self.assertEqual(payload["extra_rhs_marker"], "LAB-13-EXTRA-RHS-MARKER")
+        self.assertIn("range_variant", payload)
+        self.assertEqual(payload["range_variant"]["alias"], "lab%sy")
+        self.assertEqual(payload["range_variant"]["rhs_count"], 3)
+        self.assertIn("query_completed", payload["range_variant"])
+        self.assertEqual(payload["in_variant"]["transform"], "bilateral")
+        self.assertEqual(payload["in_variant"]["json_key_transform"], "candidates__x%sy")
+        self.assertEqual(payload["in_variant"]["rhs_count"], 3)
+
+    def test_cve_2026_124827_rasterfield_assignment_writes_only_temp_tiff(self):
+        from django import get_version
+
+        try:
+            from django.contrib.gis.gdal import GDAL_VERSION
+        except Exception as exc:  # noqa: BLE001 - optional GIS runtime is explicit.
+            self.skipTest(f"GDAL runtime unavailable: {type(exc).__name__}")
+
+        self.assertEqual(get_version(), "6.1.3")
+        self.assertTrue(GDAL_VERSION)
+        response = self.client.post(
+            "/_lab/cve/django-rasterfield-write/",
+            {"name": "lab14-test-proof.tif"},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        payload = response.json()
+        self.assertEqual(payload["cve"], "CVE-2026-124827")
+        self.assertTrue(payload["written"])
+        self.assertFalse(payload["blocked"])
+        self.assertFalse(payload["execution_performed"])
+        self.assertFalse(payload["file_content_executed"])
+        self.assertGreater(payload["file_size"], 0)
+
+        from pathlib import Path
+
+        output_path = Path(payload["output_directory"]) / payload["file_name"]
+        self.assertTrue(output_path.is_file())
+        output_path.unlink(missing_ok=True)
+        if output_path.parent.exists() and not any(output_path.parent.iterdir()):
+            output_path.parent.rmdir()
+
+    def test_cve_2026_124827_rejects_path_traversal_and_get(self):
+        traversal = self.client.post(
+            "/_lab/cve/django-rasterfield-write/",
+            {"name": "../outside.tif"},
+        )
+        self.assertEqual(traversal.status_code, 400)
+        method = self.client.get("/_lab/cve/django-rasterfield-write/")
+        self.assertEqual(method.status_code, 405)
+
+    @override_settings(ROOT_URLCONF="config.urls")
+    def test_new_cve_routes_are_not_registered_in_protected_urlconf(self):
+        self.assertEqual(
+            self.client.get("/_lab/cve/django-range-lookup/").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get("/_lab/cve/django-rasterfield-write/").status_code,
+            404,
+        )

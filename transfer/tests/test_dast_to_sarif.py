@@ -104,6 +104,15 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
                 "12", "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
                 '<div id="lab-preview" data-preview="x" data-lab-xss="1"> data-django-version="6.1.3"',
             ),
+            _lab_finding(
+                "13", "http://127.0.0.1:8001/_lab/cve/django-range-lookup/",
+                '"cve": "CVE-2026-132092" "alias": "lab%sy" "rhs_count": 3 LAB-13-EXTRA-RHS-MARKER "lookup": "in" "transform": "bilateral" "json_key_transform": "candidates__x%sy"',
+            ),
+            _lab_finding(
+                "14", "http://127.0.0.1:8001/_lab/cve/django-rasterfield-write/",
+                '"cve": "CVE-2026-124827" "written": true "execution_performed": false "file_content_executed": false',
+                method="POST",
+            ),
         ],
     }), encoding="utf-8")
 
@@ -114,6 +123,7 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
         "BROKEN-LAB-01", "BROKEN-LAB-03", "BROKEN-LAB-04",
         "BROKEN-LAB-05", "BROKEN-LAB-06", "BROKEN-LAB-08",
         "BROKEN-LAB-09", "BROKEN-LAB-10", "BROKEN-LAB-11", "BROKEN-LAB-12",
+        "BROKEN-LAB-13", "BROKEN-LAB-14",
     }
     expected_locations = {
         "BROKEN-LAB-01": ("config/settings_vulnerable.py", 7),
@@ -126,6 +136,8 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
         "BROKEN-LAB-10": ("transfer/vulnerable_views.py", 206),
         "BROKEN-LAB-11": ("transfer/vulnerable_views.py", 294),
         "BROKEN-LAB-12": ("transfer/vulnerable_views.py", 314),
+        "BROKEN-LAB-13": ("transfer/vulnerable_views.py", 369),
+        "BROKEN-LAB-14": ("transfer/vulnerable_views.py", 481),
     }
     for result in run["results"]:
         physical = result["locations"][0]["physicalLocation"]
@@ -344,6 +356,16 @@ def test_lab07_offline_component_probe_is_validated_but_never_emitted_to_sarif(t
                          '"is_staff": false lab_dast_staff'),
             _lab_finding("12", "http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/",
                          '<div id="lab-preview" data-preview="x" data-lab-xss="1"> data-django-version="6.1.3"'),
+            _lab_finding("13", "http://127.0.0.1:8001/_lab/cve/django-range-lookup/",
+                         '"cve": "CVE-2026-132092" "alias": "lab%sy" "rhs_count": 3 LAB-13-EXTRA-RHS-MARKER "lookup": "in" "transform": "bilateral" "json_key_transform": "candidates__x%sy"'),
+            _lab_finding("14", "http://127.0.0.1:8001/_lab/cve/django-rasterfield-write/",
+                         '"cve": "CVE-2026-124827" "written": true "execution_performed": false "file_content_executed": false',
+                         method="POST"),
+            _lab_finding("13", "http://127.0.0.1:8001/_lab/cve/django-range-lookup/",
+                         '"cve": "CVE-2026-132092" "alias": "lab%sy" "rhs_count": 3 LAB-13-EXTRA-RHS-MARKER "lookup": "in" "transform": "bilateral" "json_key_transform": "candidates__x%sy"'),
+            _lab_finding("14", "http://127.0.0.1:8001/_lab/cve/django-rasterfield-write/",
+                         '"cve": "CVE-2026-124827" "written": true "execution_performed": false "file_content_executed": false',
+                         method="POST"),
         ],
         "component_probes": [{
             "lab_id": "07",
@@ -363,7 +385,7 @@ def test_lab07_offline_component_probe_is_validated_but_never_emitted_to_sarif(t
     sarif = build_sarif([], report)
     result_ids = {item["ruleId"] for item in sarif["runs"][0]["results"]}
     assert "BROKEN-LAB-07" not in result_ids
-    assert len(result_ids) == 10
+    assert len(result_ids) == 12
 
 
 @pytest.mark.parametrize("overrides, message", [

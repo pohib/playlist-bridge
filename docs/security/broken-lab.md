@@ -2,7 +2,7 @@
 
 > **Внимание:** ветка и Compose-профиль намеренно содержат уязвимости, включая выполнение команд через HTTP и небезопасную десериализацию. Используйте их только локально на доверенной машине. Не подключайте Quick Tunnel, Cloudflare Tunnel или другой публичный ingress. Не используйте реальные OAuth-ключи, пароли, прокси-учётные данные или пользовательские данные.
 
-Все ручные Blackbox-проверки, разведка и эксплуатационные PoC выполняются **из Kali Linux**. Для этого vulnerable overlay публикует отдельный порт 8001: по умолчанию на loopback, а для отдельной Kali VM — только на host-only IP хоста с ограничением Windows Firewall по IP Kali. Не использовать bridged/WAN интерфейс. Подготовительные действия Compose и регрессионные pytest-команды на хосте/в CI не заменяют тестирование HTTP-поверхности из Kali. Подробные пошаговые сценарии с источниками обнаружения, инструментами и evidence находятся в отдельных LAB-01…LAB-12 документах; URL в сводных разделах ниже — контрольные ориентиры, а не точка начала разведки.
+Все ручные Blackbox-проверки, разведка и эксплуатационные PoC выполняются **из Kali Linux**. Для этого vulnerable overlay публикует отдельный порт 8001: по умолчанию на loopback, а для отдельной Kali VM — только на host-only IP хоста с ограничением Windows Firewall по IP Kali. Не использовать bridged/WAN интерфейс. Подготовительные действия Compose и регрессионные pytest-команды на хосте/в CI не заменяют тестирование HTTP-поверхности из Kali. Подробные пошаговые сценарии с источниками обнаружения, инструментами и evidence находятся в отдельных LAB-01…LAB-14 документах; URL в сводных разделах ниже — контрольные ориентиры, а не точка начала разведки.
 
 ## 1. Подготовка и запуск
 
@@ -29,7 +29,7 @@
    ```powershell
    Remove-NetFirewallRule -DisplayName "PlaylistBridge Kali LAB"
    ```
-6. В Kali задайте `BASE=http://127.0.0.1:8001` либо `BASE=http://<HOST_ONLY_IP>:8001` и начните с `bash scripts/security/kali_recon.sh "$BASE" evidence/session`. Все конкретные URL должны быть обнаружены через UI, Burp, ZAP или ограниченный content discovery, а не взяты из готового списка.
+6. В Kali начните с команд из `docs/security/labs/KALI-QUICKSTART.md`, затем выполните разведку из конкретного LAB. Не используйте общий recon-wrapper и не задавайте переменную BASE/TARGET: команды каждого шага обращаются к явному loopback/host-only адресу. Все конкретные URL должны быть обнаружены через UI, DevTools Network или ограниченный content discovery до профильной проверки.
 7. Зарегистрируйте несколько синтетических тестовых аккаунтов через интерфейс приложения.
 
 Остановка выполняется на машине-хосте:
@@ -38,7 +38,7 @@
 docker compose -f compose.yaml -f compose.vulnerable.yaml down
 ```
 
-Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются NLTK 3.9.4, его обязательные runtime-зависимости (`click`, `joblib`, `regex`, `tqdm`) и Requests 2.30.0. В CI эти же уязвимые версии и необходимые runtime-зависимости устанавливаются только в изолированное окружение job `tests` ветки `broken`, чтобы выполнить regression tests CVE-сценариев. Они не устанавливаются в обычный CI/Docker image. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются.
+Лабораторный overlay включает `ENABLE_VULNERABLE_DEPS=1` только для сервиса `web`. В нём устанавливаются Django 6.1.3, GDAL с системной библиотекой, NLTK 3.9.4, его обязательные runtime-зависимости (`click`, `joblib`, `regex`, `tqdm`) и Requests 2.30.0. В CI эти же уязвимые версии и необходимые runtime-зависимости устанавливаются только в изолированное окружение job `tests` ветки `broken`, чтобы выполнить regression tests CVE-сценариев. Они не устанавливаются в обычный CI/Docker image. Обычный `compose.yaml`, `requirements.txt` и настройки `main` не понижаются.
 
 ## 2. Запуск CI и политика проверок
 
@@ -64,6 +64,8 @@ Workflow `.github/workflows/ci.yml` запускается автоматиче�
 | LAB-10 | Open Redirect через пользовательский параметр next | CWE-601 | — |
 | LAB-11 | Разведка административной поверхности, отсутствие проверки роли на изолированном endpoint и слабые credentials | CWE-862, CWE-863, CWE-521 (при подтверждении), CWE-307 (при подтверждении) | — |
 | LAB-12 | Django `truncatechars_html`: выход из HTML-атрибута при точном совпадении длины | CWE-79 | CVE-2026-115868 |
+| LAB-13 | Django ORM range lookup с percent-bearing alias и тремя RHS значениями | CWE-89 | CVE-2026-132092 |
+| LAB-14 | GeoDjango RasterField: server-side file write через GDAL | CWE-73 | CVE-2026-124827 |
 
 CVE-сценарии демонстрируют известные дефекты сторонних библиотек на зафиксированных уязвимых версиях. LAB-05 — отдельная намеренно добавленная ошибка приложения, а не CVE сторонней библиотеки.
 
@@ -85,6 +87,8 @@ CVE-сценарии демонстрируют известные дефект�
 | LAB-10 | [Open Redirect](labs/LAB-10-open-redirect.md) |
 | LAB-11 | [Admin surface reconnaissance и authorization bypass](labs/LAB-11-admin-surface-and-authorization-bypass.md) |
 | LAB-12 | [Django truncatechars_html XSS](labs/LAB-12-django-truncatechars-html-xss.md) |
+| LAB-13 | [Django ORM range lookup SQL injection](labs/LAB-13-django-range-lookup-sqli.md) |
+| LAB-14 | [GeoDjango RasterField file write](labs/LAB-14-django-rasterfield-file-write.md) |
 
 В конце каждой LAB находится отдельный паспорт тест-кейса: ID, название, объект и версия, методика, точка входа, CWE/CVE, CVSS с обоснованием, активы, CIA, предусловия, привилегии, инструменты и версии, разведка, гипотеза, точные шаги, ожидаемый и фактический результаты, доказательства, статус, Whitebox-причина, границы вывода, риск, исправление, retest, регрессия и шаблон описания результата. Поля, требующие фактического запуска, оставляются для заполнения, а не выдумываются.
 

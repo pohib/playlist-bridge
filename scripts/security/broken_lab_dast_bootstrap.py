@@ -13,7 +13,13 @@ django.setup()
 from django.conf import settings
 from django.contrib.auth import get_user_model
 
-from transfer.models import LibraryPlaylist, LibraryProfile, LibraryTrack
+from transfer.models import (
+    LibraryPlaylist,
+    LibraryProfile,
+    LibraryTrack,
+    LibraryTransfer,
+    LibraryTransferItem,
+)
 
 password = os.environ["DAST_PASSWORD"]
 User = get_user_model()
@@ -81,5 +87,30 @@ for playlist_id, track_id, username, playlist_title, track_title in fixtures:
             "artist": "Synthetic LAB DAST Artist",
         },
     )
+
+reader_playlist = LibraryPlaylist.objects.get(
+    pk=uuid.UUID("40000000-0000-4000-8000-000000000002"),
+)
+reader_track = LibraryTrack.objects.get(
+    pk=uuid.UUID("41000000-0000-4000-8000-000000000002"),
+)
+lab13_transfer, _ = LibraryTransfer.objects.update_or_create(
+    pk=uuid.UUID("42000000-0000-4000-8000-000000000002"),
+    defaults={
+        "profile": profiles["lab_dast_reader"],
+        "source_playlist": reader_playlist,
+        "target_provider": LibraryPlaylist.Provider.SPOTIFY,
+        "provider_playlist_id": "lab13-synthetic-target",
+    },
+)
+LibraryTransferItem.objects.update_or_create(
+    pk=uuid.UUID("43000000-0000-4000-8000-000000000002"),
+    defaults={
+        "transfer": lab13_transfer,
+        "source_track": reader_track,
+        "position": 0,
+        "candidates": {"x%sy": "LAB-13-IN-CANARY"},
+    },
+)
 
 print("Broken LAB DAST fixtures created")

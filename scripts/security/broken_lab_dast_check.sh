@@ -12,6 +12,7 @@ REPORT="$REPORT_DIR/broken-lab-dast.txt"
 JSON_REPORT="$REPORT_DIR/broken-lab-dast.json"
 cleanup() {
   # Remove only the exact UUID-prefixed objects created by this DAST run.
+  docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; d=Path('/tmp/playlist-bridge-lab14'); (d/'lab14-dast-proof.tif').unlink(missing_ok=True); d.rmdir() if d.exists() and not any(d.iterdir()) else None" >/dev/null 2>&1 || true
   if [[ -f "$TMP_DIR/baseline-upload.json" && -f "$TMP_DIR/upload.json" ]]; then
     python3 scripts/security/cleanup_lab09_upload.py "$TMP_DIR/baseline-upload.json" "$TMP_DIR/upload.json" media || true
   elif [[ -f "$TMP_DIR/baseline-upload.json" ]]; then
@@ -340,6 +341,47 @@ record_finding "12" "$BASE_URL/_lab/cve/django-truncatechars-html/" "GET" \
   "$status" "$TMP_DIR/django-truncatechars-combined.html" \
   "Both affected upstream entry points produced the sibling data-lab-xss attribute; ordinary-text controls for both paths did not. The evidence excerpt contains both positive HTTP response bodies. No JavaScript was executed by CI" \
   "lab_dast_reader" "$TMP_DIR/control-12.json"
+
+
+# LAB-13: exercise the Django ORM range lookup with a percent-bearing alias and
+# three RHS values. The response is limited to the reader's synthetic records.
+status="$(curl --silent --show-error --get --output "$TMP_DIR/lab13.json" --write-out '%{http_code}' \
+  --cookie "$READER_JAR" \
+  --data-urlencode 'lower=A' \
+  --data-urlencode 'upper=Z' \
+  --data-urlencode 'extra=LAB-13-EXTRA-RHS-MARKER' \
+  "$BASE_URL/_lab/cve/django-range-lookup/")"
+[[ "$status" == "200" ]]
+grep -q '"cve": "CVE-2026-132092"' "$TMP_DIR/lab13.json"
+grep -q '"alias": "lab%sy"' "$TMP_DIR/lab13.json"
+grep -q '"rhs_count": 3' "$TMP_DIR/lab13.json"
+grep -q 'LAB-13-EXTRA-RHS-MARKER' "$TMP_DIR/lab13.json"
+grep -q '"lookup": "in"' "$TMP_DIR/lab13.json"
+grep -q '"transform": "bilateral"' "$TMP_DIR/lab13.json"
+grep -q '"json_key_transform": "candidates__x%sy"' "$TMP_DIR/lab13.json"
+printf 'PASS LAB-13 Django ORM range lookup precondition (HTTP %s)\n' "$status" >> "$REPORT"
+record_finding "13" "$BASE_URL/_lab/cve/django-range-lookup/" "GET" \
+  "Reader supplied three RHS values to a percent-bearing Django ORM range alias" "$status" "$TMP_DIR/lab13.json" \
+  "Response identified CVE-2026-132092, alias lab%sy, three RHS values and the inert extra-RHS marker; query outcome was recorded without returning SQL or cross-account rows" "lab_dast_reader"
+
+# LAB-14: cause GDAL to write one synthetic 1x1 TIFF in the dedicated temp directory.
+# No driver command, webshell, code execution, or path traversal is attempted.
+status="$(curl --silent --show-error --output "$TMP_DIR/lab14.json" --write-out '%{http_code}' \
+  --cookie "$READER_JAR" --data-urlencode 'name=lab14-dast-proof.tif' \
+  "$BASE_URL/_lab/cve/django-rasterfield-write/")"
+[[ "$status" == "200" ]]
+grep -q '"cve": "CVE-2026-124827"' "$TMP_DIR/lab14.json"
+grep -q '"written": true' "$TMP_DIR/lab14.json"
+grep -q '"execution_performed": false' "$TMP_DIR/lab14.json"
+grep -q '"file_content_executed": false' "$TMP_DIR/lab14.json"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; p=Path('/tmp/playlist-bridge-lab14/lab14-dast-proof.tif'); b=p.read_bytes(); assert b[:4] in (bytes.fromhex('49492a00'),bytes.fromhex('4d4d002a')); print('LAB14_TIFF_SIZE=',len(b))"
+printf 'PASS LAB-14 RasterField synthetic TIFF write (HTTP %s; no execution)\n' "$status" >> "$REPORT"
+record_finding "14" "$BASE_URL/_lab/cve/django-rasterfield-write/" "POST" \
+  "Reader submitted a fixed TIFF basename; the handler assigned a GDAL raster definition to RasterField" "$status" "$TMP_DIR/lab14.json" \
+  "GDAL created a one-pixel TIFF under /tmp/playlist-bridge-lab14; the response recorded size and SHA-256 and explicitly reported execution_performed=false" "lab_dast_reader"
+
+# Remove only the two known LAB-14 DAST filenames from the disposable web container.
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec -T web python -c "from pathlib import Path; d=Path('/tmp/playlist-bridge-lab14'); [(d/n).unlink(missing_ok=True) for n in ('lab14-dast-proof.tif',)]; d.rmdir() if d.exists() and not any(d.iterdir()) else None" >/dev/null 2>&1 || true
 
 printf 'Completed: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$REPORT"
 cat "$REPORT"

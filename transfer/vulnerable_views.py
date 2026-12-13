@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import LibraryPlaylist
+from .models import LibraryPlaylist, LibraryTransferItem
 
 
 @login_required
@@ -361,3 +361,182 @@ def insecure_django_truncatechars_html(request):
             "django_version": get_version(),
         },
     )
+
+
+@login_required
+@never_cache
+@require_GET
+def insecure_django_range_lookup(request):
+    """Exercise both CVE-2026-132092 ORM lookup preconditions safely."""
+    from unittest import mock
+
+    from django import get_version
+    from django.core.exceptions import FieldError
+    from django.db import DatabaseError, connection
+    from django.db.models import CharField, Value
+    from django.db.models.functions import Lower
+    from django.test.utils import register_lookup
+
+    lower = request.GET.get("lower", "A")
+    upper = request.GET.get("upper", "Z")
+    extra = request.GET.get("extra", "LAB-13-EXTRA-RHS-MARKER")
+    if any(len(value) > 80 for value in (lower, upper, extra)):
+        return JsonResponse({"error": "range values are too long"}, status=400)
+
+    profile = getattr(request.user, "library_profile", None)
+    if profile is None:
+        return JsonResponse({"error": "library profile not found"}, status=404)
+
+    alias = "lab%sy"
+    try:
+        # Upstream __range vector: percent-bearing alias plus three RHS values.
+        range_queryset = (
+            LibraryPlaylist.objects.filter(profile=profile)
+            .annotate(**{alias: Value("M", output_field=CharField())})
+            .filter(**{f"{alias}__range": [lower, upper, extra]})
+        )
+        range_titles = list(range_queryset.values_list("title", flat=True))
+        range_error = None
+    except (DatabaseError, FieldError, TypeError, ValueError) as exc:
+        range_titles = []
+        range_error = type(exc).__name__
+
+    class LabBilateralLower(Lower):
+        lookup_name = "lab_bilateral_lower"
+        bilateral = True
+
+    try:
+        # Upstream __in vector: a bilateral transform, a NULL RHS member,
+        # chunked IN parameters, and a percent-bearing JSON key transform.
+        with (
+            register_lookup(CharField, LabBilateralLower),
+            mock.patch.object(connection.ops, "max_in_list_size", return_value=2),
+        ):
+            in_queryset = (
+                LibraryTransferItem.objects.filter(
+                    source_track__playlist__profile=profile,
+                )
+                .filter(
+                    source_track__title__lab_bilateral_lower__in=[
+                        None,
+                        "LAB-13-IN-FIRST-MARKER",
+                        "LAB-13-IN-SECOND-MARKER",
+                    ]
+                )
+                .values("candidates__x%sy", "source_track__title")
+            )
+            in_rows = list(in_queryset)
+        in_error = None
+    except (DatabaseError, FieldError, TypeError, ValueError) as exc:
+        in_rows = []
+        in_error = type(exc).__name__
+
+    return JsonResponse({
+        "cve": "CVE-2026-132092",
+        "django_version": get_version(),
+        "range_variant": {
+            "lookup": "range",
+            "alias": alias,
+            "rhs_count": 3,
+            "extra_rhs_marker": extra,
+            "query_completed": range_error is None,
+            "query_error": range_error,
+            "synthetic_result_count": len(range_titles),
+            "synthetic_titles": range_titles,
+        },
+        "in_variant": {
+            "lookup": "in",
+            "transform": "bilateral",
+            "json_key_transform": "candidates__x%sy",
+            "rhs_count": 3,
+            "query_completed": in_error is None,
+            "query_error": in_error,
+            "synthetic_result_count": len(in_rows),
+        },
+    })
+
+
+_LAB_RASTER_PROBE_MODEL = None
+
+
+def _lab_raster_probe_model():
+    global _LAB_RASTER_PROBE_MODEL
+    if _LAB_RASTER_PROBE_MODEL is None:
+        from django.contrib.gis.db import models as gis_models
+
+        class LabRasterProbe(gis_models.Model):
+            raster = gis_models.RasterField()
+
+            class Meta:
+                app_label = "transfer"
+                managed = False
+
+        _LAB_RASTER_PROBE_MODEL = LabRasterProbe
+    return _LAB_RASTER_PROBE_MODEL
+
+
+@login_required
+@never_cache
+@require_POST
+def insecure_django_rasterfield_write(request):
+    """Reproduce CVE-2026-124827 with a file confined to a disposable temp dir."""
+    import hashlib
+    import re
+    import tempfile
+    from pathlib import Path
+
+    from django import get_version
+    from django.contrib.gis.gdal import GDALException
+
+    filename = request.POST.get("name", "lab14-proof.tif")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}\.tif", filename):
+        return JsonResponse({"error": "name must be a simple .tif filename"}, status=400)
+
+    output_dir = Path(tempfile.gettempdir()) / "playlist-bridge-lab14"
+    output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    output_path = output_dir / filename
+    output_path.unlink(missing_ok=True)
+    raster_definition = {
+        "name": str(output_path),
+        "driver": "GTiff",
+        "width": 1,
+        "height": 1,
+        "srid": 4326,
+        "origin": [0, 0],
+        "scale": [1, -1],
+        "datatype": 1,
+        "bands": [{"data": [[73]]}],
+    }
+    probe = _lab_raster_probe_model()()
+    try:
+        probe.raster = raster_definition
+    except GDALException as exc:
+        return JsonResponse({
+            "cve": "CVE-2026-124827",
+            "django_version": get_version(),
+            "written": output_path.is_file(),
+            "blocked": True,
+            "error": type(exc).__name__,
+        })
+    if not output_path.is_file():
+        return JsonResponse({
+            "cve": "CVE-2026-124827",
+            "django_version": get_version(),
+            "written": False,
+            "blocked": False,
+            "error": "GDAL output file was not created",
+        }, status=500)
+
+    content = output_path.read_bytes()
+    return JsonResponse({
+        "cve": "CVE-2026-124827",
+        "django_version": get_version(),
+        "written": True,
+        "blocked": False,
+        "file_name": filename,
+        "file_size": len(content),
+        "sha256": hashlib.sha256(content).hexdigest(),
+        "output_directory": str(output_dir),
+        "execution_performed": False,
+        "file_content_executed": False,
+    })
