@@ -100,7 +100,7 @@ rg -n показывает путь и номер строки каждого с
 3. Установить доступность builtins и ограничение длины. Команда показывает вызов evaluator и возможные ограничения ввода:
 
    \`\`\`bash
-   rg -n -C 5 'eval\\(|__builtins__|max_length|len\\(.*expression|expression.*\\[:' transfer/vulnerable_views.py transfer
+   rg -n -C 5 'eval\(|__builtins__|max_length|len\(.*expression|expression.*\\[:' transfer/vulnerable_views.py transfer
    \`\`\`
 
 4. Определить пользователя процесса и контейнерные ограничения, не раскрывая секреты:
@@ -115,7 +115,7 @@ rg -n показывает путь и номер строки каждого с
 5. Проверить, есть ли другие динамические интерпретаторы eval, exec, compile в проекте, и классифицировать каждое вхождение по достижимости:
 
    \`\`\`bash
-   rg -n '(^|[^[:alnum:]_])(eval|exec|compile)[[:space:]]*\\(' transfer config scripts --glob '*.py'
+   rg -n '(^|[^[:alnum:]_])(eval|exec|compile)[[:space:]]*\(' transfer config scripts --glob '*.py'
    \`\`\`
 
    Для каждого совпадения проследите источник аргумента и доступность по маршруту. Само наличие функции в тестах или доверенном коде не означает RCE.
