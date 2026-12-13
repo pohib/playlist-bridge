@@ -32,23 +32,23 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 1. Сформировать уникальный несуществующий путь и запросить его из Kali. Команда ниже отправляет только GET и не изменяет состояние приложения:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i http://127.0.0.1:8001/__recon_missing_not_found__/
-   \`\`\`
+   ```
 
    Ожидается HTTP 404. Сохраните статус и тело ответа; сам по себе обычный 404 не подтверждает утечку DEBUG.
 
 2. Повторить проверку с некорректным, но безопасным query parameter только на уже обнаруженном GET-маршруте (в примере — корневой GET /, предварительно подтвердите его доступность). Команда кодирует значение параметра, не отправляет POST и не меняет данные:
 
-   \`\`\`bash
+   ```bash
    curl -sS -i --get --data-urlencode 'lab_probe=%ZZ' http://127.0.0.1:8001/
-   \`\`\`
+   ```
 
    Ожидается штатный ответ обнаруженного маршрута. Если параметр игнорируется, это тоже результат; не подбирайте изменяющие endpoints ради генерации исключения.
 
 3. Сравнить оба ответа с baseline 404 по status, заголовкам, размеру, HTML title, наличию traceback, абсолютных путей, Django settings и имён модулей. Команды сохраняют заголовки и тела отдельно, выводят status line, размер и диагностические маркеры:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D /tmp/lab01-baseline.headers -o /tmp/lab01-baseline.body http://127.0.0.1:8001/__recon_missing_not_found__/
    curl -sS -D /tmp/lab01-query.headers -o /tmp/lab01-query.body --get --data-urlencode 'lab_probe=%ZZ' http://127.0.0.1:8001/
    printf '%s\n' '--- baseline status/headers ---'
@@ -61,15 +61,15 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
    wc -c /tmp/lab01-baseline.body /tmp/lab01-query.body
    printf '%s\n' '--- diagnostic markers ---'
    grep -Ein 'title>|Traceback|Exception Type|Exception Value|settings\.py|urlpatterns|Request Method|Request URL' /tmp/lab01-baseline.body /tmp/lab01-query.body || true
-   \`\`\`
+   ```
 
    head показывает HTTP status line, grep — выбранные заголовки и признаки debug page, wc -c — фактический размер тела. Сравните результаты вручную; отсутствие совпадений grep не заменяет просмотр HTML title и всего обезличенного тела.
 
 4. Зафиксировать вывод по фактическим ответам. Команда создаёт текстовую запись, которую затем можно приложить к паспорту тест-кейса:
 
-   \`\`\`bash
+   ```bash
    printf '%s\n' 'LAB-01: DEBUG information disclosure через проверенные внешние ошибки не подтверждён; traceback и внутренние сведения в ответах не обнаружены.' | tee /tmp/lab01-blackbox-conclusion.txt
-   \`\`\`
+   ```
 
    Используйте эту формулировку только если оба ответа действительно не содержат traceback и внутренних сведений. Если маркеры найдены, замените текст на конкретные наблюдения и приложите обезличенные артефакты. Не создавайте исключение искусственным повреждением БД.
 
@@ -99,36 +99,36 @@ curl -sS -i http://127.0.0.1:8001/__lab01_missing_not_found__/
 
 1. Изучите config/settings_vulnerable.py и фактический DJANGO_SETTINGS_MODULE процесса web. Поиск показывает только имена параметров, не значения секретов:
 
-   \`\`\`bash
+   ```bash
    rg -n 'DEBUG|ALLOWED_HOSTS|ROOT_URLCONF|MIDDLEWARE|handler404|handler500' config/settings_vulnerable.py config/settings.py
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import os; print('DJANGO_SETTINGS_MODULE=', os.environ.get('DJANGO_SETTINGS_MODULE', '<unset>'))"
-   \`\`\`
+   ```
 
 2. Проверьте эффективные значения DEBUG, ALLOWED_HOSTS, ROOT_URLCONF. Команда печатает только настройки, необходимые для оценки DEBUG exposure:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ALLOWED_HOSTS=', settings.ALLOWED_HOSTS); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"
-   \`\`\`
+   ```
 
 3. Установите, какие middleware и обработчики ошибок активны:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('MIDDLEWARE='); print('\\n'.join(settings.MIDDLEWARE)); print('HANDLER404=', getattr(settings, 'handler404', '<default>')); print('HANDLER500=', getattr(settings, 'handler500', '<default>'))"
-   \`\`\`
+   ```
 
 4. Сопоставьте traceback из HTTP-ответа с модулем и строкой исходного кода. Сначала найдите соответствующий request в логах контейнера, затем откройте только упомянутый исходный файл:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml logs --tail=150 web | grep -Ein 'Traceback|Exception|__recon_missing_not_found__|__lab01_missing_not_found__' || true
-   \`\`\`
+   ```
 
    Если приложение не пишет traceback в server log, зафиксируйте отсутствие серверного события; не создавайте исключение искусственным повреждением БД.
 
 5. Проверьте, не является ли раскрытие результатом отдельного debug endpoint или reverse proxy, а не Django DEBUG:
 
-   \`\`\`bash
+   ```bash
    rg -n 'DEBUG|debug_toolbar|technical_404|technical_500|error_page|proxy_intercept_errors|handler404|handler500' config nginx transfer
-   \`\`\`
+   ```
 
    Сопоставьте найденные настройки с фактическим HTTP-ответом. Одного совпадения строки DEBUG в файле недостаточно для подтверждения внешней экспозиции.
 
@@ -177,45 +177,45 @@ sha256sum lab01-debug.headers lab01-debug.html
 
 1. Установить DEBUG=False в production-конфигурации. После изменения проверьте наличие явного значения в исправленной конфигурации, не полагаясь только на файл vulnerable settings:
 
-   \`\`\`bash
+   ```bash
    rg -n '^[[:space:]]*DEBUG[[:space:]]*=' config/settings.py config/settings_production.py config
-   \`\`\`
+   ```
 
 2. Хранить секреты в окружении/secret store, не в исходниках. Для проверки конфигурации используйте только безопасный индикатор наличия, не печатайте значение SECRET_KEY:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY))"
-   \`\`\`
+   ```
 
 3. Настроить корректные ALLOWED_HOSTS, безопасную обработку 404/500 и серверное журналирование. Команда показывает только связанные настройки и не раскрывает секреты:
 
-   \`\`\`bash
+   ```bash
    rg -n 'ALLOWED_HOSTS|handler404|handler500|LOGGING|DEBUG' config nginx
-   \`\`\`
+   ```
 
 4. Перезапустить исправленную конфигурацию. Команды выполняются из корня checkout на Docker-хосте:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml -f compose.vulnerable.yaml down
    docker compose -f compose.yaml up -d --build
    docker compose -f compose.yaml ps
-   \`\`\`
+   ```
 
 5. Повторить тот же запрос: ожидается стандартная 404/500 без traceback и внутренних путей:
 
-   \`\`\`bash
+   ```bash
    curl -sS -D /tmp/lab01-fixed.headers -o /tmp/lab01-fixed.body http://127.0.0.1:8000/__recon_missing_not_found__/
    head -n 1 /tmp/lab01-fixed.headers
    grep -Ein 'Traceback|Exception Type|Exception Value|settings\.py|urlpatterns|Request Method|Request URL' /tmp/lab01-fixed.body || true
    wc -c /tmp/lab01-fixed.body
-   \`\`\`
+   ```
 
 6. Проверить, что диагностические подробности доступны только в локальной разработке и не отдаются внешнему клиенту. Сверьте effective DEBUG и повторите безопасный GET:
 
-   \`\`\`bash
+   ```bash
    docker compose -f compose.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG)"
    curl -sS -i http://127.0.0.1:8000/__recon_missing_not_found__/
-   \`\`\`
+   ```
 
    Ожидается DEBUG=False и стандартная ошибка без внутренней диагностики. Если production settings имеют другое имя, используйте фактический модуль, который указан в контейнере.
 
