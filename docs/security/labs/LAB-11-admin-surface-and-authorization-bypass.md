@@ -271,7 +271,6 @@ curl -sS -i http://127.0.0.1:8001/
 curl -sS -i http://127.0.0.1:8001/accounts/login/
 curl -sS -i http://127.0.0.1:8001/accounts/register/
 ffuf -u http://127.0.0.1:8001/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 5 -t 5 -noninteractive
-ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 2 -t 2 -noninteractive
 ```
 
 **Пояснение каждой команды:**
@@ -282,10 +281,9 @@ ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Con
 - `curl -sS -i http://127.0.0.1:8001/robots.txt` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/robots.txt`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
 - `curl -sS -i http://127.0.0.1:8001/sitemap.xml` — Отправляет HTTP-запрос на `http://127.0.0.1:8001/sitemap.xml`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers.
 - `ffuf -u http://127.0.0.1:8001/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 5 -t 5 -noninteractive` — `ffuf` выполняет ограниченный discovery: `FUZZ` заменяется словами из `-w`, `-mc` включает статусы, `-fc` исключает статусы, `-rate` ограничивает скорость, `-t` задаёт потоки.
-- `ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc all -fc 404 -rate 2 -t 2 -noninteractive` — `ffuf` выполняет ограниченный discovery: `FUZZ` заменяется словами из `-w`, `-mc` включает статусы, `-fc` исключает статусы, `-rate` ограничивает скорость, `-t` задаёт потоки.
 
 
-Вторая команда ffuf проверяет ограниченный префикс изолированных LAB routes. Результат ffuf — кандидат; подтвердите его HTTP-запросами ниже.
+Командный сценарий выше намеренно не угадывает и не перебирает скрытый префикс `/_lab/`. Запускайте дополнительный перебор `/_lab/FUZZ` из подраздела 5.2 только если этот префикс уже был независимо обнаружен через DEBUG-страницу, опубликованный ресурс или другое сохранённое Blackbox evidence. Иначе отметьте изолированный fixture как не обнаруженный Blackbox и подтвердите его только на Whitebox.
 
 
 ### 5.6 Проверка обхода административной авторизации
