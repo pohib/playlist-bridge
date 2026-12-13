@@ -42,7 +42,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up
 
 Положительный результат — ответ содержит подробную Django debug page с внутренними деталями. Сохранить минимальный обезличенный фрагмент, замаскировать SECRET_KEY, tokens, cookies и пользовательские данные. Только после этого переходить к Whitebox и проверять DEBUG/configuration.
 
-### 3.1. Разведка и baseline: команды из Kali
+### Командный сценарий: разведка и baseline
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -71,7 +71,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Эксплуатация в рамках этой LAB — получение debug-страницы через обычный HTTP-запрос, не извлечение секретов. Сопоставьте один запрос и один ответ, укажите, какие именно сведения раскрыты и кому доступен endpoint (анонимно или после входа).
 
-### 5.1. Безопасное подтверждение и сохранение HTTP-доказательства
+### Командный сценарий: безопасное подтверждение и доказательства
 
 ```bash
 curl -sS http://127.0.0.1:8001/__lab01_missing_not_found__/ | grep -Ein 'Django tried these URL patterns|URLconf|urlpatterns|Request Method|Request URL|Exception Type|Exception Value|Traceback'
@@ -99,7 +99,7 @@ sha256sum lab01-debug.headers lab01-debug.html
 5. Повторить тот же запрос: ожидается стандартная 404/500 без traceback и внутренних путей.
 6. Проверить, что диагностические подробности доступны только в локальной разработке и не отдаются внешнему клиенту.
 
-### 7.1. Whitebox-проверка конфигурации и retest
+### Командный сценарий: Whitebox-проверка и retest
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('DEBUG=', settings.DEBUG); print('ROOT_URLCONF=', settings.ROOT_URLCONF)"

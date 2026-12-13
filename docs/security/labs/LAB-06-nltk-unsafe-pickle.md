@@ -44,7 +44,7 @@ ffuf выдаёт только кандидатов. Подтвердите ка
 
 Для подтверждения именно upstream CVE используйте отдельный изолированный маршрут LAB `POST /_lab/cve/nltk-model/`, указанный в начале руководства как контрольная точка Whitebox. Это специальный PoC endpoint, а не утверждение о том, что штатная загрузка Playlist Bridge обрабатывает NLTK-модели. В Blackbox сначала обнаружьте маршрут через доступную навигацию, HTML/JS, OpenAPI или ограниченный discovery; если маршрут не обнаружен, зафиксируйте это ограничение и не подменяйте его предположением. Затем отправьте benign payload командой `curl -F` из Приложения A; Burp Repeater — необязательная альтернатива. Положительное доказательство — ответ содержит `deserialization_path=TransitionParser.parse` и ожидаемый marker; это подтверждает достижение upstream vulnerable method на изолированном endpoint, но само по себе не доказывает уязвимость штатного бизнес-workflow. Сохранить обезличенные request/response, точную версию NLTK и SHA-256 payload. Не используйте сторонние pickle и не расширяйте PoC.
 
-### 3.1. Разведка загрузочного workflow
+### Командный сценарий: разведка загрузочного workflow
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -91,7 +91,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 - Условия: endpoint достижим, файл контролируется атакующим, уязвимая реализация присутствует.
 - Не утверждать, что штатная бизнес-функция Playlist Bridge использует NLTK, если это не доказано.
 
-### 6.1. Создание и отправка безопасного marker-payload
+### Командный сценарий: создание и отправка безопасного marker-payload
 
 ```bash
 python3 - <<'PY'
@@ -109,7 +109,7 @@ with open("lab06-benign-model.pkl", "wb") as stream:
 PY
 file lab06-benign-model.pkl
 sha256sum lab06-benign-model.pkl
-curl -sS -i -b reader.cookies -F 'model=@lab06-benign-model.pkl;filename=lab06-benign-model.pkl;type=application/octet-stream' http://127.0.0.1:8001/_lab/cve/nltk-model/
+curl -sS -D lab06-nltk.headers -o lab06-nltk.json -b reader.cookies -F 'model=@lab06-benign-model.pkl;filename=lab06-benign-model.pkl;type=application/octet-stream' http://127.0.0.1:8001/_lab/cve/nltk-model/
 rm -f lab06-benign-model.pkl
 ```
 
@@ -120,7 +120,7 @@ rm -f lab06-benign-model.pkl
 
 Для устранения CVE-2026-78683 минимальная исправленная версия — NLTK `3.10.0`; однако для актуального защищённого развёртывания не следует останавливаться на `3.10.0`: использовать поддерживаемую версию не ниже `3.10.3` с учётом последующих исправлений небезопасной pickle-десериализации и проверять актуальные advisories перед фиксацией версии. По возможности полностью исключить загрузку pickle из недоверенных источников, контролировать происхождение и целостность моделей, ограничить права процесса и вынести обработку моделей в изолированный worker. Пересобрать образ, проверить фактическую версию и повторить тот же payload: запрещённый global должен отклоняться до создания marker-файла. Отдельно проверить легитимный импорт доверенной модели.
 
-### 7.1. Проверка версии NLTK и retest
+### Командный сценарий: проверка версии NLTK и retest
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print('NLTK:', nltk.__version__)"

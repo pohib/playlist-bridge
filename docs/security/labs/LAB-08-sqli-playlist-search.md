@@ -69,7 +69,7 @@ curl -sS "http://127.0.0.1:8001/api/v1/openapi.json" | jq -r '.paths | keys[] | 
 
 Результаты `curl` выводятся прямо в терминал. HTTP request/response смотрите в DevTools → Network; для повторения используйте `curl` из Приложения A. Burp Repeater — необязательная альтернатива. Автоматически создавать evidence-каталоги или TXT не требуется.
 
-### 3.1. Разведка поискового workflow
+### Командный сценарий: разведка поискового workflow
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/library/
@@ -81,11 +81,11 @@ curl -sS http://127.0.0.1:8001/library/ | grep -Ein '<form|search|title|query'
 
 
 
-### 3.3. Baseline, boolean probe и ORM negative control
+### Командный сценарий: baseline, boolean probe и ORM negative control
 
 ```bash
 curl -sS -i -b reader.cookies --get --data-urlencode 'title=LAB DAST reader private playlist' http://127.0.0.1:8001/_lab/sqli/playlists/
-curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/sqli/playlists/
+curl -sS -D lab08-sqli.headers -o lab08-sqli.json -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/sqli/playlists/
 curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http://127.0.0.1:8001/_lab/reference/sqli/playlists/
 ```
 
@@ -93,7 +93,7 @@ curl -sS -i -b reader.cookies --get --data-urlencode "title=' OR 1=1 -- " http:/
 
 
 
-### 3.4. Ограниченная проверка sqlmap
+### Командный сценарий: ограниченная проверка sqlmap
 
 ```bash
 sqlmap -u 'http://127.0.0.1:8001/_lab/sqli/playlists/?title=LAB' --load-cookies=reader.cookies -p title --risk=1 --level=1 --threads=1 --technique=BE --batch --flush-session
@@ -131,7 +131,7 @@ rg -n показывает путь и номер строки; сопостав
 
 Использовать ORM или параметризованные запросы; сохранять фильтрацию по владельцу на сервере; не конкатенировать пользовательский ввод в SQL. Повторить обычный запрос и payload на обоих маршрутах. Уязвимый маршрут после исправления должен быть удалён/переведён на безопасную реализацию; чужие записи не должны появляться.
 
-### 6.1. Whitebox, regression и retest
+### Командный сценарий: Whitebox, regression и retest
 
 ```powershell
 rg -n "SELECT id, title, provider|WHERE profile_id|secure_playlist_search_reference" transfer

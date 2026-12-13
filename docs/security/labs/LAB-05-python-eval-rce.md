@@ -42,7 +42,7 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "http://127.0.0.
 
 Только на изолированном vulnerable стенде использовать фиксированный marker PoC, который выводит LAB-RCE-OK и не читает файлы, переменные окружения, секреты, не открывает сеть и не меняет систему вне временного процесса. Сохранить запрос/ответ, timestamp и SHA-256 артефакта. Не расширять payload до интерактивной оболочки или произвольного доступа.
 
-### 3.1. Разведка форм и API
+### Командный сценарий: разведка форм и API
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -83,11 +83,11 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Фактический вывод теста является доказательством только после успешного запуска. Зафиксируйте тестовую команду и commit SHA.
 
-### 6.1. Безопасный PoC выполнения выражения
+### Командный сценарий: безопасный PoC выполнения выражения
 
 ```bash
 curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=1+1' http://127.0.0.1:8001/_lab/rce/evaluate/
-curl -sS -i -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-CLI-MARKER')" http://127.0.0.1:8001/_lab/rce/evaluate/
+curl -sS -D lab05-rce.headers -o lab05-rce.json -b reader.cookies -X POST --data-urlencode "expression=__import__('builtins').str('LAB-RCE-CLI-MARKER')" http://127.0.0.1:8001/_lab/rce/evaluate/
 curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=__import__(invalid)' http://127.0.0.1:8001/_lab/rce/evaluate/
 ```
 
@@ -105,7 +105,7 @@ curl -sS -i -b reader.cookies -X POST --data-urlencode 'expression=__import__(in
 
 Удалить eval для недоверенного ввода. Если требуется вычисление выражений — определить ограниченную грамматику и безопасный AST evaluator с allowlist узлов/операторов. Не пытаться фильтровать опасные слова регулярными выражениями. После исправления повторить тот же маркерный запрос: он должен быть отклонён без создания процесса; легитимные выражения должны работать.
 
-### 8.1. Whitebox и retest после устранения eval
+### Командный сценарий: Whitebox и retest после устранения eval
 
 ```powershell
 rg -n "eval\(|insecure_expression_evaluator" transfer config

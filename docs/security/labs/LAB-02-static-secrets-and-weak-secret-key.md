@@ -38,7 +38,7 @@ curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|src)="[^"]+"'
 
 Положительное Blackbox-доказательство — секретное значение фактически присутствует в HTTP-ответе, публичном статическом ресурсе или диагностической странице. Не пытаться применять найденные токены к внешним провайдерам. Если ничего не найдено, результат — «утечка через проверенные внешние поверхности не подтверждена»; конфигурационный риск SECRET_KEY проверяется отдельно на Whitebox-этапе.
 
-### 3.1. Разведка публичной поверхности
+### Командный сценарий: разведка публичной поверхности
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -73,7 +73,7 @@ sha256sum lab02-app.js
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('SECRET_KEY_SET=', bool(settings.SECRET_KEY)); print('SECRET_KEY_LENGTH=', len(settings.SECRET_KEY))"
 ```
 
-### 4.1. Whitebox: поиск источников и эффективная конфигурация
+### Командный сценарий: Whitebox-поиск и эффективная конфигурация
 
 ```powershell
 git branch --show-current
@@ -107,7 +107,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 5. Проверить эффективную конфигурацию внутри контейнера, не печатая значения.
 6. Повторить Blackbox-поиск и Whitebox-аудит; подтвердить, что старые значения отозваны.
 
-### 7.1. Retest после ротации секретов
+### Командный сценарий: retest после ротации секретов
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml down

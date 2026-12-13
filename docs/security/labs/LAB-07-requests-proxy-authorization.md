@@ -81,7 +81,7 @@ CI запускает обе версии раздельно: уязвимую �
 
 **Результат по Playlist Bridge:** подтверждён реальный пользовательский call path от авторизованного поиска каталога до `requests.get()` для iTunes/Deezer; эти вызовы не отключают автоматические redirects. В то же время пользователь не задаёт URL назначения, а наличие proxy credentials в URL userinfo и контролируемого HTTPS redirect в рабочем окружении не доказано. Поэтому reachability до HTTP-клиента подтверждена, но эксплуатационная цепочка CVE и фактическая утечка Proxy-Authorization на стороне приложения остаются неподтверждёнными. Уязвимая Requests 2.30.0 устанавливается только vulnerable overlay; обычная `requirements.txt` требует Requests `>=2.34.2,<3`.
 
-### 3.1. Разведка исходящих HTTP-интеграций
+### Командный сценарий: разведка исходящих HTTP-интеграций
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -93,17 +93,17 @@ grep -RniE 'requests\.(get|post|request)|Session\(|allow_redirects|proxies=' tra
 
 
 
-### 3.4. Offline probe: анализ PreparedRequest
+### Командный сценарий: offline probe и анализ PreparedRequest
 
 ```bash
-curl -sS -i -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
+curl -sS -D lab07-requests.headers -o lab07-requests.json -b reader.cookies -X POST http://127.0.0.1:8001/_lab/cve/requests-redirect/
 ```
 
 Ответ показывает версию Requests и `proxy_authorization_prepared`. Endpoint не открывает socket: он доказывает только наличие заголовка в PreparedRequest при моделировании redirect, но не получение заголовка origin-сервером.
 
 
 
-### 3.5. Изолированный loopback PoC без внешней сети
+### Командный сценарий: loopback PoC без внешней сети
 
 В корне checkout на тестовой машине:
 
@@ -151,7 +151,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 
 Обновить Requests как минимум до `2.31.0` (версия, исправляющая CVE-2023-32681), предпочтительно — до актуального поддерживаемого релиза, закреплённого в lock-файле и регулярно проверяемого SCA. Не помещать proxy credentials в URL userinfo, если доступна безопасная конфигурация; не передавать `Proxy-Authorization` origin-серверу, ограничить redirect destinations и схемы, а также не пересылать credentials при смене доверенной зоны. Повторить offline probe на исправленной версии и проверить штатные HTTP-интеграции. Не выполнять внешнюю передачу заголовков.
 
-### 6.1. Проверка версии Requests и retest
+### Командный сценарий: проверка версии Requests и retest
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import requests; print('Requests:', requests.__version__)"

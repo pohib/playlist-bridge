@@ -181,7 +181,7 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt \
 | S1 без permissions | Только разрешённые staff-функции; is_staff сам по себе не даёт superuser-доступ |
 | SU | Доступ в пределах административной политики |
 
-### 5.6. Командная разведка обнаруженных маршрутов
+### Командный сценарий: разведка административной поверхности
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -202,7 +202,7 @@ ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Con
 
 1. Защищённый маршрут этой версии — `GET /control/`.
 2. Выполнить baseline под staff: `curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/`.
-3. Повторить тот же GET под reader: `curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/`.
+3. Повторить тот же GET под reader: `curl -sS -D lab11-reader-control.headers -o lab11-reader-control.body -b reader.cookies http://127.0.0.1:8001/control/`.
 4. Сравнить status, Location и body; не переносить cookie между ролями.
 4. Повторить для каждого обнаруженного раздела чтения и отдельно для POST-only операций. Не отправлять destructive POST.
 5. Проверить прямой запрос без открытия страницы в браузере.
@@ -216,13 +216,13 @@ ffuf -u http://127.0.0.1:8001/_lab/FUZZ -w /usr/share/seclists/Discovery/Web-Con
 
 Если ограниченный content discovery выявил /_lab/admin/, просмотреть результат ffuf в терминале и проверить путь вручную. Для лабораторного стенда ожидается, что этот путь отвечает только после аутентификации, но не проверяет staff/permission:
 
-Выполните точную команду для reader: `curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/`, затем контроль защищённой панели: `curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/`. Сравните JSON-поля `is_staff`, `is_superuser`, `staff_accounts` и `total_accounts` с redirect/denial защищённого маршрута. Cookie между ролями не переносите.
+Выполните точную команду для reader: `curl -sS -D lab11-reader-admin.headers -o lab11-reader-admin.json -b reader.cookies http://127.0.0.1:8001/_lab/admin/`, затем контроль защищённой панели: `curl -sS -i -b reader.cookies http://127.0.0.1:8001/control/`. Сравните JSON-поля `is_staff`, `is_superuser`, `staff_accounts` и `total_accounts` с redirect/denial защищённого маршрута. Cookie между ролями не переносите.
 
 Проверку защищённой панели выполняйте только если /control/ ранее действительно обнаружен в навигации/HTTP history. Используйте отдельную сессию тестового U1 в браузере и DevTools Network; Burp — необязательная альтернатива.
 
 Просмотреть ответ лабораторного обработчика с полями panel, authenticated_user, is_staff, is_superuser, staff_accounts и total_accounts. Сравнить его с ответом защищённой панели. Ожидаемая демонстрация: U1 (is_staff=false) получает минимальный административный список на лабораторном пути, а защищённая панель отклоняет U1. Это подтверждает CWE-862 только для лабораторного обработчика, но не доказывает обход реального /control/.
 
-### 6.3. Сравнение ответов для разных ролей
+### Командный сценарий: сравнение ответов для разных ролей
 
 ```bash
 curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/admin/
@@ -344,7 +344,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Не удаляйте пользователей без префикса `lab11-temp-` и не удаляйте записи, если они не являются staff и superuser одновременно.
 
-### 7.4. Контролируемая проверка login/throttling
+### Командный сценарий: login/throttling без password spraying
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/accounts/login/
@@ -482,7 +482,7 @@ LAB-11 объединяет несколько независимых прове
 
 **Закрытие LAB:** U1 не получает данные ни на одном реальном `/control/*` endpoint; U1 не может выполнять admin mutations; staff получает только разрешённые функции; SU получает ожидаемый доступ; weak-password risk оценён отдельно; throttle и audit подтверждены; лабораторный endpoint остаётся недоступен в protected URLconf.
 
-### 11.1. Автоматизированная проверка и retest
+### Командный сценарий: автоматизированная проверка и retest
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests

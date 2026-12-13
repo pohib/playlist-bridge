@@ -43,7 +43,7 @@ ffuf -w /usr/share/seclists/Discovery/Web-Content/common.txt -u "http://127.0.0.
 
 Положительное доказательство — сессия `lab_dast_reader` получает HTTP 200 и уникальное содержимое приватного объекта `lab_dast_owner`. Зафиксировать только раскрытые поля и synthetic UUID. Повторить с несуществующим UUID как контроль 404 и с защищённой конфигурацией после исправления. Для других операций (изменение/удаление) использовать только отдельные обратимые synthetic objects; чтение не доказывает возможность записи.
 
-### 3.1. Разведка объектных маршрутов
+### Командный сценарий: разведка объектных маршрутов
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/library/
@@ -76,12 +76,12 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Ожидаемая структура теста: owner читает свой объект; tester также читает чужой объект на vulnerable view. Убедитесь, что тест действительно проверяет уникальное содержимое, а не только HTTP 200.
 
-### 6.1. Сравнение owner/reader и подтверждение IDOR
+### Командный сценарий: сравнение owner/reader и подтверждение IDOR
 
 ```bash
 curl -sS -i -b owner.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
 curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/40000000-0000-4000-8000-000000000002/
-curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
+curl -sS -D lab04-idor.headers -o lab04-idor.json -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
 curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000-0000-4000-8000-000000000099/
 ```
 
@@ -100,7 +100,7 @@ curl -sS -i -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/50000000
 
 Получать объект из queryset, уже ограниченного текущим профилем, либо применять централизованную object-level policy. Повторить запросы `lab_dast_owner`/`lab_dast_reader`: собственный объект доступен; чужой возвращает согласованный 404/403. Проверить экспорт, вложенные треки, update/delete endpoints и регрессионные тесты.
 
-### 8.1. Retest авторизации на защищённом маршруте
+### Командный сценарий: retest авторизации на защищённом маршруте
 
 ```bash
 curl -sS -i -b owner.cookies http://127.0.0.1:8000/library/30000000-0000-4000-8000-000000000001/

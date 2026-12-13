@@ -149,7 +149,7 @@ x" onmouseover="alert(1)
 
 Если автоматический HTTP-маркер сработал, а браузерная проверка не выполнялась, результат формулируется как подтверждённый HTML-attribute breakout / потенциальный XSS, но не как доказанное выполнение JavaScript.
 
-### 5.1.1. Командная разведка и проверка версии
+### Командный сценарий: разведка и проверка версии Django
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -166,7 +166,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "im
 
 
 
-### 5.2.1. HTTP-проверка template filter
+### Командный сценарий: HTTP-проверка template filter
 
 ```bash
 curl -sS --get --cookie reader.cookies --data-urlencode 'text=x" data-lab-xss="1' --data-urlencode 'limit=18' http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/ -o lab12-filter.html
@@ -175,7 +175,7 @@ grep -F '<div id="lab-preview" data-preview="x" data-lab-xss="1">' lab12-filter.
 
 
 
-### 5.2b.1. HTTP-проверка Truncator.chars(html=True)
+### Командный сценарий: HTTP-проверка Truncator.chars(html=True)
 
 ```bash
 curl -sS --get --cookie reader.cookies --data-urlencode 'text=x" data-lab-xss="1' --data-urlencode 'limit=18' --data-urlencode 'method=truncator' http://127.0.0.1:8001/_lab/cve/django-truncatechars-html/ -o lab12-truncator.html
@@ -250,7 +250,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
 
 Закрытие LAB допускается только после фактического исправленного retest. Успешный CI на уязвимой версии подтверждает воспроизводимость дефекта, а не его устранение.
 
-### 9.1. Командный retest исправленной версии
+### Командный сценарий: retest исправленной версии
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python scripts/security/verify_lab12_fixed_django.py

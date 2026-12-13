@@ -47,7 +47,7 @@ OpenAPI/HTML/ffuf формируют только кандидатов. Кажд
 
 Положительное доказательство — сервер отвечает redirect status и Location указывает на внешний host, полностью контролируемый тестовым значением. Зафиксировать исходный и изменённый request/response. Не открывать target и не объявлять open redirect по одному отражённому параметру без фактического redirect response.
 
-### 3.1. Разведка redirect-параметров
+### Командный сценарий: разведка redirect-параметров
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -59,10 +59,10 @@ Fixture принимает GET-параметр `next` на `/_lab/redirect/`. �
 
 
 
-### 3.3. Контролируемая проверка внешнего и внутреннего redirect
+### Командный сценарий: контролируемая проверка внешнего и внутреннего redirect
 
 ```bash
-curl -sS -D - -o /dev/null --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/
+curl -sS -D lab10-redirect.headers -o lab10-redirect.body --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8001/_lab/redirect/
 curl -sS -D - -o /dev/null --get --data-urlencode 'next=/accounts/login/' http://127.0.0.1:8001/_lab/redirect/
 ```
 
@@ -108,7 +108,7 @@ rg -n выводит файл и номер строки совпадения. �
 
 Повторить исходный запрос с внешним next. Ожидается отказ 400/403 либо безопасный redirect на разрешённый адрес. Проверить относительный разрешённый путь и варианты //host, https://host, javascript: и URL с userinfo; не переходить по ним. Убедиться, что штатные внутренние переходы продолжают работать.
 
-### 7.1. Retest защищённого профиля
+### Командный сценарий: retest защищённого профиля
 
 ```powershell
 curl.exe -sS -D - -o NUL --get --data-urlencode 'next=https://redirect-target.invalid/lab-proof' http://127.0.0.1:8000/_lab/redirect/

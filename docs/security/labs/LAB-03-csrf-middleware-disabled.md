@@ -45,7 +45,7 @@ ffuf здесь только формирует список кандидато�
 
 Если уязвимый обработчик обнаружен в ходе HTTP discovery или ограниченного локального content discovery, повторить контрольный POST без CSRF и сохранить ответ. Положительное доказательство — сервер принимает изменяющий запрос без токена и состояние синтетического объекта действительно меняется. Затем отдельно проверить cross-site достижимость в локальной тестовой origin-среде и cookie SameSite/Secure.
 
-### 3.1. Разведка форм и изменяющих операций
+### Командный сценарий: разведка форм и изменяющих операций
 
 ```bash
 curl -sS -i http://127.0.0.1:8001/
@@ -84,10 +84,10 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 
 Зафиксируйте фактический вывод. В тесте должны быть две ветки: vulnerable POST без токена проходит; контрольная конфигурация с middleware отклоняет запрос без токена и принимает с корректным токеном.
 
-### 6.1. Контролируемый POST без CSRF-токена и контроль сессии
+### Командный сценарий: POST без CSRF-токена и контроль сессии
 
 ```bash
-curl -sS -i -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-CLI-PROOF' http://127.0.0.1:8001/_lab/csrf/change-state/
+curl -sS -D lab03-csrf.headers -o lab03-csrf.json -b reader.cookies -X POST --data-urlencode 'value=LAB-CSRF-CLI-PROOF' http://127.0.0.1:8001/_lab/csrf/change-state/
 curl -sS -i -X POST --data-urlencode 'value=LAB-CSRF-NO-SESSION' http://127.0.0.1:8001/_lab/csrf/change-state/
 ```
 
@@ -106,7 +106,7 @@ curl -sS -i -X POST --data-urlencode 'value=LAB-CSRF-NO-SESSION' http://127.0.0.
 
 Включить CSRF middleware, убрать необоснованный `csrf_exempt`, использовать `{% csrf_token %}` и `X-CSRFToken` для AJAX, сохранять безопасные cookie attributes и origin validation. Повторить запрос без токена — ожидается 403; с корректным токеном — успешный результат. Повторить cross-site browser test и записать фактическое поведение cookie.
 
-### 8.1. Whitebox и retest защищённого маршрута
+### Командный сценарий: Whitebox и retest защищённого маршрута
 
 ```powershell
 docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.conf import settings; print('CSRF_MIDDLEWARE_ENABLED=', any('CsrfViewMiddleware' in item for item in settings.MIDDLEWARE))"
