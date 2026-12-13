@@ -366,17 +366,69 @@ curl -sS -i -b staff.cookies http://127.0.0.1:8001/control/
 
 ### 7.1 Подготовка одноразовой учётной записи
 
-Создание временной SU-fixture для login/throttle — подготовительная операция на машине-хосте, не часть Blackbox-проверки. Не изменять существующего администратора. Создать уникальный username через команду A.3; пароль вводится интерактивно и не попадает в shell history, Git, CI variables или скриншоты. Убедиться, что учётная запись имеет is_staff=True и is_superuser=True. ORM creation обходит password validators, поэтому эта fixture не подтверждает CWE-521. После теста удалить её либо заменить пароль на случайный длинный.
+Создание временной SU-fixture для login/throttle — подготовительная операция на машине-хосте, не часть Blackbox-проверки. Не изменять существующего администратора. Команда ниже создаёт отдельную учётную запись lab11-temp-admin; пароль вводится скрыто и не попадает в shell history, Git, CI variables или скриншоты:
+
+\`\`\`bash
+read -rsp 'Temporary password for lab11-temp-admin: ' LAB11_TEMP_PASSWORD
+printf '\\n'
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec -e LAB11_TEMP_PASSWORD="$LAB11_TEMP_PASSWORD" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User=get_user_model(); user,_=User.objects.get_or_create(username='lab11-temp-admin'); user.is_active=True; user.is_staff=True; user.is_superuser=True; user.set_password(os.environ['LAB11_TEMP_PASSWORD']); user.save()"
+unset LAB11_TEMP_PASSWORD
+\`\`\`
+
+Убедиться, что учётная запись имеет is_staff=True и is_superuser=True:
+
+\`\`\`bash
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; user=get_user_model().objects.get(username='lab11-temp-admin'); print('is_staff=', user.is_staff, 'is_superuser=', user.is_superuser)"
+\`\`\`
+
+ORM creation обходит password validators, поэтому эта fixture не подтверждает CWE-521. После теста удалить только lab11-temp-admin командой очистки в конце раздела 7.3 либо заменить пароль на случайный длинный.
 
 В протокол записать только username тестовой учётной записи, её роль и факт создания fixture; сам пароль не сохранять в отчёте. На Kali подготовить отдельный профиль браузера или отдельный cookie jar для этого аккаунта.
 
 ### 7.2 Разведка login flow
 
-1. Если login route ещё не найден, обнаружить его по ссылке входа в интерфейсе, HTML form action и DevTools Network (Burp HTTP history — необязательная альтернатива). Не начинайте с готового URL из этого документа.
-2. Откройте форму в браузере Kali и зафиксируйте штатный GET request/response в DevTools Network; Burp Proxy — необязательная альтернатива.
-3. Зафиксировать форму, имена полей, CSRF cookie/token, Content-Type, редиректы и нейтральность сообщений об ошибке.
-4. Выполнить один заведомо неверный вход для собственного одноразового username. Зафиксировать status, текст ошибки и соответствующее audit event; пароль не сохранять.
-5. Сравнить ответ для случайного несуществующего username, чтобы проверить, не раскрывает ли приложение существование учётной записи.
+1. Если login route ещё не найден, обнаружить его по ссылке входа в интерфейсе, HTML form action и DevTools Network. Для первичной проверки сохраните главную страницу и извлеките форму:
+
+   \`\`\`bash
+   curl -sS -o lab11-login-home.html http://127.0.0.1:8001/
+   grep -Ein 'login|sign.?in|accounts' lab11-login-home.html
+   grep -Eo 'action="[^"]+"' lab11-login-home.html | sort -u
+   \`\`\`
+
+2. Откройте форму в браузере Kali и зафиксируйте штатный GET request/response в DevTools Network. Команда сохраняет login form и начальные cookies:
+
+   \`\`\`bash
+   curl -sS -D lab11-login-get.headers -o lab11-login-get.html -c lab11-login.cookies http://127.0.0.1:8001/accounts/login/
+   head -n 1 lab11-login-get.headers
+   \`\`\`
+
+3. Зафиксировать форму, имена полей, CSRF cookie/token, Content-Type, редиректы и нейтральность сообщений об ошибке:
+
+   \`\`\`bash
+   grep -Ein '<form|input|csrf|username|password|type=' lab11-login-get.html
+   grep -iE '^(HTTP/|content-type:|set-cookie:|location:)' lab11-login-get.headers
+   \`\`\`
+
+   Не публикуйте значения Set-Cookie/CSRF. Запишите только имена cookie и атрибуты.
+
+4. Выполнить один заведомо неверный вход для собственного одноразового username lab11-temp-admin. Пароль не сохранять:
+
+   \`\`\`bash
+   curl -sS -D lab11-login-wrong.headers -o lab11-login-wrong.html -b lab11-login.cookies -c lab11-login.cookies --data-urlencode 'username=lab11-temp-admin' --data-urlencode 'password=Definitely-Wrong-LAB11' http://127.0.0.1:8001/accounts/login/
+   head -n 1 lab11-login-wrong.headers
+   grep -Ein 'invalid|incorrect|невер|парол|username|password' lab11-login-wrong.html
+   \`\`\`
+
+   Это одна ошибка входа для disposable fixture. Не повторяйте попытку, если в ответе уже присутствует throttling.
+
+5. Сравнить ответ для случайного несуществующего username, чтобы проверить, не раскрывает ли приложение существование учётной записи:
+
+   \`\`\`bash
+   curl -sS -D lab11-login-unknown.headers -o lab11-login-unknown.html -b lab11-login.cookies -c lab11-login.cookies --data-urlencode 'username=lab11-nonexistent-unique' --data-urlencode 'password=Definitely-Wrong-LAB11' http://127.0.0.1:8001/accounts/login/
+   diff -u <(grep -Eio 'invalid|incorrect|невер|парол|username|password' lab11-login-wrong.html | sort) <(grep -Eio 'invalid|incorrect|невер|парол|username|password' lab11-login-unknown.html | sort) || true
+   \`\`\`
+
+   Различие ответа может раскрывать существование учётной записи. Это только один запрос для каждого случая; не переходите к перебору username/password.
 
 ### 7.3 Контролируемая проверка password policy и throttling
 
