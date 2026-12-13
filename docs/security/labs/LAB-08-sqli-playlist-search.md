@@ -194,7 +194,7 @@ rg -n показывает путь и номер строки; сопостав
 3. Установить, где должен применяться профильный фильтр и как параметр пользователя попадает в SQL:
 
    ```bash
-   rg -n -C 5 'insecure_playlist_search_sql|request\\.GET|request\\.POST|cursor\\.execute|execute\\(' transfer/vulnerable_views.py
+   rg -n -C 5 'insecure_playlist_search_sql|request\.GET|request\.POST|cursor\.execute|execute\(' transfer/vulnerable_views.py
    ```
 
 4. Сравнить с secure_playlist_search_reference, который использует Django ORM и фильтр профиля:
