@@ -136,13 +136,16 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
         "BROKEN-LAB-10": ("transfer/vulnerable_views.py", 206),
         "BROKEN-LAB-11": ("transfer/vulnerable_views.py", 294),
         "BROKEN-LAB-12": ("transfer/vulnerable_views.py", 314),
-        "BROKEN-LAB-13": ("transfer/vulnerable_views.py", 369),
-        "BROKEN-LAB-14": ("transfer/vulnerable_views.py", 481),
+        "BROKEN-LAB-13": ("transfer/vulnerable_views.py", 411, 412),
+        "BROKEN-LAB-14": ("transfer/vulnerable_views.py", 551, 553),
     }
     for result in run["results"]:
         physical = result["locations"][0]["physicalLocation"]
-        assert physical["artifactLocation"]["uri"] == expected_locations[result["ruleId"]][0]
-        assert physical["region"]["startLine"] == expected_locations[result["ruleId"]][1]
+        expected = expected_locations[result["ruleId"]]
+        assert physical["artifactLocation"]["uri"] == expected[0]
+        assert physical["region"]["startLine"] == expected[1]
+        if len(expected) == 3:
+            assert physical["region"]["endLine"] == expected[2]
 
     first = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-01")
     assert "partialFingerprints" not in first
@@ -157,6 +160,16 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
     django_result = next(item for item in run["results"] if item["ruleId"] == "BROKEN-LAB-12")
     assert django_result["properties"]["cve"] == "CVE-2026-115868"
     assert django_result["properties"]["cwe"] == "CWE-79"
+    rules_by_id = {rule["id"]: rule for rule in run["tool"]["driver"]["rules"]}
+    for lab_id, cve in (("13", "CVE-2026-132092"), ("14", "CVE-2026-124827")):
+        finding = next(item for item in run["results"] if item["ruleId"] == f"BROKEN-LAB-{lab_id}")
+        rule = rules_by_id[f"BROKEN-LAB-{lab_id}"]
+        assert finding["properties"]["severity"] == "critical"
+        assert finding["properties"]["cvss"] == "9.8"
+        assert finding["properties"]["cve"] == cve
+        assert rule["properties"]["severity"] == "critical"
+        assert rule["properties"]["security-severity"] == "9.8"
+        assert rule["properties"]["cvss"] == "9.8"
     assert "CWE-215" in next(
         rule for rule in run["tool"]["driver"]["rules"] if rule["id"] == "BROKEN-LAB-01"
     )["properties"]["tags"]

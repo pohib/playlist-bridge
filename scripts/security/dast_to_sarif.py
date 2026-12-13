@@ -92,20 +92,22 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
         "remediation": "Enforce server-side staff/superuser permissions on every administrative view and object; default-deny, audit authorization checks, and retest with ordinary, staff, and superuser roles.",
     },
     "13": {
-        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 369},
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 411, "end_line": 412},
         "title": "Django ORM range lookup SQL injection precondition",
         "cwe": "CWE-89",
         "cve": "CVE-2026-132092",
-        "severity": "high",
+        "severity": "critical",
+        "cvss": "9.8",
         "description": "Both upstream lookup preconditions were exercised: a percent-bearing alias with three range RHS values, and a bilateral __in lookup with a percent-bearing JSON key transform. Results were restricted to synthetic reader-owned records.",
         "remediation": "Upgrade Django to 6.1.4, 6.0.11, or 5.2.20 as appropriate; never derive ORM aliases or key transforms from untrusted input; validate range lookups to exactly two typed values.",
     },
     "14": {
-        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 481},
+        "source_location": {"uri": "transfer/vulnerable_views.py", "start_line": 551, "end_line": 553},
         "title": "Django RasterField server-side file write",
         "cwe": "CWE-73",
         "cve": "CVE-2026-124827",
-        "severity": "high",
+        "severity": "critical",
+        "cvss": "9.8",
         "description": "An authenticated reader caused GDAL to create a synthetic one-pixel TIFF when the lazy RasterField descriptor evaluated a user-influenced raster definition; the PoC confined output to a disposable temporary directory and did not execute it.",
         "remediation": "Upgrade Django to 6.1.4, 6.0.11, or 5.2.20 as appropriate; do not expose RasterField through admin, ModelForms, or writable serializers to untrusted users; reject untrusted raster definitions and validate GDAL paths/drivers.",
     },
@@ -120,8 +122,11 @@ LAB_METADATA: dict[str, dict[str, Any]] = {
     },
 }
 
-def _security_score(severity: str) -> str | None:
-    # Normalized GitHub severity bands, not CVSS scores.
+def _security_score(severity: str, cvss_score: str | None = None) -> str | None:
+    # Preserve the assessed CVSS score for findings that carry one; use
+    # normalized severity bands only when no finding-specific score exists.
+    if cvss_score is not None:
+        return cvss_score
     return {"critical": "9.5", "high": "8.0", "medium": "5.5", "low": "2.5"}.get(severity.lower())
 
 def _level(severity: str) -> str:
@@ -129,7 +134,8 @@ def _level(severity: str) -> str:
 
 def _result(rule_id: str, title: str, description: str, severity: str, artifact_uri: str,
             cwe: str | None = None, evidence: str | None = None,
-            properties: dict[str, Any] | None = None, start_line: int = 1) -> dict[str, Any]:
+            properties: dict[str, Any] | None = None, start_line: int = 1,
+            end_line: int | None = None) -> dict[str, Any]:
     message = description
     if evidence:
         message += f"\n\nEvidence: {evidence[:2000]}"
@@ -140,7 +146,7 @@ def _result(rule_id: str, title: str, description: str, severity: str, artifact_
         "locations": [{
             "physicalLocation": {
                 "artifactLocation": {"uri": artifact_uri, "uriBaseId": "%SRCROOT%"},
-                "region": {"startLine": start_line},
+                "region": {"startLine": start_line, **({"endLine": end_line} if end_line is not None else {})},
             }
         }],
         "properties": {"severity": severity, **(properties or {})},
@@ -399,13 +405,18 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         source_location = spec.get("source_location") or {}
         artifact_uri = str(source_location.get("uri", ""))
         start_line = source_location.get("start_line")
+        end_line = source_location.get("end_line")
         source_path = Path(artifact_uri)
+        source_line_count = len(source_path.read_text(encoding="utf-8").splitlines()) if source_path.is_file() else 0
         if (
             not artifact_uri
             or not source_path.is_file()
             or not isinstance(start_line, int)
             or start_line < 1
-            or start_line > len(source_path.read_text(encoding="utf-8").splitlines())
+            or start_line > source_line_count
+            or (end_line is not None and (
+                not isinstance(end_line, int) or end_line < start_line or end_line > source_line_count
+            ))
         ):
             raise ValueError(f"LAB-{lab_id}: invalid SARIF source location {artifact_uri!r}:{start_line!r}")
 
@@ -429,7 +440,8 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
                 "tags": ["security", "DAST", spec["cwe"], f"LAB-{lab_id}"] + ([spec["cve"]] if spec.get("cve") else []),
                 "severity": spec["severity"],
                 "precision": "very-high",
-                "security-severity": _security_score(spec["severity"]),
+                "security-severity": _security_score(spec["severity"], spec.get("cvss")),
+                **({"cvss": spec["cvss"]} if spec.get("cvss") else {}),
             },
         }
         properties = {
@@ -445,11 +457,13 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
         }
         if spec.get("cve"):
             properties["cve"] = spec["cve"]
+        if spec.get("cvss"):
+            properties["cvss"] = spec["cvss"]
         results.append(_result(
             rule_id, title, description, spec["severity"],
             artifact_uri, spec["cwe"],
             f"Request: {request['description']} | Response: {body[:1500]}",
-            properties, start_line,
+            properties, start_line, end_line,
         ))
     if seen != set(expected):
         missing = sorted(set(expected) - seen)
