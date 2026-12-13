@@ -98,13 +98,13 @@ curl -sS -D lab13-sitemap.headers -o lab13-sitemap.xml http://127.0.0.1:8001/sit
 ```bash
 printf '%s\n' '_lab' 'api' 'control' 'library' 'accounts' > lab13-prefixes.txt
 printf '%s\n' 'cve' 'sqli' 'django' > lab13-groups.txt
-printf '%s\n' 'django-range-lookup' 'django-rasterfield-write' 'playlists' > lab13-actions.txt
+printf '%s\n' 'range' 'lookup' 'query' 'search' 'filter' 'transform' 'playlists' > lab13-actions.txt
 ffuf -w lab13-prefixes.txt:P -w lab13-groups.txt:G -u 'http://127.0.0.1:8001/P/G/' -mode clusterbomb -mc all -fc 404 -rate 5 -t 5 -of json -o lab13-discovery-2.json
 ffuf -w lab13-prefixes.txt:P -w lab13-groups.txt:G -w lab13-actions.txt:A -u 'http://127.0.0.1:8001/P/G/A/' -mode clusterbomb -mc all -fc 404 -rate 5 -t 5 -of json -o lab13-discovery-3.json
 jq -r '.results[] | [.status,.url,.length] | @tsv' lab13-discovery-2.json lab13-discovery-3.json | sort -u
 ```
 
-Сопоставьте найденный маршрут с назначением LAB и подтвердите HTTP-метод. Если перебор его не обнаружил, проверьте URLconf только на Whitebox-этапе и запишите, что Blackbox не выявил endpoint.
+Сопоставьте найденные кандидаты с назначением LAB и подтвердите HTTP-метод. Словарь намеренно не содержит точный slug закрытого лабораторного handler. Если Blackbox не обнаружил этот маршрут, зафиксируйте отрицательный результат, а его регистрацию подтвердите только на Whitebox-этапе через URLconf. Не записывайте адрес, полученный из исходного кода, как результат Blackbox-разведки.
 
 ### 5.2 Fingerprint и проверка доступа
 

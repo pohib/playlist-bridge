@@ -87,13 +87,13 @@ curl -sS -D lab14-sitemap.headers -o lab14-sitemap.xml http://127.0.0.1:8001/sit
 ```bash
 printf '%s\n' '_lab' 'api' 'control' 'library' 'accounts' > lab14-prefixes.txt
 printf '%s\n' 'cve' 'gis' 'raster' 'upload' > lab14-groups.txt
-printf '%s\n' 'django-range-lookup' 'django-rasterfield-write' 'rasterfield' 'upload' > lab14-actions.txt
+printf '%s\n' 'raster' 'upload' 'convert' 'export' 'import' 'dataset' 'tiles' 'image' > lab14-actions.txt
 ffuf -w lab14-prefixes.txt:P -w lab14-groups.txt:G -u 'http://127.0.0.1:8001/P/G/' -mode clusterbomb -mc all -fc 404 -rate 5 -t 5 -of json -o lab14-discovery-2.json
 ffuf -w lab14-prefixes.txt:P -w lab14-groups.txt:G -w lab14-actions.txt:A -u 'http://127.0.0.1:8001/P/G/A/' -mode clusterbomb -mc all -fc 404 -rate 5 -t 5 -of json -o lab14-discovery-3.json
 jq -r '.results[] | [.status,.url,.length] | @tsv' lab14-discovery-2.json lab14-discovery-3.json | sort -u
 ```
 
-Сверьте найденный маршрут с формой/методом и только затем выполните следующий шаг. Если перебор не обнаружил endpoint, укажите это как ограничение Blackbox; Whitebox URL resolver не заменяет факт обнаружения.
+Сверьте найденные кандидаты с формой/методом. Словарь намеренно не содержит точный slug закрытого лабораторного handler. Если Blackbox не обнаружил этот маршрут, зафиксируйте отрицательный результат; регистрацию handler и его адрес подтвердите только на Whitebox-этапе через URL resolver. Не выдавайте адрес, извлечённый из исходного кода, за результат Blackbox-разведки.
 
 ### 5.3 Проверка метода и авторизации
 
