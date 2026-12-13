@@ -136,11 +136,11 @@ curl -sS -i "http://127.0.0.1:8001/accounts/register/"
 3. Подготовить отдельные cookie jars для reader и staff. Quickstart создаёт reader.cookies и staff.cookies. Для сравнения с SU создайте отдельную одноразовую superuser-учётную запись в локальной vulnerable базе; пароль вводится скрыто и передаётся контейнеру через временную переменную:
 
    ```bash
-   read -rsp 'Temporary password for lab_dast_superuser: ' LAB11_SUPERUSER_PASSWORD
+   read -rsp 'Temporary password for lab11-temp-superuser: ' LAB11_SUPERUSER_PASSWORD
    printf '\n'
-   docker compose -f compose.yaml -f compose.vulnerable.yaml exec -e LAB11_SUPERUSER_PASSWORD="$LAB11_SUPERUSER_PASSWORD" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User=get_user_model(); user,_=User.objects.get_or_create(username='lab_dast_superuser'); user.is_active=True; user.is_staff=True; user.is_superuser=True; user.set_password(os.environ['LAB11_SUPERUSER_PASSWORD']); user.save()"
+   docker compose -f compose.yaml -f compose.vulnerable.yaml exec -e LAB11_SUPERUSER_PASSWORD="$LAB11_SUPERUSER_PASSWORD" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User=get_user_model(); user,created=User.objects.get_or_create(username='lab11-temp-superuser'); assert created, 'lab11-temp-superuser already exists; inspect it and choose a new lab11-temp-* username before continuing'; user.is_active=True; user.is_staff=True; user.is_superuser=True; user.set_password(os.environ['LAB11_SUPERUSER_PASSWORD']); user.save()"
    curl -sS -c superuser.cookies http://127.0.0.1:8001/accounts/login/ >/dev/null
-   curl -sS -i -b superuser.cookies -c superuser.cookies --data-urlencode 'username=lab_dast_superuser' --data-urlencode "password=$LAB11_SUPERUSER_PASSWORD" http://127.0.0.1:8001/accounts/login/
+   curl -sS -i -b superuser.cookies -c superuser.cookies --data-urlencode 'username=lab11-temp-superuser' --data-urlencode "password=$LAB11_SUPERUSER_PASSWORD" http://127.0.0.1:8001/accounts/login/
    unset LAB11_SUPERUSER_PASSWORD
    test -r reader.cookies && test -r staff.cookies && test -r superuser.cookies
    ```
