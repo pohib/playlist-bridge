@@ -109,6 +109,19 @@ Bootstrap создаёт фиксированные синтетические U
 ## 4. Blackbox-гипотеза
 
 Если один и тот же объект доступен владельцу и постороннему аутентифицированному пользователю после подмены UUID, вероятно, backend не применяет object-level authorization. Не утверждайте изменение/удаление данных: этот маршрут подтверждает только чтение.
+### 3.4 Эксплуатация уязвимости в Blackbox
+
+Сравните доступ к синтетическому объекту владельца с обычной сессией reader. UUID создан bootstrap-скриптом LAB; запрос не меняет объект.
+
+```bash
+curl -sS -D lab04-exploit.headers -o lab04-exploit.json -b reader.cookies http://127.0.0.1:8001/_lab/idor/playlists/30000000-0000-4000-8000-000000000001/
+head -n 1 lab04-exploit.headers
+grep -F 'LAB DAST owner private playlist' lab04-exploit.json
+grep -F 'LAB DAST owner private track' lab04-exploit.json
+```
+
+Если reader получает объект и трек владельца, IDOR подтверждён. Для контроля выполните тот же запрос с owner cookie jar и сравните содержимое. Не подбирайте UUID за пределами синтетического набора.
+
 
 ## 5. Whitebox — первопричина
 
