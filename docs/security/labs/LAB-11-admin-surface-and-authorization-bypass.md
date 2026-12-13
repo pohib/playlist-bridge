@@ -410,7 +410,7 @@ head -n 1 lab11-control.headers
 ```bash
 read -rsp 'Temporary password for lab11-temp-admin: ' LAB11_TEMP_PASSWORD
 printf '\n'
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec -e LAB11_TEMP_PASSWORD="$LAB11_TEMP_PASSWORD" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User=get_user_model(); user,_=User.objects.get_or_create(username='lab11-temp-admin'); user.is_active=True; user.is_staff=True; user.is_superuser=True; user.set_password(os.environ['LAB11_TEMP_PASSWORD']); user.save()"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec -e LAB11_TEMP_PASSWORD="$LAB11_TEMP_PASSWORD" web python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User=get_user_model(); user,created=User.objects.get_or_create(username='lab11-temp-admin'); assert created, 'lab11-temp-admin already exists; stop and inspect the account before choosing another fixture name'; user.is_active=True; user.is_staff=True; user.is_superuser=True; user.set_password(os.environ['LAB11_TEMP_PASSWORD']); user.save()"
 unset LAB11_TEMP_PASSWORD
 ```
 
@@ -556,10 +556,10 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 Команда выводит только username и флаги роли для префикса временных fixtures; пароль и session data не выводятся. После завершения сценария удалите только временные учётные записи с ожидаемыми staff-флагами:
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; User=get_user_model(); qs=User.objects.filter(username__startswith='lab11-temp-',is_staff=True,is_superuser=True); print('Deleted temporary lab11 superusers:', qs.count()); qs.delete()"
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py shell -c "from django.contrib.auth import get_user_model; User=get_user_model(); qs=User.objects.filter(username__in=['lab11-temp-superuser','lab11-temp-admin'],is_staff=True,is_superuser=True); print('Temporary lab11 fixtures selected for deletion:', list(qs.values_list('username',flat=True))); qs.delete()"
 ```
 
-Не удаляйте пользователей без префикса `lab11-temp-` и не удаляйте записи, если они не являются staff и superuser одновременно.
+Команда удаляет только два точных имени fixtures, созданных выше, и только если у них одновременно установлены `is_staff` и `is_superuser`. Если команда создания остановилась из-за занятого имени, не запускайте cleanup для этой существующей учётной записи.
 
 ### Командный сценарий: login/throttling без password spraying
 
