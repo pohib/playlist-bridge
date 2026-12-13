@@ -78,7 +78,7 @@ curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|src)="[^"]+"'
    data = Path("/tmp/lab02-app.js").read_text(errors="replace")
    pattern = re.compile(
        r"(?i)(api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password)"
-       r"\\s*[:=]\\s*['\"]([^'\"]+)['\"]"
+       r"\s*[:=]\s*['\"]([^'\"]+)['\"]"
    )
    for match in pattern.finditer(data):
        value = match.group(2)
