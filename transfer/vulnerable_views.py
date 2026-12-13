@@ -387,10 +387,11 @@ def insecure_django_range_lookup(request):
     if profile is None:
         return JsonResponse({"error": "library profile not found"}, status=404)
 
-    # psycopg uses %s for bind parameters and requires %% to represent a
-    # literal percent in parameterized SQL. Django compiles the doubled alias
-    # to the intended percent-bearing SQL identifier at the driver boundary.
-    orm_alias = "lab%%sy" if connection.vendor == "postgresql" else "lab%sy"
+    # Keep the single percent-bearing ORM alias. The vulnerable Range lookup
+    # formats only its first two RHS placeholders while retaining all RHS
+    # params; the extra RHS value is the third parameter that exercises the
+    # upstream SQL-injection condition. Do not pre-escape it for psycopg.
+    orm_alias = "lab%sy"
     alias = "lab%sy"
     try:
         # Upstream __range vector: percent-bearing alias plus three RHS values.
