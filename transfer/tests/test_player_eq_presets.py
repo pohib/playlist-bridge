@@ -60,3 +60,27 @@ class UserEQPresetTests(TestCase):
         response = self.client.delete(reverse("player_eq_preset_detail", args=[preset.pk]))
         self.assertEqual(response.status_code, 404)
         self.assertTrue(UserEQPreset.objects.filter(pk=preset.pk).exists())
+
+
+    def test_eq_preset_endpoints_enforce_http_methods(self):
+        self.client.force_login(self.user)
+        preset = UserEQPreset.objects.create(
+            user=self.user,
+            name="Method check",
+            gains=self.payload()["gains"],
+            frequencies=self.payload()["frequencies"],
+            qs=self.payload()["qs"],
+        )
+
+        self.assertEqual(self.client.post(self.url).status_code, 405)
+        self.assertEqual(
+            self.client.get(reverse("player_eq_presets_create")).status_code,
+            405,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("player_eq_preset_detail", args=[preset.pk])
+            ).status_code,
+            405,
+        )
+        self.assertTrue(UserEQPreset.objects.filter(pk=preset.pk).exists())
