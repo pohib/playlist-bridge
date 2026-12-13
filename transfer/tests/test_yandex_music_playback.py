@@ -89,6 +89,49 @@ class YandexMusicPlaybackViewTests(TestCase):
         )
 
 
+    def test_playback_endpoints_reject_other_users_tracks(self):
+        other = get_user_model().objects.create_user(
+            username="ym-playback-other", password="test-pass-123"
+        )
+        other_profile = LibraryProfile.objects.create(
+            user=other,
+            session_fingerprint="n" * 64,
+        )
+        other_playlist = LibraryPlaylist.objects.create(
+            profile=other_profile,
+            title="Private Yandex",
+            provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+        )
+        other_track = LibraryTrack.objects.create(
+            playlist=other_playlist,
+            title="Private track",
+            artist="Private artist",
+            external_id="98765:43210",
+            source_provider=LibraryPlaylist.Provider.YANDEX_MUSIC,
+        )
+
+        resolve = self.client.post(
+            reverse("library_yandex_track_stream", kwargs={"track_id": other_track.pk})
+        )
+        audio = self.client.get(
+            reverse("library_yandex_track_audio", kwargs={"track_id": other_track.pk})
+        )
+
+        self.assertEqual(resolve.status_code, 404)
+        self.assertEqual(audio.status_code, 404)
+
+    def test_playback_endpoints_enforce_http_methods(self):
+        resolve_url = reverse(
+            "library_yandex_track_stream", kwargs={"track_id": self.track.pk}
+        )
+        audio_url = reverse(
+            "library_yandex_track_audio", kwargs={"track_id": self.track.pk}
+        )
+
+        self.assertEqual(self.client.get(resolve_url).status_code, 405)
+        self.assertEqual(self.client.post(audio_url).status_code, 405)
+
+
 class YandexMusicAudioResolutionTests(TestCase):
     def test_track_payload_falls_back_to_album_artwork_and_expands_template(self):
         album = SimpleNamespace(
