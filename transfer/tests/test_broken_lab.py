@@ -464,6 +464,26 @@ class BrokenLabDjangoTruncatecharsHtmlTests(TestCase):
         )
         self.assertContains(response, 'data-django-version="6.1.3"', html=False)
 
+    def test_django_cve_exact_length_truncator_chars_breaks_html_attribute(self):
+        from django import get_version
+
+        self.assertEqual(get_version(), "6.1.3")
+        payload = 'x" data-lab-xss="1'
+        self.assertEqual(len(payload), 18)
+
+        response = self.client.get(
+            "/_lab/cve/django-truncatechars-html/",
+            {"text": payload, "limit": "18", "method": "truncator"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            '<div id="lab-preview" data-preview="x" data-lab-xss="1">',
+            html=False,
+        )
+        self.assertContains(response, 'data-django-version="6.1.3"', html=False)
+
     def test_markup_is_rejected_by_text_only_fixture(self):
         response = self.client.get(
             "/_lab/cve/django-truncatechars-html/",
@@ -471,6 +491,20 @@ class BrokenLabDjangoTruncatecharsHtmlTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+    def test_normal_preview_does_not_create_an_extra_attribute_in_truncator_mode(self):
+        response = self.client.get(
+            "/_lab/cve/django-truncatechars-html/",
+            {"text": "ordinary-preview", "limit": "18", "method": "truncator"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            '<div id="lab-preview" data-preview="ordinary-preview">',
+            html=False,
+        )
+        self.assertNotContains(response, 'data-lab-xss="1"', html=False)
 
     def test_normal_preview_does_not_create_an_extra_attribute(self):
         response = self.client.get(

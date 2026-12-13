@@ -312,7 +312,7 @@ def insecure_admin_console(request):
 @never_cache
 @require_GET
 def insecure_django_truncatechars_html(request):
-    """Reproduce CVE-2026-115868 in Django's truncatechars_html filter.
+    """Reproduce both affected CVE-2026-115868 Django entry points.
 
     The exact-length final chunk is returned as safe HTML by affected Django
     versions. Rendering that value inside an HTML attribute permits attribute
@@ -320,6 +320,7 @@ def insecure_django_truncatechars_html(request):
     """
     from django import get_version
     from django.utils.safestring import mark_safe
+    from django.utils.text import Truncator
 
     value = request.GET.get("text", 'x" data-lab-xss="1')
     if len(value) > 256:
@@ -334,14 +335,27 @@ def insecure_django_truncatechars_html(request):
     if not 1 <= limit <= 256:
         return JsonResponse({"error": "limit must be between 1 and 256"}, status=400)
 
-    # Model a pre-sanitized, text-only HTML fragment. The template applies the
-    # is_safe truncatechars_html filter in an HTML attribute context.
-    preview_source = mark_safe(value)
+    mode = request.GET.get("method", "filter")
+    if mode == "filter":
+        # Model a pre-sanitized, text-only HTML fragment. The template applies
+        # the is_safe truncatechars_html filter in an HTML attribute context.
+        preview_source = mark_safe(value)
+        preview_result = None
+    elif mode == "truncator":
+        # Exercise the public Truncator.chars(html=True) API affected by the
+        # same upstream fix, without applying the template filter a second time.
+        preview_source = None
+        preview_result = Truncator(value).chars(limit, html=True)
+    else:
+        return JsonResponse({"error": "method must be filter or truncator"}, status=400)
+
     return render(
         request,
         "transfer/lab12_django_truncatechars_html.html",
         {
             "preview_source": preview_source,
+            "preview_result": preview_result,
+            "preview_mode": mode,
             "input_length": len(value),
             "limit": limit,
             "django_version": get_version(),

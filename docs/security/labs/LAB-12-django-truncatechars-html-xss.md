@@ -20,7 +20,7 @@
 | Тип | Blackbox input testing → HTML-context analysis → Whitebox dependency review |
 | Безопасность | Только loopback/host-only стенд, фиктивная reader-сессия, синтетический маркер; CI не исполняет JavaScript |
 
-**Граница доказательства:** CVE затрагивает конкретный граничный случай: текстовая часть, длина которой точно совпадает с лимитом усечения, может быть добавлена без HTML-экранирования. Условие воспроизведения — результат фильтра сохраняет статус `SafeString` и затем выводится в HTML-атрибут. LAB-12 моделирует уже очищенный текстовый HTML-фрагмент как `SafeString`; символы `<` и `>` отклоняются, поэтому fixture проверяет именно выход кавычки из атрибута, а не произвольную вставку HTML. Автоматический DAST использует безвредный `data-lab-xss` атрибут и подтверждает выход из контекста атрибута; он не запускает JavaScript и не доказывает кражу cookie или данных.
+**Граница доказательства:** CVE затрагивает конкретный граничный случай в двух API: template filter `truncatechars_html` и `Truncator.chars(html=True)`. Текстовая часть, длина которой точно совпадает с лимитом усечения, может быть добавлена без HTML-экранирования. Условие воспроизведения — результат соответствующего API сохраняет статус `SafeString` и затем выводится в HTML-атрибут. LAB-12 моделирует уже очищенный текстовый HTML-фрагмент как `SafeString`; символы `<` и `>` отклоняются, поэтому fixture проверяет именно выход кавычки из атрибута, а не произвольную вставку HTML. Автоматический DAST использует безвредный `data-lab-xss` атрибут и подтверждает выход из контекста атрибута; он не запускает JavaScript и не доказывает кражу cookie или данных.
 
 ## 2. Цель и гипотеза
 
@@ -118,6 +118,24 @@ fi
 
 Отсутствие маркера в отрицательном контроле и его появление только в граничном запросе помогает исключить ложное срабатывание из-за статической разметки шаблона.
 
+### 5.2b Проверьте второй API Django — Truncator.chars(html=True)
+
+Официальное описание CVE включает не только template filter, но и публичный метод `django.utils.text.Truncator.chars()` с `html=True`. Повторите тот же тест, явно выбрав `method=truncator`:
+
+```bash
+curl -sS --get --cookie reader.cookies \\
+  --data-urlencode 'text=x" data-lab-xss="1' \\
+  --data-urlencode 'limit=18' \\
+  --data-urlencode 'method=truncator' \\
+  "$LAB_BASE/_lab/cve/django-truncatechars-html/" \\
+  -o lab12-truncator-response.html
+
+grep -F '<div id="lab-preview" data-preview="x" data-lab-xss="1">' lab12-truncator-response.html
+grep -F 'data-django-version="6.1.3"' lab12-truncator-response.html
+```
+
+Параметр `method=truncator` вызывает `Truncator(value).chars(limit, html=True)`; шаблон выводит результат метода напрямую в атрибут и не применяет второй фильтр. Ожидается тот же инертный sibling-атрибут. Для отрицательного контроля используйте `text=ordinary-preview` и ожидайте отсутствие `data-lab-xss`.
+
 ### 5.3 Проверка DOM и безопасная демонстрация XSS-контекста
 
 Откройте URL с теми же параметрами в браузере Kali. В DevTools → Elements проверьте элемент `#lab-preview`: в уязвимом ответе `data-lab-xss` должен отображаться отдельным атрибутом, а не частью значения `data-preview`.
@@ -146,6 +164,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c 'im
 grep -n -A35 -B5 'def insecure_django_truncatechars_html' transfer/vulnerable_views.py
 grep -n 'mark_safe' transfer/vulnerable_views.py
 grep -n 'truncatechars_html' transfer/templates/transfer/lab12_django_truncatechars_html.html
+grep -n 'Truncator(value).chars(limit, html=True)' transfer/vulnerable_views.py
 grep -n 'data-preview' transfer/templates/transfer/lab12_django_truncatechars_html.html
 grep -n 'Django==6.1.3' requirements-vulnerable.txt
 ```
@@ -185,8 +204,9 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
 
 ## 9. Ретест и критерии закрытия
 
-- [ ] На Django 6.1.3 точный 18-символьный маркер создаёт дополнительный HTML-атрибут.
-- [ ] Обычный текст не создаёт дополнительный атрибут.
+- [ ] На Django 6.1.3 точный 18-символьный маркер создаёт дополнительный HTML-атрибут через template filter.
+- [ ] Тот же маркер создаёт дополнительный HTML-атрибут через `Truncator.chars(html=True)`.
+- [ ] Обычный текст не создаёт дополнительный атрибут в обоих режимах.
 - [ ] В браузере проверено, является ли результат исполняемым XSS в фактическом DOM-контексте; если проверка не проводилась, это явно указано.
 - [ ] После обновления до Django 6.1.4 кавычки экранируются, отдельный атрибут отсутствует.
 - [ ] Обычный preview продолжает отображаться штатно.
@@ -203,11 +223,11 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml up -d --build
 | Объект | `/_lab/cve/django-truncatechars-html/` |
 | Метод | GET |
 | Роль | Аутентифицированный синтетический reader |
-| Предусловия | Django 6.1.3; text length = limit; вывод фильтра в HTML-атрибут |
+| Предусловия | Django 6.1.3; text length = limit; вывод результата `truncatechars_html` или `Truncator.chars(html=True)` в HTML-атрибут |
 | CVSS | Upstream CVSS: 6.1 (3.1), 5.1 (4.0); локальный fixture отдельно не пересчитывался, поскольку требует reader-сессию |
 | Инструменты | Kali Linux, curl, grep, браузер DevTools, Django shell |
-| Положительное доказательство | HTTP 200 и отдельный `data-lab-xss="1"` в DOM-разметке |
-| Отрицательный контроль | Обычный текст без дополнительного атрибута |
+| Положительное доказательство | HTTP 200 и отдельный `data-lab-xss="1"` через оба API: template filter и `Truncator.chars(html=True)` |
+| Отрицательный контроль | Обычный текст без дополнительного атрибута для обоих API |
 | Фактический результат CI | Run #2681: 937 tests passed, 167 subtests passed; targeted Kali LAB DAST produced 10 findings. LAB-12 positive HTTP 200 and ordinary-text control HTTP 200. Artifact: `broken-lab-dast-evidence.zip`; CI uses inert marker only |
 | Исправление | Django 6.1.4+ и отказ от вывода недоверенного safe HTML в атрибуты |
 | Retest | Экранированные кавычки, отсутствие соседнего атрибута, штатный preview |
@@ -235,3 +255,15 @@ grep -F 'data-django-version="6.1.3"' lab12-response.html
 ```
 
 `curl` отправляет аутентифицированный GET и сохраняет только тело ответа; `grep -F` проверяет точный HTML-маркер и версию зависимости. Ненулевой код возврата grep означает, что ожидаемый фрагмент не найден и положительный результат не подтверждён.
+
+```bash
+curl -sS --get --cookie reader.cookies \\
+  --data-urlencode 'text=x" data-lab-xss="1' \\
+  --data-urlencode 'limit=18' \\
+  --data-urlencode 'method=truncator' \\
+  "$LAB_BASE/_lab/cve/django-truncatechars-html/" \\
+  -o lab12-truncator-response.html
+grep -F '<div id="lab-preview" data-preview="x" data-lab-xss="1">' lab12-truncator-response.html
+```
+
+Для второго запроса `method=truncator` переключает fixture на `Truncator.chars(html=True)`; `-o` сохраняет ответ отдельно, а `grep -F` ищет буквальный sibling-атрибут. В паре с первым запросом это подтверждает обе API-поверхности, указанные в upstream advisory.

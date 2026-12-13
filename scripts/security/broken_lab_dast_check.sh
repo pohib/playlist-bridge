@@ -298,10 +298,41 @@ record_control "$TMP_DIR/control-12.json" "ordinary-preview-control" \
   "lab_dast_reader" "$control_status" "$TMP_DIR/django-truncatechars-control.html"
 
 printf 'PASS LAB-12 Django truncatechars_html attribute breakout (HTTP %s; control HTTP %s)\n' "$status" "$control_status" >> "$REPORT"
+# The public Truncator.chars(html=True) API is covered separately because
+# the upstream advisory explicitly includes both entry points.
+truncator_status="$(curl --silent --show-error --output "$TMP_DIR/django-truncator.html" --write-out '%{http_code}' \
+  --cookie "$READER_JAR" --get \
+  --data-urlencode 'text=x" data-lab-xss="1' \
+  --data-urlencode 'limit=18' \
+  --data-urlencode 'method=truncator' \
+  "$BASE_URL/_lab/cve/django-truncatechars-html/")"
+[[ "$truncator_status" == "200" ]]
+grep -Fq '<div id="lab-preview" data-preview="x" data-lab-xss="1">' "$TMP_DIR/django-truncator.html"
+grep -Fq 'data-django-version="6.1.3"' "$TMP_DIR/django-truncator.html"
+
+truncator_control_status="$(curl --silent --show-error --output "$TMP_DIR/django-truncator-control.html" --write-out '%{http_code}' \
+  --cookie "$READER_JAR" --get \
+  --data-urlencode 'text=ordinary-preview' \
+  --data-urlencode 'limit=18' \
+  --data-urlencode 'method=truncator' \
+  "$BASE_URL/_lab/cve/django-truncatechars-html/")"
+[[ "$truncator_control_status" == "200" ]]
+grep -Fq '<div id="lab-preview" data-preview="ordinary-preview">' "$TMP_DIR/django-truncator-control.html"
+if grep -Fq 'data-lab-xss="1"' "$TMP_DIR/django-truncator-control.html"; then
+  printf 'LAB-12 Truncator ordinary-text control unexpectedly contained the breakout marker\\n' >&2
+  exit 1
+fi
+record_control "$TMP_DIR/control-12.json" "truncator-ordinary-preview-control" \
+  "$BASE_URL/_lab/cve/django-truncatechars-html/?method=truncator" "GET" \
+  "Reader ordinary-text baseline through Truncator.chars(html=True) does not create a sibling HTML attribute" \
+  "lab_dast_reader" "$truncator_control_status" "$TMP_DIR/django-truncatechars-control.html"
+
+printf 'PASS LAB-12 both Django entry points: template filter HTTP %s, Truncator API HTTP %s; controls HTTP %s/%s\\n' \
+  "$status" "$truncator_status" "$control_status" "$truncator_control_status" >> "$REPORT"
 record_finding "12" "$BASE_URL/_lab/cve/django-truncatechars-html/" "GET" \
-  "Reader supplied an 18-character exact-length marker rendered by Django 6.1.3 truncatechars_html inside data-preview" \
+  "Reader supplied an 18-character exact-length marker to both Django 6.1.3 truncatechars_html and Truncator.chars(html=True)" \
   "$status" "$TMP_DIR/django-truncatechars.html" \
-  "The response contains a sibling data-lab-xss attribute created by an unescaped quote and reports Django 6.1.3; no JavaScript was executed by CI" \
+  "Both affected upstream entry points produced the sibling data-lab-xss attribute; ordinary-text controls for both paths did not. No JavaScript was executed by CI" \
   "lab_dast_reader" "$TMP_DIR/control-12.json"
 
 printf 'Completed: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$REPORT"
