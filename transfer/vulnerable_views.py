@@ -416,7 +416,8 @@ def insecure_django_range_lookup(request):
             register_lookup(CharField, LabBilateralLower),
             mock.patch.object(connection.ops, "max_in_list_size", return_value=2),
         ):
-            json_key = "x%%sy" if connection.vendor == "postgresql" else "x%sy"
+            # JSON key transforms bind the key as a parameter, so keep the
+            # literal percent sign; unlike a SQL alias, it is not DB-API syntax.
             in_queryset = (
                 LibraryTransferItem.objects.filter(
                     source_track__playlist__profile=profile,
@@ -428,7 +429,7 @@ def insecure_django_range_lookup(request):
                         "LAB-13-IN-SECOND-MARKER",
                     ]
                 )
-                .values(f"candidates__{json_key}", "source_track__title")
+                .values("candidates__x%sy", "source_track__title")
             )
             in_rows = list(in_queryset)
         in_error = None
