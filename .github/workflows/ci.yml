@@ -56,6 +56,12 @@ jobs:
       - name: Install isolated vulnerable lab dependencies
         if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken'
         run: pip install -r requirements-vulnerable.txt
+      - name: Install GDAL runtime for RasterField LAB tests
+        if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdal-bin libgdal-dev
+          python -m pip install "GDAL==$(gdal-config --version)"
       - name: Verify Requests proxy authorization behavior on loopback
         if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken'
         run: |
