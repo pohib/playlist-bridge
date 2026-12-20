@@ -379,7 +379,7 @@ if variant["query_completed"] or not variant["driver_rejected"]:
 if variant["query_error"] != "ProgrammingError" or "4 placeholders but 3 parameters" not in variant["query_error_detail"]:
     raise SystemExit(f"LAB-13 unexpected __in driver diagnostic: {variant}")
 PY
-printf 'PASS LAB-13 Django ORM range and bilateral __in canaries (HTTP %s)\n' "$status" >> "$REPORT"
+printf 'PASS LAB-13 range canary and bilateral __in driver-rejection diagnostic (HTTP %s)\n' "$status" >> "$REPORT"
 record_finding "13" "$BASE_URL/_lab/cve/django-range-lookup/" "GET" \
   "Reader supplied three RHS values to a percent-bearing Django ORM range alias" "$status" "$TMP_DIR/lab13.json" \
   "Range returned only the reader-owned canary; bilateral __in reproduced the unbalanced placeholder condition and PostgreSQL rejected it before returning rows" "lab_dast_reader"
