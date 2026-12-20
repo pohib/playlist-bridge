@@ -26,7 +26,7 @@
 | Trivy FS | репозиторий и manifests | известные CVE, misconfiguration/secrets по включённым scanners | runtime-only behavior и недоступные внешние сервисы |
 | Gitleaks | Git history | похожие на секреты строки | фиктивные токены не обязательно являются секретами; semantic secrets могут не распознаться |
 | OWASP ZAP full scan | защищённый Compose URL scope | HTTP misconfig, XSS, SQLi, redirects, SSRF rules при достижимом параметре и наблюдаемом sink | не знает скрытые маршруты, не создаёт корректные бизнес-объекты, не моделирует произвольные taint paths |
-| `broken-lab-dast` HTTP checks | vulnerable overlay на loopback, синтетические аккаунты, контрольные HTTP-маршруты после seed | проверяет реальные HTTP-ответы и подтверждает только сценарии с совпадающими proof-фрагментами: LAB-01, 03–06, 08–11. LAB-07 offline Requests component probe сохраняется как диагностический результат, но не публикуется как live web DAST finding | это targeted exploit-validation suite, а не универсальный spider/fuzzer; LAB-02 требует отдельного secret/config scan, LAB-07 — отдельного component-level подтверждения; полноценная разведка Kali остаётся отдельным этапом |
+| `broken-lab-dast` HTTP checks | vulnerable overlay на loopback, синтетические аккаунты, контрольные HTTP-маршруты после seed | проверяет реальные HTTP-ответы и подтверждает сценарии LAB-01, 03–06, 08–14: DEBUG 404, CSRF state change, IDOR, eval marker, NLTK pickle marker, upload signature mismatch, redirect Location, admin authorization, оба entry point Django XSS, LAB-13 range canary + отдельный `__in` driver-rejection diagnostic, LAB-14 GDAL TIFF file-write. LAB-07 offline/loopback component harness проверяет поведение Requests, но не доказывает app-level reachability; он не должен смешиваться с live HTTP finding | это targeted exploit-validation suite, а не универсальный spider/fuzzer; LAB-02 требует отдельного secret/config scan; weak-password/throttle части LAB-11 не входят в этот job; полноценная разведка Kali остаётся отдельным этапом |
 | OWASP ZAP API scan | OpenAPI | проверки описанных API endpoints | неописанные URL и HTML-only/admin/lab endpoints |
 
 ## 3. Почему SSRF не появился в отчётах
@@ -81,7 +81,9 @@
 | SQLi | параметр должен достигнуть SQL query; ORM/DB backend влияет на поведение | PostgreSQL integration test, ручной Repeater, reference ORM comparison |
 | Upload validation | нужен multipart с точными extension/MIME/magic bytes и последующим использованием файла | тест upload pipeline; отдельно доказать/не заявлять RCE |
 | Open Redirect | нужен контролируемый `next` parameter и redirect response | Location header tests и allowlist behavior |
-| Admin authorization | скрытые admin routes и role matrix не выводятся из стартовой страницы; нужен staff/superuser context | LAB-11, U1/S1/SU role matrix, прямые запросы |
+| Django `truncatechars_html` XSS (LAB-12) | точный граничный размер фрагмента и HTML-атрибутный контекст не гарантированы generic ZAP payloads | два отдельные HTTP PoC: template filter и `Truncator.chars(html=True)`, плюс обычный текстовый control |
+| Django ORM range/in SQLi (LAB-13) | специфическая комбинация percent-bearing alias/key transform, RHS cardinality, bilateral transform и PostgreSQL parameter binding | range canary PoC; `__in` фиксируется как driver-rejection diagnostic, не как успешное чтение |
+| GeoDjango RasterField file write (LAB-14) | нужен достижимый RasterField assignment/conversion path и GDAL runtime; generic web scanner не создаёт такой объект | безопасный GDAL TIFF write в выделенный temp directory и patched-version HTTP retest || Admin authorization | скрытые admin routes и role matrix не выводятся из стартовой страницы; нужен staff/superuser context | LAB-11, U1/S1/SU role matrix, прямые запросы |
 
 ## 5. Исправление покрытия в CI
 
@@ -92,7 +94,7 @@
 - **Protected DAST:** обычный Compose deployment, ожидаемая безопасная конфигурация, blocking policy и аутентифицированные ZAP full/API scans.
 - **Broken LAB HTTP checks:** `broken-lab-dast` запускает loopback overlay, seed script создаёт синтетические роли и приватные объекты; HTTP runner выполняет контрольные запросы и атаки, сравнивает базовое и атакующее поведение (в частности IDOR/SQLi), а JSON evidence содержит endpoint, method, role, status и фактический ответ. SARIF converter повторно проверяет ожидаемый status и обязательные proof fragments. Наличие PASS-строки или имя класса/функции само по себе не может создать alert.
 
-Оставшиеся ограничения: targeted HTTP runner не является универсальным spider/fuzzer и не заменяет Kali reconnaissance; LAB-02 требует отдельной проверки секретов/конфигурации; weak-password/throttle части LAB-11 не входят в этот job; LAB-07 остаётся offline component probe и не доказывает сетевую эксплуатацию CVE-2023-32681. Следующее расширение — route-seeded ZAP spider/active scan с отдельным auth context, seed routes и негативными контрольными запросами. Не публиковать vulnerable стенд.
+Оставшиеся ограничения: targeted HTTP runner не является универсальным spider/fuzzer и не заменяет Kali reconnaissance; LAB-02 пока не имеет отдельного автоматизированного semantic config/SECRET_KEY check; weak-password/throttle части LAB-11 не входят в этот job; LAB-07 доказывается отдельным loopback harness и реальный app-level exploitability не подтверждён. LAB-13 `__in` диагностирует отказ PostgreSQL, а положительное чтение synthetic canary подтверждено только для `range`. Следующее расширение — dedicated LAB-02 config check и route-seeded ZAP spider/active scan с отдельным auth context, seed routes и негативными контрольными запросами. Не публиковать vulnerable стенд.
 
 ## 6. Формат вывода сканера
 
