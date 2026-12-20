@@ -172,6 +172,16 @@ jobs:
       - name: Gitleaks full Git history scan
         if: always()
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --exit-code 1 --report-format sarif --report-path /repo/gitleaks.sarif /repo
+      - name: Test LAB-02 semantic config scanner
+        run: python -m unittest discover -s scripts/security -p 'test_lab02_secret_config_check.py'
+      - name: LAB-02 semantic secret/config scan
+        if: github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken'
+        run: >-
+          python scripts/security/lab02_secret_config_check.py
+          --root .
+          --sarif lab02-config.sarif
+          --summary lab02-config.json
+          --require-lab02
       - name: Trivy filesystem SARIF report
         if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -211,6 +221,12 @@ jobs:
         with:
           sarif_file: gitleaks.sarif
           category: gitleaks
+      - name: Upload LAB-02 config findings to Code Scanning
+        if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/broken' || github.head_ref == 'broken' || github.base_ref == 'broken') && hashFiles('lab02-config.sarif') != ''
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        with:
+          sarif_file: lab02-config.sarif
+          category: lab02-secret-config
       - name: Upload Trivy findings to Code Scanning
         if: always() && github.event_name != 'pull_request' && hashFiles('trivy-fs.sarif') != ''
         uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
