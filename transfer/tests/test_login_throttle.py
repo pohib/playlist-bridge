@@ -136,3 +136,89 @@ class LoginThrottleTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], reverse("dashboard"))
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+
+
+class LoginThrottleBoundaryTests(TestCase):
+    @override_settings(CACHES=TEST_CACHES)
+    def test_ip_limit_applies_across_distinct_usernames(self):
+        from django.test import RequestFactory
+
+        from transfer.services.login_throttle import (
+            IP_FAILURE_LIMIT,
+            login_is_throttled,
+            record_login_failure,
+        )
+
+        cache.clear()
+        request = RequestFactory().post(
+            "/accounts/login/",
+            REMOTE_ADDR="203.0.113.44",
+            HTTP_X_FORWARDED_FOR="198.51.100.99",
+        )
+        for index in range(IP_FAILURE_LIMIT):
+            record_login_failure(request, f"synthetic-user-{index}")
+
+        self.assertTrue(login_is_throttled(request, "another-synthetic-user"))
+        cache.clear()
+
+    @override_settings(CACHES=TEST_CACHES)
+    def test_username_pair_key_is_case_and_whitespace_normalized(self):
+        from django.test import RequestFactory
+
+        from transfer.services.login_throttle import _keys
+
+        request = RequestFactory().post(
+            "/accounts/login/",
+            REMOTE_ADDR="203.0.113.45",
+        )
+        self.assertEqual(
+            _keys(request, "  Staff-Login "),
+            _keys(request, "staff-login"),
+        )
+
+    @override_settings(CACHES=TEST_CACHES)
+    def test_forwarded_for_header_does_not_change_throttle_identity(self):
+        from django.test import RequestFactory
+
+        from transfer.services.login_throttle import _keys
+
+        first = RequestFactory().post(
+            "/accounts/login/",
+            REMOTE_ADDR="203.0.113.46",
+            HTTP_X_FORWARDED_FOR="198.51.100.1",
+        )
+        second = RequestFactory().post(
+            "/accounts/login/",
+            REMOTE_ADDR="203.0.113.46",
+            HTTP_X_FORWARDED_FOR="198.51.100.2",
+        )
+        self.assertEqual(_keys(first, "user"), _keys(second, "user"))
+
+
+class RegistrationPasswordPolicyTests(TestCase):
+    def _form(self, *, username, password):
+        from transfer.forms import AccountCreationForm
+
+        return AccountCreationForm(data={
+            "username": username,
+            "email": f"{username}@example.invalid",
+            "password1": password,
+            "password2": password,
+        })
+
+    def test_registration_rejects_common_password(self):
+        form = self._form(username="lab-policy-common", password="password")
+        self.assertFalse(form.is_valid())
+        self.assertIn("password", form.errors)
+
+    def test_registration_rejects_password_below_minimum_length(self):
+        form = self._form(username="lab-policy-short", password="Ab1!")
+        self.assertFalse(form.is_valid())
+        self.assertIn("password", form.errors)
+
+    def test_registration_accepts_a_non_common_password_that_meets_policy(self):
+        form = self._form(
+            username="lab-policy-valid",
+            password="Correct-Horse-Battery-42!",
+        )
+        self.assertTrue(form.is_valid(), form.errors)
