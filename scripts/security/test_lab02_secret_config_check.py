@@ -30,6 +30,8 @@ class Lab02SecretConfigScannerTests(unittest.TestCase):
             self.assertNotIn(secret, sarif)
             self.assertNotIn("demo-token-value", sarif)
             self.assertIn("valueRedacted", sarif)
+            self.assertNotIn("sha256", sarif.lower())
+            self.assertNotIn("fingerprint", sarif.lower())
 
     def test_ignores_environment_backed_and_empty_values(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

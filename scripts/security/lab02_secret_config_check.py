@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -81,14 +80,12 @@ def scan_file(path: Path, root: Path) -> list[dict[str, Any]]:
             continue
 
         for name in sorted(targets & SECRET_NAMES.keys()):
-            fingerprint = hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
             findings.append({
                 "ruleId": SECRET_NAMES[name],
                 "path": path.relative_to(root).as_posix(),
                 "line": getattr(node, "lineno", 1),
                 "secret_name": name,
                 "value_length": len(value),
-                "fingerprint": fingerprint,
             })
     return findings
 
@@ -114,7 +111,7 @@ def build_sarif(findings: list[dict[str, Any]]) -> dict[str, Any]:
                 "text": (
                     f"Hard-coded {finding['secret_name']} literal detected; "
                     f"length={finding['value_length']}, "
-                    f"sha256_prefix={finding['fingerprint']}. Value redacted."
+                    "Value redacted."
                 )
             },
             "locations": [{
@@ -173,7 +170,7 @@ def main() -> int:
     for finding in findings:
         print(
             f"{finding['path']}:{finding['line']}: {finding['secret_name']} "
-            f"length={finding['value_length']} sha256_prefix={finding['fingerprint']} "
+            f"length={finding['value_length']} "
             "(value redacted)"
         )
 
