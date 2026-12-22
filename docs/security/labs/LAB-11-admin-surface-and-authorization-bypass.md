@@ -545,7 +545,7 @@ print("Stopped after the single post-threshold attempt.")
 PY
 ```
 
-Ожидается, что после пяти отказов шестая корректная попытка будет заблокирована сообщением о временном ограничении. Если ответ отличается, зафиксируйте фактический результат и остановитесь — не повторяйте попытки и не меняйте IP. После истечения окна lockout удалите fixture штатным способом из A.3; не обходите ограничение.
+Ожидается, что после пяти отказов шестая корректная попытка будет заблокирована сообщением о временном ограничении. Дополнительный IP-порог в реализации — 30 неудачных попыток за 15 минут на один адрес независимо от username; не проверяйте его серией HTTP-запросов в ручном прогоне. Его границы, нормализация username и игнорирование клиентского X-Forwarded-For проверяются отдельными регрессионными тестами. Если HTTP-ответ отличается, зафиксируйте фактический результат и остановитесь — не повторяйте попытки и не меняйте IP. После истечения окна lockout удалите fixture штатным способом из A.3; не обходите ограничение.
 
 Проверьте наличие временных административных fixtures и audit events на Docker-хосте. Команда не запрашивает имя интерактивно и не сохраняет его в PowerShell-переменную:
 
@@ -754,14 +754,14 @@ LAB-11 объединяет несколько независимых прове
 ### Командный сценарий: автоматизированная проверка и retest
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests
+docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests transfer.tests.test_login_throttle
 curl.exe -sS -i -b reader.cookies http://127.0.0.1:8000/control/
 curl.exe -sS -i -b staff.cookies http://127.0.0.1:8000/control/
 ```
 
 **Пояснение каждой команды:**
 
-- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает regression test.
+- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabAdminBypassTests transfer.tests.test_login_throttle` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает regression tests для authorization bypass, password policy, pair/IP throttling, нормализации username, spoofed X-Forwarded-For и audit evidence.
 - `curl.exe -sS -i -b reader.cookies http://127.0.0.1:8000/control/` — Отправляет HTTP-запрос на `http://127.0.0.1:8000/control/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar.
 - `curl.exe -sS -i -b staff.cookies http://127.0.0.1:8000/control/` — Отправляет HTTP-запрос на `http://127.0.0.1:8000/control/`. `-sS` скрывает progress meter и сохраняет сообщения об ошибках; `-i` показывает status и headers; `-b` отправляет cookies из соответствующего jar.
 
