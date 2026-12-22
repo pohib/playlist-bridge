@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Targeted AST scanner for hard-coded secrets in Django settings.
 
-The scanner reports identifiers, source locations, lengths and one-way
-fingerprints only. Secret values are never copied to stdout, JSON or SARIF.
+The scanner reports identifiers, source locations and literal lengths only.
+Secret values and derived hashes are never copied to stdout, JSON or SARIF.
 """
 from __future__ import annotations
 
@@ -123,7 +123,6 @@ def build_sarif(findings: list[dict[str, Any]]) -> dict[str, Any]:
             "properties": {
                 "secretName": finding["secret_name"],
                 "valueLength": finding["value_length"],
-                "sha256Prefix": finding["fingerprint"],
                 "valueRedacted": True,
             },
         })
