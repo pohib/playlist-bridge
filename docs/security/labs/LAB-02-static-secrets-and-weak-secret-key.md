@@ -128,7 +128,7 @@ curl -sS http://127.0.0.1:8001/ | grep -Eo '(href|src)="[^"]+"'
 
 ```bash
 curl -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'
-grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js
+grep -Eio 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js | sort -u
 sha256sum lab02-app.js
 ```
 
@@ -148,7 +148,7 @@ sha256sum lab02-app.js
 
 ```bash
 curl -sS -D lab02-exploit.headers -o lab02-public.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'
-grep -Ein 'LAB[_-]?SECRET|secret[_-]?key|client[_-]?secret|access[_-]?token|api[_-]?key' lab02-public.js || true
+grep -Eio 'LAB[_-]?SECRET|secret[_-]?key|client[_-]?secret|access[_-]?token|api[_-]?key' lab02-public.js | sort -u || true
 python3 - <<'PY'
 import re
 from pathlib import Path
@@ -190,7 +190,7 @@ PY
 5. Проследите использование каждого значения: Django signing/session, API-клиент, внутренний сервис или неиспользуемый demo constant. Поиск по идентификаторам использования ограничьте именами файлов и безопасными call sites:
 
    ```bash
-   rg -n 'settings\.SECRET_KEY|SECRET_KEY\s*=|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config transfer --glob '*.py' --glob '*.yaml' --glob '*.toml'
+   rg -l 'settings\.SECRET_KEY|SECRET_KEY\s*=|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config transfer --glob '*.py' --glob '*.yaml' --glob '*.toml'
    ```
 
 7. Запустите специализированный AST-сканер для hard-coded Python settings. Он проверяет только строковые литералы в назначенных Python-файлах, выводит имя настройки, путь, строку и длину; само значение и его хеш не выводятся. Он не подтверждает runtime provenance, generated weak keys или наличие секрета в публичном HTTP-ответе:
