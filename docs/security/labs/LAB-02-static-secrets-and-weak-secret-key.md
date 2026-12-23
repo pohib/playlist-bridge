@@ -80,7 +80,7 @@ curl -sS "http://127.0.0.1:8001/" | grep -Eo '(href|src)="[^"]+"'
 4. Просмотреть обнаруженные JS/JSON/text ресурсы локальным grep по маркерам api_key, secret, token, client_secret, password. Не сканировать произвольные файлы за пределами опубликованной поверхности.
 
    ```bash
-   grep -Ein 'api[_-]?key|secret|token|client[_-]?secret|password' /tmp/lab02-app.js
+   grep -Eio 'api[_-]?key|secret|token|client[_-]?secret|password' /tmp/lab02-app.js | sort -u
    ```
 
    Команда выполняется только по сохранённому публичному ресурсу. Не публикуйте найденные значения; вывод используйте локально для перехода к проверке контекста.
@@ -135,7 +135,7 @@ sha256sum lab02-app.js
 **Пояснение каждой команды:**
 
 - `curl -sS -D lab02-app-js.headers -o lab02-app.js 'http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02'` — Отправляет GET запрос на `http://127.0.0.1:8001/static/transfer/js/app.js?v=20261129-02`. `-sS` скрывает progress meter, но показывает сетевые ошибки; `-D` сохраняет response headers в указанный файл; `-o` сохраняет response body в указанный файл.
-- `grep -Ein 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js` — `grep` ищет заданный шаблон в полученном HTML/файле; `-E` включает расширенное регулярное выражение, `-i` игнорирует регистр, `-n` показывает номера строк, `-F` ищет буквальную строку, `-o` выводит только совпавший фрагмент.
+- `grep -Eio 'api[_-]?key|client[_-]?secret|secret[_-]?key|access[_-]?token|password' lab02-app.js | sort -u` — `grep` выводит только совпавшие имена маркеров без строк с возможными значениями; `-E` включает расширенное регулярное выражение, `-i` игнорирует регистр, `-o` выводит только совпавшую подстроку; `sort -u` удаляет повторы.
 - `sha256sum lab02-app.js` — `sha256sum` вычисляет SHA-256 перечисленных файлов, чтобы связать доказательства с паспортом тест-кейса.
 
 
