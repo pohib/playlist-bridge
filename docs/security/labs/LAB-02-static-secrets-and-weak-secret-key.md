@@ -165,7 +165,7 @@ PY
 1. Изучите config/settings_vulnerable.py, базовые settings, Docker Compose и список переменных окружения:
 
    ```bash
-   rg -n 'SECRET_KEY|DEBUG|ALLOWED_HOSTS|env_file|environment:' config/settings.py config/settings_vulnerable.py compose.yaml compose.vulnerable.yaml
+   rg -l 'SECRET_KEY|DEBUG|ALLOWED_HOSTS|env_file|environment:' config/settings.py config/settings_vulnerable.py compose.yaml compose.vulnerable.yaml
    ```
 
 2. Определите, какие значения статически заданы, какие импортируются из окружения и какие реально используются. Команда показывает только имена файлов и переменных:
