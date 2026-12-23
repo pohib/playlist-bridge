@@ -255,7 +255,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
 1. Перенести секреты из исходного кода в переменные окружения/secret manager. После настройки проверьте, что приложение читает только имена переменных и не содержит статического значения:
 
    ```bash
-   rg -n 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config/settings.py config/settings_vulnerable.py compose.yaml compose.vulnerable.yaml
+   rg -l 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config/settings.py config/settings_vulnerable.py compose.yaml compose.vulnerable.yaml
    ```
 
 2. Сгенерировать криптографически стойкий новый SECRET_KEY. Команда сохраняет его в локальный файл с правами владельца и не выводит значение в терминал; перенесите содержимое в утверждённый secret store вручную:
@@ -293,7 +293,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage
    ```bash
    curl -sS -i http://127.0.0.1:8000/
    curl -sS -o /tmp/lab02-fixed-app.js 'http://127.0.0.1:8000/static/transfer/js/app.js?v=20261129-02'
-   rg -n 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config/settings.py compose.yaml
+   rg -l 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config/settings.py compose.yaml
    ```
 
 ### Командный сценарий: retest после ротации секретов

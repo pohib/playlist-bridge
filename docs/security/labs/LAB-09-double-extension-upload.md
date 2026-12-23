@@ -243,7 +243,7 @@ Remove-Item lab09-baseline.json,lab09-marker.json,lab09-baseline.headers,lab09-m
 
 **Пояснение каждой команды:**
 
-- `python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker.json media` — Запускает лабораторный helper с явно указанными файлами/режимом; helper ограничивает действия созданными LAB-артефактами.
+- `python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker.json lab09-exploit.json media` — Запускает лабораторный helper с явно указанными файлами/режимом; helper ограничивает действия созданными LAB-артефактами.
 - `Remove-Item lab09-baseline.json,lab09-marker.json,lab09-baseline.headers,lab09-marker.headers -ErrorAction SilentlyContinue` — `Remove-Item` удаляет только перечисленные временные файлы.
 
 
