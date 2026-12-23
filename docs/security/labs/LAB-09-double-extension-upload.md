@@ -237,7 +237,7 @@ rg -n показывает путь и номер строки совпаден�
 В PowerShell на Docker-хосте из корня checkout, где доступен каталог `media`:
 
 ```powershell
-python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker.json media
+python scripts/security/cleanup_lab09_upload.py lab09-baseline.json lab09-marker.json lab09-exploit.json media
 Remove-Item lab09-baseline.json,lab09-marker.json,lab09-baseline.headers,lab09-marker.headers -ErrorAction SilentlyContinue
 ```
 
