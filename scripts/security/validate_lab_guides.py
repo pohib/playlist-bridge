@@ -248,7 +248,7 @@ def validate_guides(errors: list[str]) -> None:
 
         if path.name == "LAB-09-double-extension-upload.md":
             cleanup_command = re.search(
-                r"cleanup_lab09_upload[.]py([^\\n]*)",
+                r"cleanup_lab09_upload[.]py([^\r\n]*)",
                 text,
             )
             if not cleanup_command or "lab09-exploit.json" not in cleanup_command.group(1):
