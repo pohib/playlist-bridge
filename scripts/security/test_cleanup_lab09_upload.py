@@ -47,6 +47,7 @@ class Lab09UploadCleanupTests(unittest.TestCase):
         real_uploads = self.root / "real-uploads"
         real_uploads.mkdir()
         (real_uploads / self.name).write_bytes(b"keep")
+        self.target.unlink()
         self.uploads.rmdir()
         self.uploads.symlink_to(real_uploads, target_is_directory=True)
         self.assertFalse(cleanup_upload(self.payload, self.media))
