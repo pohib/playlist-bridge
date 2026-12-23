@@ -238,6 +238,28 @@ def validate_guides(errors: list[str]) -> None:
             if "username__in=['lab11-temp-superuser','lab11-temp-admin']" not in text:
                 errors.append(f"{path.name}: temporary superuser cleanup must use exact fixture names")
 
+        if path.name == "LAB-02-static-secrets-and-weak-secret-key.md":
+            if "scripts/security/lab02_secret_config_check.py --root ." not in text:
+                errors.append(f"{path.name}: missing the dedicated redacted AST config scan command")
+            if "sha256_prefix" in text or "hashlib.sha256(value" in text:
+                errors.append(f"{path.name}: secret-value fingerprinting is prohibited; hash evidence files only")
+            if "value=REDACTED" not in text:
+                errors.append(f"{path.name}: public-resource candidate output must be explicitly redacted")
+
+        if path.name == "LAB-09-double-extension-upload.md":
+            cleanup_command = re.search(
+                r"cleanup_lab09_upload[.]py([^\\n]*)",
+                text,
+            )
+            if not cleanup_command or "lab09-exploit.json" not in cleanup_command.group(1):
+                errors.append(f"{path.name}: cleanup must include the upload created by the exploit PoC")
+            cleanup_test = ROOT / "scripts/security/test_cleanup_lab09_upload.py"
+            if not cleanup_test.is_file():
+                errors.append("Missing LAB-09 cleanup safety regression tests")
+            workflow = ROOT / ".github/workflows/ci.yml"
+            if workflow.is_file() and "test_cleanup_lab09_upload.py" not in workflow.read_text(encoding="utf-8"):
+                errors.append("CI does not execute LAB-09 cleanup safety regression tests")
+
         if path.name == "LAB-07-requests-proxy-authorization.md":
             for required in (
                 "`offline-component`",
