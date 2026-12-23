@@ -209,7 +209,7 @@ class RegistrationPasswordPolicyTests(TestCase):
     def test_registration_rejects_common_password(self):
         form = self._form(username="lab-policy-common", password="password")
         self.assertFalse(form.is_valid())
-        self.assertIn("password", form.errors)
+        self.assertIn("password2", form.errors)
 
     def test_registration_rejects_password_below_minimum_length(self):
         form = self._form(username="lab-policy-short", password="Ab1!")
