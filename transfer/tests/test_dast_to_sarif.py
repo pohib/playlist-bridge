@@ -114,6 +114,18 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
                 method="POST",
             ),
         ],
+        "component_probes": [{
+            "lab_id": "07",
+            "confirmed": True,
+            "verification": "offline-component",
+            "component": "Python Requests",
+            "component_version": "2.30.0",
+            "redirect_destination": "https://lab-destination.invalid/collect",
+            "proxy_authorization_prepared": True,
+            "network_request_sent": False,
+            "destination_received_header": None,
+            "proof_boundary": "Prepared request only; no network traffic was sent.",
+        }],
     }), encoding="utf-8")
 
     sarif = build_sarif([], report)
@@ -182,6 +194,12 @@ def test_broken_lab_sarif_requires_structured_live_http_evidence(tmp_path):
     assert "CWE-215" in next(
         rule for rule in run["tool"]["driver"]["rules"] if rule["id"] == "BROKEN-LAB-01"
     )["properties"]["tags"]
+
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    payload["component_probes"] = []
+    report.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="exactly one offline component probe"):
+        build_sarif([], report)
 
 
 def test_broken_lab_sarif_rejects_text_only_pass_markers(tmp_path):

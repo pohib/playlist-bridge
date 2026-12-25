@@ -497,11 +497,13 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
     bootstrap_path = ROOT / "scripts/security/broken_lab_dast_bootstrap.py"
     lab02_scanner = ROOT / "scripts/security/lab02_secret_config_check.py"
     lab07_harness = ROOT / "scripts/security/lab07_proxy_auth_harness.py"
+    lab06_fixed_retest = ROOT / "scripts/security/verify_lab06_fixed_nltk.py"
+    lab06_guide = LAB_DIR / "LAB-06-nltk-unsafe-pickle.md"
     vulnerable_settings = ROOT / "config/settings_vulnerable.py"
 
     required_files = (
         dast_path, reporter_path, workflow_path, bootstrap_path,
-        lab02_scanner, lab07_harness, vulnerable_settings,
+        lab02_scanner, lab07_harness, lab06_fixed_retest, lab06_guide, vulnerable_settings,
     )
     missing = [str(path.relative_to(ROOT)) for path in required_files if not path.is_file()]
     if missing:
@@ -545,9 +547,19 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
     if "--expect leak" not in workflow or "--expect blocked" not in workflow:
         errors.append("LAB-07: CI must compare vulnerable and fixed Requests behavior with the loopback harness")
 
+    # LAB-06 needs a true fixed-dependency retest; the vulnerable regression
+    # test alone is not evidence that the patched unpickler blocks the payload.
+    if "Verify LAB-06 fixed NLTK deserialization" not in workflow or "verify_lab06_fixed_nltk.py" not in workflow:
+        errors.append("LAB-06: CI is missing the patched NLTK component retest")
+    lab06_text = lab06_guide.read_text(encoding="utf-8")
+    if "nltk==3.10.3" not in lab06_text or "verify_lab06_fixed_nltk.py" not in lab06_text:
+        errors.append("LAB-06: guide is missing the reproducible fixed-version retest")
+
     # LAB-13's __in path is a driver-rejection diagnostic, not a second canary.
     if "4 placeholders but 3 parameters" not in dast or 'if variant["query_completed"] or not variant["driver_rejected"]:' not in dast:
         errors.append("LAB-13: CI must assert the PostgreSQL __in rejection without claiming data extraction")
+    if "exactly one offline component probe is required" not in reporter:
+        errors.append("LAB-07: SARIF reporter must reject missing offline component evidence")
     if "LAB-13-IN-CANARY" not in bootstrap:
         errors.append("LAB-13: bootstrap is missing the documented synthetic JSON-key canary")
 

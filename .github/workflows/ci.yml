@@ -129,6 +129,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends gdal-bin libgdal-dev
           python -m pip install "Django==6.1.4"
           python -m pip install "GDAL==$(gdal-config --version)"
+      - name: Verify LAB-06 fixed NLTK deserialization
+        run: |
+          python -m pip install --target "$RUNNER_TEMP/nltk-fixed" "nltk==3.10.3"
+          PYTHONPATH="$RUNNER_TEMP/nltk-fixed" python scripts/security/verify_lab06_fixed_nltk.py
       - name: Verify LAB-12 fixed-version retest
         run: python scripts/security/verify_lab12_fixed_django.py
       - name: Verify LAB-13 fixed range lookup

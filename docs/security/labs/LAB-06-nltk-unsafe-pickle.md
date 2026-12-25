@@ -283,14 +283,19 @@ rm -f lab06-benign-model.pkl
 
 ## 6. Рекомендации по устранению уязвимости и ретест
 
-Для устранения CVE-2026-78683 минимальная исправленная версия — NLTK `3.10.0`; однако для актуального защищённого развёртывания не следует останавливаться на `3.10.0`: использовать поддерживаемую версию не ниже `3.10.3` с учётом последующих исправлений небезопасной pickle-десериализации и проверять актуальные advisories перед фиксацией версии. По возможности полностью исключить загрузку pickle из недоверенных источников, контролировать происхождение и целостность моделей, ограничить права процесса и вынести обработку моделей в изолированный worker. Пересобрать образ, проверить фактическую версию и повторить тот же payload: запрещённый global должен отклоняться до создания marker-файла. Отдельно проверить легитимный импорт доверенной модели.
+Для CVE-2026-78683 upstream fix доступен начиная с NLTK `3.10.0`; для учебного retest используется изолированная установка `3.10.3`. Важно: `BrokenLabCveTests` намеренно проверяет уязвимую версию `3.9.4` и успешное выполнение marker payload. Повторный запуск этого теста на patched версии не является корректным retest. Команда запроса к защищённому порту `8000`, возвращающая 404, подтверждает только изоляцию LAB-маршрута, а не исправление pickle sink.
 
-### Командный сценарий: проверка версии NLTK и retest
+После обновления зависимости выполните тот же безопасный payload непосредственно через upstream `TransitionParser.parse()`. Исправленный `RestrictedUnpickler` должен отклонить global до исполнения и не создать marker-файл. Не запускайте patched retest на production-моделях или реальных данных.
+
+### Командный сценарий: проверка исправленной версии NLTK и retest
 
 ```powershell
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print('NLTK:', nltk.__version__)"
-docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests
-curl.exe -sS -i -b reader.cookies -F "model=@lab06-benign-model.pkl;filename=lab06-benign-model.pkl;type=application/octet-stream" http://127.0.0.1:8000/_lab/cve/nltk-model/
+$LAB06_FIXED_DIR = Join-Path $env:TEMP "lab06-nltk-fixed"
+py -3 -m pip install --target $LAB06_FIXED_DIR "nltk==3.10.3"
+$env:PYTHONPATH = $LAB06_FIXED_DIR
+py -3 scripts/security/verify_lab06_fixed_nltk.py
+Remove-Item Env:PYTHONPATH
+Remove-Item -Recurse -Force $LAB06_FIXED_DIR
 ```
 
 **Пояснение каждой команды:**

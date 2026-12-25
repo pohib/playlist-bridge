@@ -503,6 +503,8 @@ def parse_broken_lab_report(path: Path) -> tuple[list[dict[str, Any]], dict[str,
     if seen != set(expected):
         missing = sorted(set(expected) - seen)
         raise ValueError(f"LAB DAST evidence is incomplete; missing findings: {missing}")
+    if seen_component_probes != {"07"}:
+        raise ValueError("LAB-07: exactly one offline component probe is required")
     return results, rules
 
 def build_sarif(zap_paths: list[Path], broken_path: Path | None) -> dict[str, Any]:

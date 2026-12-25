@@ -193,7 +193,7 @@ PY
    rg -l 'settings\.SECRET_KEY|SECRET_KEY\s*=|CLIENT_SECRET|API_KEY|ACCESS_TOKEN' config transfer --glob '*.py' --glob '*.yaml' --glob '*.toml'
    ```
 
-7. Запустите специализированный AST-сканер для hard-coded Python settings. Он проверяет только строковые литералы в назначенных Python-файлах, выводит имя настройки, путь, строку и длину; само значение и его хеш не выводятся. Он не подтверждает runtime provenance, generated weak keys или наличие секрета в публичном HTTP-ответе:
+6. Запустите специализированный AST-сканер для hard-coded Python settings. Он проверяет только строковые литералы в назначенных Python-файлах, выводит имя настройки, путь, строку и длину; само значение и его хеш не выводятся. Он не подтверждает runtime provenance, generated weak keys или наличие секрета в публичном HTTP-ответе:
 
    ```bash
    python3 scripts/security/lab02_secret_config_check.py --root . --sarif /tmp/lab02-config.sarif --summary /tmp/lab02-config.json --require-lab02
@@ -201,7 +201,7 @@ PY
 
    Для LAB-02 в vulnerable checkout ожидаются находки SECRET_KEY и DEMO_INTERNAL_API_TOKEN. Просмотрите JSON/SARIF только как метаданные; не добавляйте содержимое конфигурационных файлов в отчёт.
    
-6. Не копируйте значение секрета в отчёт и не включайте его в вывод команды. Для проверки отсутствия случайного вывода используйте маскированный список совпадений, а не cat/print полного файла:
+7. Не копируйте значение секрета в отчёт и не включайте его в вывод команды. Для проверки отсутствия случайного вывода используйте маскированный список совпадений, а не cat/print полного файла:
 
    ```bash
    git grep -n -I -E 'SECRET_KEY|CLIENT_SECRET|API_KEY|ACCESS_TOKEN|PASSWORD' -- ':!*.lock' | sed -E 's/(:[0-9]+:).*/\1<REDACTED>/'

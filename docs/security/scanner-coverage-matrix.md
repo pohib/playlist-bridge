@@ -9,7 +9,7 @@
 - **SAST/SCA job** проверяет исходный код ветки, включая лабораторные handlers, зависимости и Git history.
 - **Protected DAST job** поднимает обычный `compose.yaml` и запускает аутентифицированные OWASP ZAP full/API scans на защищённой конфигурации.
 - **`broken-lab-dast` job** запускается только для `broken`, поднимает `compose.vulnerable.yaml` на loopback `127.0.0.1:8001`, создаёт синтетические аккаунты/объекты и выполняет отдельные HTTP-эксплуатационные проверки: межпользовательское чтение, SQLi с подтверждением чужих записей, state change без CSRF, безопасный command marker, NLTK pickle marker, upload signature mismatch, внешний Location и обход admin authorization. Для каждой находки сохраняются запрос, роль, HTTP status и фрагмент фактического ответа в JSON artifact. SARIF converter повторно проверяет статусы и proof fragments; PASS-строки и имена классов/функций не являются источником результатов.
-- **LAB regression tests** дополнительно проверяют handlers тест-клиентом; они не заменяют ручную разведку и эксплуатационные проверки из Kali Linux.
+- **LAB regression tests** дополнительно проверяют handlers тест-клиентом; они не заменяют ручную разведку и эксплуатационные проверки из Kali Linux. Для LAB-06 отдельный patched-version retest устанавливает NLTK 3.10.3 в изолированный target и проверяет, что тот же `TransitionParser.parse()` payload отклоняется через `UnpicklingError` до создания marker-файла.
 - **OpenAPI DAST** сканирует `/api/v1/openapi.json`; лабораторные маршруты не являются частью штатной OpenAPI схемы.
 
 Следовательно, отсутствие находки в ZAP на текущем production-like stack не доказывает отсутствие уязвимости в isolated vulnerable routes.
