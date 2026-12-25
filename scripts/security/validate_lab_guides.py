@@ -531,7 +531,7 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
         errors.append("LAB-02: CI does not execute the required semantic secret/configuration scan")
     if "Upload LAB-02 config findings to Code Scanning" not in workflow:
         errors.append("LAB-02: semantic scanner SARIF is not uploaded to Code Scanning")
-    if "DEMO_INTERNAL_API_TOKEN" not in bootstrap and "DEMO_INTERNAL_API_TOKEN" not in lab02_scanner.read_text(encoding="utf-8"):
+    if "DEMO_INTERNAL_API_TOKEN" not in settings:
         errors.append("LAB-02: expected static token marker is absent from both scanner and fixtures")
 
     # LAB-07 is a component-level Requests reproduction. It must remain clearly
