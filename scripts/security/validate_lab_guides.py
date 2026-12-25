@@ -489,6 +489,76 @@ def validate_vulnerable_route_isolation(errors: list[str]) -> None:
                     )
 
 
+def validate_lab_detection_coverage(errors: list[str]) -> None:
+    """Require an explicit, correctly bounded detector/evidence path for all 14 LABs."""
+    dast_path = ROOT / "scripts/security/broken_lab_dast_check.sh"
+    reporter_path = ROOT / "scripts/security/dast_to_sarif.py"
+    workflow_path = ROOT / ".github/workflows/ci.yml"
+    bootstrap_path = ROOT / "scripts/security/broken_lab_dast_bootstrap.py"
+    lab02_scanner = ROOT / "scripts/security/lab02_secret_config_check.py"
+    lab07_harness = ROOT / "scripts/security/lab07_proxy_auth_harness.py"
+    vulnerable_settings = ROOT / "config/settings_vulnerable.py"
+
+    required_files = (
+        dast_path, reporter_path, workflow_path, bootstrap_path,
+        lab02_scanner, lab07_harness, vulnerable_settings,
+    )
+    missing = [str(path.relative_to(ROOT)) for path in required_files if not path.is_file()]
+    if missing:
+        errors.append("Missing LAB detection/evidence components: " + ", ".join(missing))
+        return
+
+    dast = dast_path.read_text(encoding="utf-8")
+    reporter = reporter_path.read_text(encoding="utf-8")
+    workflow = workflow_path.read_text(encoding="utf-8")
+    bootstrap = bootstrap_path.read_text(encoding="utf-8")
+    settings = vulnerable_settings.read_text(encoding="utf-8")
+
+    # These LABs are positively confirmed by live HTTP requests against the
+    # isolated overlay and must have both a detector and a SARIF rule mapping.
+    live_http_labs = ("01", "03", "04", "05", "06", "08", "09", "10", "11", "12", "13", "14")
+    for lab_id in live_http_labs:
+        if f'record_finding "{lab_id}"' not in dast:
+            errors.append(f"LAB-{lab_id}: missing live-HTTP evidence producer")
+        if not re.search(rf'(?m)^    "{lab_id}": \\{{', reporter):
+            errors.append(f"LAB-{lab_id}: missing SARIF rule metadata for its confirmed HTTP finding")
+
+    # LAB-02 is a static/configuration check, not an HTTP endpoint. Keep its
+    # redacted AST scanner, required markers, CI execution and SARIF upload linked.
+    if "SECRET_KEY" not in settings or "DEBUG = True" not in settings:
+        errors.append("LAB-01/02: vulnerable settings no longer expose the documented DEBUG/SECRET_KEY fixtures")
+    if "--require-lab02" not in workflow or "lab02_secret_config_check.py" not in workflow:
+        errors.append("LAB-02: CI does not execute the required semantic secret/configuration scan")
+    if "Upload LAB-02 config findings to Code Scanning" not in workflow:
+        errors.append("LAB-02: semantic scanner SARIF is not uploaded to Code Scanning")
+    if "DEMO_INTERNAL_API_TOKEN" not in bootstrap and "DEMO_INTERNAL_API_TOKEN" not in lab02_scanner.read_text(encoding="utf-8"):
+        errors.append("LAB-02: expected static token marker is absent from both scanner and fixtures")
+
+    # LAB-07 is a component-level Requests reproduction. It must remain clearly
+    # separate from live HTTP findings and must test vulnerable/fixed versions.
+    if 'record_offline_component_probe "$TMP_DIR/requests.json"' not in dast:
+        errors.append("LAB-07: missing explicitly offline component evidence")
+    if '"network_request_sent": False' not in dast or '"destination_received_header": None' not in dast:
+        errors.append("LAB-07: offline evidence must state that no network request or destination receipt occurred")
+    if 'record_finding "07"' in dast:
+        errors.append("LAB-07: offline component proof must not be mislabelled as a live-HTTP finding")
+    if "--expect leak" not in workflow or "--expect blocked" not in workflow:
+        errors.append("LAB-07: CI must compare vulnerable and fixed Requests behavior with the loopback harness")
+
+    # LAB-13's __in path is a driver-rejection diagnostic, not a second canary.
+    if "4 placeholders but 3 parameters" not in dast or "not variant[\"query_completed\"]" not in dast:
+        errors.append("LAB-13: CI must assert the PostgreSQL __in rejection without claiming data extraction")
+    if "LAB-13-IN-CANARY" not in bootstrap:
+        errors.append("LAB-13: bootstrap is missing the documented synthetic JSON-key canary")
+
+    # LAB-14 must prove the TIFF write and remove only its dedicated artifact.
+    if "lab14-dast-proof.tif" not in dast or "/tmp/playlist-bridge-lab14" not in dast:
+        errors.append("LAB-14: missing the constrained TIFF write or its exact cleanup target")
+    expected = set(live_http_labs) | {"02", "07"}
+    if expected != {f"{number:02d}" for number in range(1, EXPECTED_LABS + 1)}:
+        errors.append("Internal LAB detection coverage contract does not account for exactly LAB-01 through LAB-14")
+
+
 def validate_matrix(errors: list[str]) -> None:
     if not MATRIX.is_file():
         errors.append(f"Missing methodology coverage matrix: {MATRIX.relative_to(ROOT)}")
@@ -523,6 +593,7 @@ def main() -> int:
     validate_guides(errors)
     validate_dast_upload_cleanup(errors)
     validate_vulnerable_route_isolation(errors)
+    validate_lab_detection_coverage(errors)
     validate_matrix(errors)
 
     if errors:
