@@ -554,6 +554,8 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
     lab06_text = lab06_guide.read_text(encoding="utf-8")
     if "nltk==3.10.3" not in lab06_text or "verify_lab06_fixed_nltk.py" not in lab06_text:
         errors.append("LAB-06: guide is missing the reproducible fixed-version retest")
+    if "manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests" in lab06_text or "curl.exe -sS -i -b reader.cookies" in lab06_text:
+        errors.append("LAB-06: fixed-version retest instructions still contain commands for the vulnerable fixture or protected-route isolation")
 
     # LAB-13's __in path is a driver-rejection diagnostic, not a second canary.
     if "4 placeholders but 3 parameters" not in dast or 'if variant["query_completed"] or not variant["driver_rejected"]:' not in dast:

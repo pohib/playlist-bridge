@@ -300,11 +300,14 @@ Remove-Item -Recurse -Force $LAB06_FIXED_DIR
 
 **Пояснение каждой команды:**
 
-- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python -c "import nltk; print('NLTK:', nltk.__version__)"` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере.
-- `docker compose -f compose.yaml -f compose.vulnerable.yaml exec web python manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests` — Команда управляет Compose-профилем. `-f` выбирает базовый Compose и vulnerable overlay; `exec` запускает команду в работающем контейнере; `manage.py test` запускает названный regression test.
-- `curl.exe -sS -i -b reader.cookies -F "model=@lab06-benign-model.pkl;filename=lab06-benign-model.pkl;type=application/octet-stream" http://127.0.0.1:8000/_lab/cve/nltk-model/` — Отправляет HTTP-запрос на `http://127.0.0.1:8000/_lab/cve/nltk-model/`. `-sS` скрывает progress meter и показывает ошибки; `-i` включает status и headers; `-b` отправляет cookies из jar; `-F` отправляет multipart/form-data.
+- `$LAB06_FIXED_DIR = Join-Path $env:TEMP "lab06-nltk-fixed"` — выбирает отдельный временный каталог для исправленной зависимости, не затрагивая Python-пакеты vulnerable overlay.
+- `py -3 -m pip install --target $LAB06_FIXED_DIR "nltk==3.10.3"` — устанавливает NLTK 3.10.3 и его зависимости только в этот каталог.
+- `$env:PYTHONPATH = $LAB06_FIXED_DIR` — направляет следующий запуск Python к изолированной исправленной копии NLTK.
+- `py -3 scripts/security/verify_lab06_fixed_nltk.py` — вызывает тот же `TransitionParser.parse()` с безопасным marker payload и требует `UnpicklingError` без создания marker-файла.
+- `Remove-Item Env:PYTHONPATH` — удаляет временное переопределение пути импортов.
+- `Remove-Item -Recurse -Force $LAB06_FIXED_DIR` — удаляет только временную установку NLTK 3.10.3.
 
-
+Ожидаемый результат — JSON с `"blocked": true`, `"exception": "UnpicklingError"` и `"marker_created": false`.
 Тест на broken проверяет намеренно уязвимый путь. HTTP 404 на защищённом порту подтверждает только изоляцию endpoint; исправление подтверждается обновлением NLTK до поддерживаемой исправленной версии и отдельным regression test, который не допускает небезопасную десериализацию.
 
 
