@@ -520,7 +520,7 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
     for lab_id in live_http_labs:
         if f'record_finding "{lab_id}"' not in dast:
             errors.append(f"LAB-{lab_id}: missing live-HTTP evidence producer")
-        if not re.search(rf'(?m)^    "{lab_id}": \\{{', reporter):
+        if f'"{lab_id}": {{' not in reporter:
             errors.append(f"LAB-{lab_id}: missing SARIF rule metadata for its confirmed HTTP finding")
 
     # LAB-02 is a static/configuration check, not an HTTP endpoint. Keep its
@@ -546,7 +546,7 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
         errors.append("LAB-07: CI must compare vulnerable and fixed Requests behavior with the loopback harness")
 
     # LAB-13's __in path is a driver-rejection diagnostic, not a second canary.
-    if "4 placeholders but 3 parameters" not in dast or "not variant[\"query_completed\"]" not in dast:
+    if "4 placeholders but 3 parameters" not in dast or 'if variant["query_completed"] or not variant["driver_rejected"]:' not in dast:
         errors.append("LAB-13: CI must assert the PostgreSQL __in rejection without claiming data extraction")
     if "LAB-13-IN-CANARY" not in bootstrap:
         errors.append("LAB-13: bootstrap is missing the documented synthetic JSON-key canary")
