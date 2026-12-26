@@ -490,6 +490,44 @@ class BrokenLabDjangoTruncatecharsHtmlTests(TestCase):
         )
         self.assertContains(response, 'data-django-version="6.1.3"', html=False)
 
+    def test_django_cve_exact_length_event_handler_executes_in_filter_context(self):
+        from django import get_version
+
+        self.assertEqual(get_version(), "6.1.3")
+        payload = 'x" onmouseover="alert(1)'
+        self.assertEqual(len(payload), 24)
+
+        response = self.client.get(
+            "/_lab/cve/django-truncatechars-html/",
+            {"text": payload, "limit": "24", "method": "filter"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            '<div id="lab-preview" data-preview="x" onmouseover="alert(1)">',
+            html=False,
+        )
+
+    def test_django_cve_exact_length_event_handler_executes_in_truncator_context(self):
+        from django import get_version
+
+        self.assertEqual(get_version(), "6.1.3")
+        payload = 'x" onmouseover="alert(1)'
+        self.assertEqual(len(payload), 24)
+
+        response = self.client.get(
+            "/_lab/cve/django-truncatechars-html/",
+            {"text": payload, "limit": "24", "method": "truncator"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            '<div id="lab-preview" data-preview="x" onmouseover="alert(1)">',
+            html=False,
+        )
+
     def test_markup_is_rejected_by_text_only_fixture(self):
         response = self.client.get(
             "/_lab/cve/django-truncatechars-html/",
