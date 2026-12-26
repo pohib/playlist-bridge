@@ -547,6 +547,15 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
     if "--expect leak" not in workflow or "--expect blocked" not in workflow:
         errors.append("LAB-07: CI must compare vulnerable and fixed Requests behavior with the loopback harness")
 
+    # LAB-12 must include a runnable JavaScript-execution proof for both affected APIs.
+    lab12_guide = LAB_DIR / "LAB-12-django-truncatechars-html-xss.md"
+    lab12_text = lab12_guide.read_text(encoding="utf-8")
+    for marker in (
+        'onmouseover="alert(1)"', "'limit=24'", "'method=filter'",
+        "'method=truncator'", "assert len(payload) == 24",
+    ):
+        if marker not in lab12_text:
+            errors.append(f"LAB-12: missing executable XSS proof element: {marker}")
     # LAB-03 must include a real browser-origin PoC, not only curl replay.
     lab03_guide = LAB_DIR / "LAB-03-csrf-middleware-disabled.md"
     lab03_text = lab03_guide.read_text(encoding="utf-8")
