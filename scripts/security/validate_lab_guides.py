@@ -143,6 +143,54 @@ def validate_guides(errors: list[str]) -> None:
             elif not re.search(r"```bash[\s\S]*?```", exploit_section.group(1), re.IGNORECASE):
                 errors.append(f"{path.name}: exploitation subsection has no directly runnable Bash commands")
 
+            # Recon must have its own executable discovery commands before the
+            # exploitation payload; a prefilled route is not reconnaissance.
+            discovery_heading = re.search(
+                r"^#{3,4} .*?(?:обнаруж|разведк|поиск|инвентаризац|recon|surface)",
+                blackbox_text[:exploit_section.start()],
+                re.IGNORECASE | re.MULTILINE,
+            )
+            if not discovery_heading:
+                errors.append(f"{path.name}: Blackbox has no dedicated discovery/recon subsection")
+            else:
+                discovery_text = blackbox_text[
+                    discovery_heading.start():exploit_section.start()
+                ]
+                if not re.search(r"```bash[\s\S]*?```", discovery_text, re.IGNORECASE):
+                    errors.append(f"{path.name}: Blackbox discovery subsection has no runnable Bash commands")
+
+        # Whitebox must contain executable source/configuration tracing, not
+        # only a prose statement that the root cause was reviewed.
+        whitebox_heading = re.search(
+            r"^##\s+\d+\.\s+Whitebox",
+            text,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if not whitebox_heading:
+            errors.append(f"{path.name}: missing top-level Whitebox section")
+        else:
+            whitebox_tail = text[whitebox_heading.end():]
+            next_section = re.search(r"^##\s+\d+\.\s+", whitebox_tail, re.MULTILINE)
+            whitebox_text = whitebox_tail[:next_section.start()] if next_section else whitebox_tail
+            if not re.search(r"```(?:bash|powershell)[\s\S]*?```", whitebox_text, re.IGNORECASE):
+                errors.append(f"{path.name}: Whitebox section has no runnable source/configuration commands")
+
+        # Retest must be a dedicated step with executable commands. A generic
+        # mention of retesting elsewhere in the guide is insufficient.
+        retest_heading = re.search(
+            r"^##\s+\d+\.\s+.*?(?:ретест|retest|повторн.*провер)",
+            text,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if not retest_heading:
+            errors.append(f"{path.name}: missing dedicated remediation/retest section")
+        else:
+            retest_tail = text[retest_heading.end():]
+            next_section = re.search(r"^##\s+\d+\.\s+", retest_tail, re.MULTILINE)
+            retest_text = retest_tail[:next_section.start()] if next_section else retest_tail
+            if not re.search(r"```(?:bash|powershell)[\s\S]*?```", retest_text, re.IGNORECASE):
+                errors.append(f"{path.name}: retest section has no runnable commands")
+
         # Guides keep executable commands beside the corresponding methodology
         # step. Do not require a second, duplicated Appendix A transcript.
         bash_blocks = re.findall(r"```bash\s*\n([\s\S]*?)```", text, re.IGNORECASE)
