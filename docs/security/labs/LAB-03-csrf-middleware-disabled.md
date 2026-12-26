@@ -124,7 +124,7 @@ docker compose -f compose.yaml -f compose.vulnerable.yaml ps
 
 ```bash
 read -rp 'LAB_HOST_IP from the Docker host: ' LAB_HOST_IP
-printf '%s app.lab.test\\n127.0.0.1 evil.lab.test\\n' "$LAB_HOST_IP" | sudo tee -a /etc/hosts
+printf '%s app.lab.test\n127.0.0.1 evil.lab.test\n' "$LAB_HOST_IP" | sudo tee -a /etc/hosts
 getent hosts app.lab.test evil.lab.test
 curl -sS -i http://app.lab.test:8001/healthz/
 ```
