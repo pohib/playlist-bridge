@@ -554,8 +554,19 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
     lab06_text = lab06_guide.read_text(encoding="utf-8")
     if "nltk==3.10.3" not in lab06_text or "verify_lab06_fixed_nltk.py" not in lab06_text:
         errors.append("LAB-06: guide is missing the reproducible fixed-version retest")
-    if "manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests" in lab06_text or "curl.exe -sS -i -b reader.cookies" in lab06_text:
-        errors.append("LAB-06: fixed-version retest instructions still contain commands for the vulnerable fixture or protected-route isolation")
+    retest_heading = "## 6. Рекомендации по устранению уязвимости и ретест"
+    retest_start = lab06_text.find(retest_heading)
+    if retest_start < 0:
+        errors.append("LAB-06: fixed-version retest section is missing")
+    else:
+        retest_section = lab06_text[retest_start:]
+        next_heading = retest_section.find("\\n## ", len(retest_heading))
+        if next_heading >= 0:
+            retest_section = retest_section[:next_heading]
+        if "manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests" in retest_section or "curl.exe -sS -i -b reader.cookies" in retest_section:
+            errors.append("LAB-06: fixed-version retest section contains commands for the vulnerable fixture or protected-route isolation")
+        if "py -3 scripts/security/verify_lab06_fixed_nltk.py" not in retest_section or '"nltk==3.10.3"' not in retest_section:
+            errors.append("LAB-06: fixed-version retest section is missing the isolated patched-component command")
 
     # LAB-13's __in path is a driver-rejection diagnostic, not a second canary.
     if "4 placeholders but 3 parameters" not in dast or 'if variant["query_completed"] or not variant["driver_rejected"]:' not in dast:
