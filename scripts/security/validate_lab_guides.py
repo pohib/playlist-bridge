@@ -547,6 +547,17 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
     if "--expect leak" not in workflow or "--expect blocked" not in workflow:
         errors.append("LAB-07: CI must compare vulnerable and fixed Requests behavior with the loopback harness")
 
+    # LAB-03 must include a real browser-origin PoC, not only curl replay.
+    lab03_guide = LAB_DIR / "LAB-03-csrf-middleware-disabled.md"
+    lab03_text = lab03_guide.read_text(encoding="utf-8")
+    for marker in (
+        "app.lab.test", "evil.lab.test", "SameSite=Lax",
+        "python3 -m http.server 8002", "LAB-CSRF-CROSS-ORIGIN-MARKER",
+        "Request Origin", "Request Cookie",
+    ):
+        if marker not in lab03_text:
+            errors.append(f"LAB-03: missing browser CSRF reproduction element: {marker}")
+
     # LAB-06 needs a true fixed-dependency retest; the vulnerable regression
     # test alone is not evidence that the patched unpickler blocks the payload.
     if "Verify LAB-06 fixed NLTK deserialization" not in workflow or "verify_lab06_fixed_nltk.py" not in workflow:
