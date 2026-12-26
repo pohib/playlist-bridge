@@ -560,7 +560,7 @@ def validate_lab_detection_coverage(errors: list[str]) -> None:
         errors.append("LAB-06: fixed-version retest section is missing")
     else:
         retest_section = lab06_text[retest_start:]
-        next_heading = retest_section.find("\\n## ", len(retest_heading))
+        next_heading = retest_section.find("\n## ", len(retest_heading))
         if next_heading >= 0:
             retest_section = retest_section[:next_heading]
         if "manage.py test transfer.tests.test_broken_lab.BrokenLabCveTests" in retest_section or "curl.exe -sS -i -b reader.cookies" in retest_section:
