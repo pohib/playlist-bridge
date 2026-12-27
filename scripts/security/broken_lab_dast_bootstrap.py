@@ -12,6 +12,7 @@ django.setup()
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 
 from transfer.models import (
     LibraryPlaylist,
@@ -37,6 +38,15 @@ for username, is_staff in (
     user.set_password(password)
     user.save(update_fields=["is_active", "is_staff", "is_superuser", "password"])
     users[username] = user
+
+# The test staff account must be able to enter the custom console.
+# Keep this grant narrow: it is not a superuser and receives no broad role.
+staff_user = users["lab_dast_staff"]
+view_user_permission = Permission.objects.get(
+    content_type__app_label="auth",
+    codename="view_user",
+)
+staff_user.user_permissions.add(view_user_permission)
 
 profiles = {}
 for username in ("lab_dast_owner", "lab_dast_reader"):
